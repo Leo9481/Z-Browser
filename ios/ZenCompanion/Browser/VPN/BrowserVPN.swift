@@ -7,7 +7,7 @@ import WebKit
 /// The browser-only VPN: the browser's traffic, and only the browser's, goes
 /// through one of the reader's WireGuard servers (Proton VPN configs).
 ///
-/// Servers are grouped in profiles ("Italy", "US", ...): one profile is in
+/// Servers are grouped in profiles (nearby servers, another country, ...): one profile is in
 /// use at a time, and its servers are the fallbacks for each other.
 ///
 /// The tunnel runs in the app (go/zbwg: wireguard-go in user space) behind a
@@ -171,6 +171,27 @@ final class BrowserVPN {
         profiles[i].servers.removeAll { $0.id == serverID }
         saveProfiles()
         if profileID == activeProfile?.id { activeServersChanged() }
+    }
+
+    func renameServer(_ serverID: UUID, in profileID: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let i = index(of: profileID),
+              let j = profiles[i].servers.firstIndex(where: { $0.id == serverID }) else { return }
+        profiles[i].servers[j].name = trimmed
+        saveProfiles()
+    }
+
+    /// A name for a config that came without a file name (pasted or from a
+    /// QR code): the device name Proton puts in its "# Key for …" line, else
+    /// the endpoint.
+    static func suggestedName(for config: String) -> String? {
+        let lines = config.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        if let key = lines.first(where: { $0.lowercased().hasPrefix("# key for ") }) {
+            let name = key.dropFirst("# key for ".count).trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty { return name }
+        }
+        return lines.first { $0.lowercased().hasPrefix("endpoint") }
+            .map { $0.split(separator: "=").dropFirst().joined(separator: "=").trimmingCharacters(in: .whitespaces) }
     }
 
     func moveServer(_ serverID: UUID, in profileID: UUID, by offset: Int) {

@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -751,13 +752,13 @@ private struct BrowserVPNSettingsPage: View {
                 .liftCard(scheme)
             }
 
-            Text(verbatim: "A profile is a set of servers for one purpose, like \u{201C}Italy\u{201D} for low latency or \u{201C}US\u{201D} for another country. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser\u{2019}s menu.\n\nOnly Z-Browser\u{2019}s pages go through the VPN; the rest of the phone doesn\u{2019}t. The configs stay on this phone, in the Keychain.")
+            Text(verbatim: "A profile is a set of servers for one purpose, like \u{201C}Fast\u{201D} with nearby servers for low latency, or one for each country you want to browse from. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser\u{2019}s menu.\n\nOnly Z-Browser\u{2019}s pages go through the VPN; the rest of the phone doesn\u{2019}t. The configs stay on this phone, in the Keychain.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .alert("New profile", isPresented: $naming) {
-            TextField("Name, like Italy", text: $newName)
+            TextField("Name, like Fast", text: $newName)
             Button("Add") { vpn.addProfile(name: newName) }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -828,6 +829,11 @@ private struct BrowserVPNProfilePage: View {
     @State private var newName = ""
     @State private var confirmingDelete = false
     @State private var error: String?
+    @State private var notice: String?
+    @State private var scanning = false
+    @State private var photo: PhotosPickerItem?
+    @State private var renamingServer: UUID?
+    @State private var serverName = ""
 
     private var profile: BrowserVPN.Profile? {
         vpn.profiles.first { $0.id == profileID }
@@ -846,6 +852,34 @@ private struct BrowserVPNProfilePage: View {
             TextField("Name", text: $newName)
             Button("Save") { vpn.renameProfile(profileID, to: newName) }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert("Rename server", isPresented: Binding(get: { renamingServer != nil }, set: { if !$0 { renamingServer = nil } })) {
+            TextField("Name", text: $serverName)
+            Button("Save") {
+                if let id = renamingServer { vpn.renameServer(id, in: profileID, to: serverName) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(isPresented: $scanning) {
+            NavigationStack {
+                VPNConfigScanner { config in
+                    scanning = false
+                    add(config, source: "QR code")
+                }
+                .ignoresSafeArea()
+                .navigationTitle(Text(verbatim: "Scan the config\u{2019}s QR code"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { scanning = false }
+                    }
+                }
+            }
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            Task { await addFromPhoto(item) }
         }
         .confirmationDialog("Delete this profile and its servers?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete profile", role: .destructive) {
@@ -901,6 +935,22 @@ private struct BrowserVPNProfilePage: View {
                 SettingsRow(title: "Paste a config", systemImage: "doc.on.clipboard", scheme: scheme) { EmptyView() }
             }
             .buttonStyle(PressedButtonStyle())
+            if VPNConfigQR.canScan {
+                SettingsHairline(scheme: scheme)
+                Button {
+                    error = nil
+                    notice = nil
+                    scanning = true
+                } label: {
+                    SettingsRow(title: "Scan a QR code", systemImage: "qrcode.viewfinder", scheme: scheme) { EmptyView() }
+                }
+                .buttonStyle(PressedButtonStyle())
+            }
+            SettingsHairline(scheme: scheme)
+            PhotosPicker(selection: $photo, matching: .images, photoLibrary: .shared()) {
+                SettingsRow(title: "QR code from a screenshot", systemImage: "photo", scheme: scheme) { EmptyView() }
+            }
+            .buttonStyle(PressedButtonStyle())
         }
         .liftCard(scheme)
 
@@ -908,6 +958,11 @@ private struct BrowserVPNProfilePage: View {
             Text(verbatim: error)
                 .zenFont(14, design: .rounded)
                 .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let notice {
+            Text(verbatim: notice)
+                .zenFont(14, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.7))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
 
@@ -954,6 +1009,10 @@ private struct BrowserVPNProfilePage: View {
                     vpn.moveServer(server.id, in: profileID, by: 1)
                 }
                 .disabled(index == count - 1)
+                Button("Rename", systemImage: "pencil") {
+                    serverName = server.name
+                    renamingServer = server.id
+                }
                 Button("Delete", systemImage: "trash", role: .destructive) {
                     vpn.removeServer(server.id, from: profileID)
                 }
@@ -986,14 +1045,42 @@ private struct BrowserVPNProfilePage: View {
 
     private func pasteConfig() {
         error = nil
+        notice = nil
         guard let text = UIPasteboard.general.string else {
             error = "The clipboard is empty."
             return
         }
-        let endpoint = text.split(separator: "\n")
-            .first { $0.lowercased().hasPrefix("endpoint") }
-            .map { $0.split(separator: "=").dropFirst().joined(separator: "=").trimmingCharacters(in: .whitespaces) }
-        error = vpn.addServer(to: profileID, name: endpoint ?? "Server \((profile?.servers.count ?? 0) + 1)", config: text)
+        add(text, source: "clipboard")
+    }
+
+    /// A config that came without a file: named after Proton's device name
+    /// or the endpoint, which Rename can change.
+    private func add(_ config: String, source: String) {
+        error = nil
+        notice = nil
+        let name = BrowserVPN.suggestedName(for: config) ?? "Server \((profile?.servers.count ?? 0) + 1)"
+        if let problem = vpn.addServer(to: profileID, name: name, config: config) {
+            error = problem
+        } else {
+            notice = "Added \u{201C}\(name)\u{201D} from the \(source). Rename it from its \u{22EF} menu if you like."
+        }
+    }
+
+    private func addFromPhoto(_ item: PhotosPickerItem) async {
+        error = nil
+        notice = nil
+        guard let data = try? await item.loadTransferable(type: Data.self) else {
+            error = "Couldn\u{2019}t open that picture."
+            return
+        }
+        guard let config = VPNConfigQR.config(inImage: data) else {
+            error = "No WireGuard QR code in that picture."
+            return
+        }
+        add(config, source: "screenshot")
+        if error == nil {
+            notice = (notice ?? "") + " You can delete the screenshot now: it holds the server\u{2019}s private key."
+        }
     }
 }
 
