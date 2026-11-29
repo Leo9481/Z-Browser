@@ -62,12 +62,16 @@ jobs:
           IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         run: |
           set -euo pipefail
-          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
+          rustup toolchain install stable --profile minimal --target aarch64-apple-ios --target aarch64-apple-ios-sim
           rustup default stable
           cargo build --release --target aarch64-apple-ios
           mkdir -p ../../ios/ZenCompanion/Vendor/adblock
           cp target/aarch64-apple-ios/release/libzb_adblock.a ../../ios/ZenCompanion/Vendor/adblock/
-          ls -lh ../../ios/ZenCompanion/Vendor/adblock
+          # The simulator's copy, for the unit tests.
+          cargo build --release --target aarch64-apple-ios-sim
+          mkdir -p ../../ios/ZenCompanion/Vendor/adblock-sim
+          cp target/aarch64-apple-ios-sim/release/libzb_adblock.a ../../ios/ZenCompanion/Vendor/adblock-sim/
+          ls -lh ../../ios/ZenCompanion/Vendor/adblock ../../ios/ZenCompanion/Vendor/adblock-sim
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -87,6 +91,14 @@ jobs:
           export CGO_CFLAGS="-isysroot $SDK -arch arm64 -miphoneos-version-min=17.0"
           export CGO_LDFLAGS="$CGO_CFLAGS"
           go build -trimpath -ldflags=-w -buildmode=c-archive -o libzbwg.a .
+          # The simulator's copy, for the unit tests.
+          SIM_SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          CC="$(xcrun --sdk iphonesimulator -f clang)" \
+          CGO_CFLAGS="-isysroot $SIM_SDK -target arm64-apple-ios17.0-simulator" \
+          CGO_LDFLAGS="-isysroot $SIM_SDK -target arm64-apple-ios17.0-simulator" \
+            go build -trimpath -ldflags=-w -buildmode=c-archive -o sim/libzbwg.a .
+          mkdir -p ../../ios/ZenCompanion/Vendor/wireguard-sim
+          cp sim/libzbwg.a ../../ios/ZenCompanion/Vendor/wireguard-sim/
           mkdir -p ../../ios/ZenCompanion/Vendor/wireguard
           cp libzbwg.a ../../ios/ZenCompanion/Vendor/wireguard/
           ls -lh ../../ios/ZenCompanion/Vendor/wireguard
@@ -173,6 +185,36 @@ jobs:
           path: ${{ env.IPA_NAME }}
           if-no-files-found: error
           retention-days: 30
+
+      # Last, so a failing test never costs the .ipa: it is already uploaded.
+      - name: Run unit tests (iOS Simulator)
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          for runtime in runtimes:
+              for device in data[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"]); sys.exit()
+          ')
+          echo "Simulator: $UDID"
+          xcodebuild test \
+            -project ZenCompanion.xcodeproj \
+            -scheme ZenCompanion \
+            -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataTests" \
+            | tee "$RUNNER_TEMP/xcodetest.log" | grep -E "error:|failed|Executed|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodetest.log"
+
+      - name: Upload test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodetest-log
+          path: ${{ runner.temp }}/xcodetest.log
+          if-no-files-found: ignore
 
       - name: Upload build log on failure
         if: failure()
