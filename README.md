@@ -6,6 +6,44 @@ Z-Browser is a private iOS browser that stays in sync with [Zen Browser](https:/
 
 There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and you sign and sideload it yourself. See [Installing](#installing).
 
+## A look around
+
+### Your Zen, on the phone
+
+This part comes from Z-Sync and works the same: Z-Browser syncs your **spaces, tabs and essentials** with Zen Browser over Firefox Sync. Sign in with your Mozilla account and your Zen spaces show up on the phone, each with its tabs, and you can open any of them in the browser.
+
+<img src=".github/assets/spaces.png" alt="Zen spaces synced to the phone" width="512">
+
+*Screenshot from Z-Sync, which shares this part. Z-Sync also has an Android app; Z-Browser is iOS only.*
+
+### Essentials and the tab overview
+
+The tab overview has Safari-size cards you can drag to rearrange, with separate Private and normal sections. Above them sits the **Essentials** bar: the browser's own pinned sites, separate from Zen's. Tap a tile to open its page, use ⟳ to put it back to its saved address, and they all reset when you quit the app. Up to 20 fit, four to a row on iPhone and more on iPad, paging row by row.
+
+<img src=".github/assets/z-browser/essentials.webp" alt="Tab overview with the Essentials bar above two tab cards" width="300">
+
+### Browser-only VPN
+
+WireGuard servers grouped into profiles, for example one per country. The servers in the profile in use are tried in order: if one stops answering, the next takes over, and if none answers the VPN turns off and tells you. Only Z-Browser's pages go through the VPN; the rest of the phone doesn't. Configs stay on the device, in the Keychain.
+
+<img src=".github/assets/z-browser/vpn.webp" alt="Browser VPN settings with two profiles of three servers each" width="300">
+
+### The page menu
+
+The ☰ button in the address bar opens everything for the current page:
+- **Translate page**, **Dark mode for websites** (with a per-site switch), **Copy Link**, **Reader**, **Request Desktop Site** and **Page Zoom**.
+- **Browsing History**, **Downloads** and **Add to Home Screen**.
+- **Site Settings** for this site's blocking switches, and the **VPN** profile switch.
+- The row at the bottom: **Find** on the page, **Share**, **Open** in another browser, **Send** to your computer, and **Pin** to Essentials.
+
+<img src=".github/assets/z-browser/menu.webp" alt="The page menu open over a web page" width="300">
+
+### Share from any app
+
+This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In Z-Browser, sharing a link from another app gives you two choices: **Open in Z-Browser**, or **Send to device** to send it to Firefox or Zen on your computer.
+
+<img src=".github/assets/z-browser/share.webp" alt="Share sheet with Open in Z-Browser and Send to device" width="300">
+
 ## What it does that most browsers don't
 
 **Privacy and blocking**
@@ -18,7 +56,7 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 **Your Zen, on the phone**
 - **Firefox Sync** for Zen spaces, tabs and essentials, inherited from Z-Sync.
 - **Send to Device.** Send a page to Firefox or Zen on your computer, and receive tabs sent from them.
-- **Share into Z-Browser** from any app.
+- **Share from any app:** open a link in Z-Browser, or send it to your computer.
 
 **Browsing**
 - **Essentials:** the browser's own pinned sites, in a bar at the top of the tab overview. A tile opens its page, ⟳ puts it back to its saved address, and they reset when the app quits. Up to 20, paging row by row.
