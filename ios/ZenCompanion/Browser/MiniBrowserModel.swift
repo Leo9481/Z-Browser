@@ -429,16 +429,21 @@ final class MiniBrowserModel {
     /// Session-only. Navigations request the desktop version of the site. On
     /// by default on iPad, as in Safari there: a large screen gets the full
     /// site, and the menu's switch turns it off for the mobile one.
-    var requestsDesktopSite: Bool { desktopChoice ?? windowIsWide }
+    var requestsDesktopSite: Bool { desktopChoice ?? Self.defaultsToDesktop(wide: windowIsWide) }
+
+    /// iPad: desktop sites in any window, Split View included. iPhone
+    /// (an iPhone Duo too): by the window, so the Duo's inner display gets
+    /// desktop sites and its outer display, like any phone, mobile ones.
+    static func defaultsToDesktop(wide: Bool) -> Bool {
+        PageGridGeometry.isPhone ? wide : true
+    }
 
     /// The menu's Desktop site switch, once the reader has used it on this
     /// page; until then the window decides.
     private var desktopChoice: Bool?
 
     /// The window is wide (regular width): an iPad, or an iPhone Duo open on
-    /// its inner display. A wide window gets desktop sites by default, as
-    /// Safari does; a narrow one (a phone, Split View, the Duo's outer
-    /// display) gets mobile ones. Set by the page's view from its size class.
+    /// its inner display. Set by the page's view from its size class.
     var windowIsWide = MiniBrowserModel.lastWindowIsWide {
         didSet {
             guard windowIsWide != oldValue else { return }
@@ -452,9 +457,11 @@ final class MiniBrowserModel {
     static var lastWindowIsWide = false
 
     /// The phone's desktop mode: a desktop site laid out at 980 px in a
-    /// narrow window. A wide window's own desktop mode already lays the page
-    /// out at the window's width.
-    private var usesDesktopViewport: Bool { requestsDesktopSite && !windowIsWide }
+    /// phone's narrow window. iPad's desktop mode, and a wide window's,
+    /// already lay the page out at the window's width.
+    private var usesDesktopViewport: Bool {
+        requestsDesktopSite && !windowIsWide && PageGridGeometry.isPhone
+    }
     /// 1.0 is 100%. Always inside `MiniBrowserTools` limits.
     private(set) var pageZoom: Double = MiniBrowserTools.defaultZoom
 
