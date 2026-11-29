@@ -66,8 +66,16 @@ struct PageGridGeometry: Equatable {
     /// A tapped card growing back into its page.
     static let openMotion = Animation.spring(duration: 0.4, bounce: 0)
 
-    /// Two columns on a phone, three on a wide window.
-    var columns: Int { screen.width >= 700 ? 3 : 2 }
+    /// Two columns on a phone, more as the window widens: three for an iPad
+    /// in Split View, four for one in portrait, five in landscape.
+    var columns: Int {
+        switch screen.width {
+        case 1100...: 5
+        case 850...: 4
+        case 600...: 3
+        default: 2
+        }
+    }
 
     /// The part of the screen the page fills.
     var pageHeight: CGFloat { max(0, screen.height - topInset) }

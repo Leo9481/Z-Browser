@@ -3160,7 +3160,25 @@
     "Translate automatically": {},
     "Never translate automatically": {},
     "Translation needs iOS 18 or later.": {},
-    "Exit fullscreen": {}
+    "Exit fullscreen": {},
+    "New Tab": {},
+    "Close Tab": {},
+    "Open Location": {},
+    "Reload": {},
+    "Stop Loading": {},
+    "Forward": {},
+    "Show Next Tab": {},
+    "Show Previous Tab": {},
+    "Show All Tabs": {},
+    "Find on Page": {},
+    "Reader": {},
+    "Zoom In": {},
+    "Zoom Out": {},
+    "Actual Size": {},
+    "History": {},
+    "Fullscreen": {},
+    "Show Last Tab": {},
+    "Show Tab %lld": {}
   },
   "version": "1.0"
 }

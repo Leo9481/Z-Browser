@@ -426,8 +426,13 @@ final class MiniBrowserModel {
     /// the web view; the view ANDs it with the states that must keep the bar
     /// (editing the address, an open menu, a live toast).
     private(set) var scrollHidesBar = false
-    /// Session-only. Navigations request the desktop version of the site.
-    var requestsDesktopSite = false
+    /// Session-only. Navigations request the desktop version of the site. On
+    /// by default on iPad, as in Safari there: a large screen gets the full
+    /// site, and the menu's switch turns it off for the mobile one.
+    var requestsDesktopSite = MiniBrowserModel.isPad
+
+    /// An iPad, whose pages start as desktop sites.
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     /// 1.0 is 100%. Always inside `MiniBrowserTools` limits.
     private(set) var pageZoom: Double = MiniBrowserTools.defaultZoom
 
@@ -1395,7 +1400,9 @@ final class MiniBrowserModel {
             forMainFrameOnly: true,
             in: BlockedResourceReport.world
         ))
-        if requestsDesktopSite {
+        // The 980 px layout is the phone's desktop mode. iPad's own desktop
+        // mode already lays the page out at the window's width.
+        if requestsDesktopSite, !Self.isPad {
             controller.addUserScript(WKUserScript(
                 source: DesktopViewportScript.source,
                 injectionTime: .atDocumentStart,
