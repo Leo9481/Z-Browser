@@ -351,6 +351,21 @@ struct SettingsSheet: View {
                     }
                 }
                 .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
+                    DownloadsSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Downloads",
+                        systemImage: "arrow.down.circle",
+                        scheme: scheme
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
             }
             .liftCard(scheme)
         }
@@ -708,6 +723,115 @@ private struct PrivacySettingsPage: View {
         } message: {
             Text("settings.clear_website_data.message")
         }
+    }
+}
+
+/// Where downloads are saved: Z-Browser's folder, a folder picked in Files,
+/// or Apple's save screen each time.
+private struct DownloadsSettingsPage: View {
+    let scheme: ColorScheme
+
+    @Bindable private var folder = BrowserDownloadFolder.shared
+    @State private var picking = false
+    @State private var error: String?
+
+    var body: some View {
+        SettingsSubpage(title: "Downloads", scheme: scheme) {
+            SettingsSection(title: "Save to", scheme: scheme) {
+                VStack(spacing: 0) {
+                    choiceRow(
+                        "\(BrowserDownloadFolder.appFolderName)\u{2019}s folder",
+                        subtitle: "On My iPhone \u{203A} \(BrowserDownloadFolder.appFolderName)",
+                        systemImage: "iphone",
+                        selected: folder.choice == .appFolder
+                    ) { folder.choice = .appFolder }
+                    SettingsHairline(scheme: scheme)
+                    choiceRow(
+                        folder.pickedName ?? "A folder you pick",
+                        subtitle: folder.pickedName == nil ? "iCloud Drive, On My iPhone, or any app in Files" : "Tap to use it, or Choose another below",
+                        systemImage: "folder",
+                        selected: folder.choice == .picked
+                    ) {
+                        if folder.pickedName == nil { picking = true } else { folder.choice = .picked }
+                    }
+                    SettingsHairline(scheme: scheme)
+                    choiceRow(
+                        "Ask every time",
+                        subtitle: "Apple\u{2019}s save screen for each file",
+                        systemImage: "questionmark.folder",
+                        selected: folder.choice == .ask
+                    ) { folder.choice = .ask }
+                }
+                .liftCard(scheme)
+            }
+
+            VStack(spacing: 0) {
+                Button {
+                    error = nil
+                    picking = true
+                } label: {
+                    SettingsRow(
+                        title: folder.pickedName == nil ? "Choose a folder" : "Choose another folder",
+                        systemImage: "folder.badge.plus",
+                        scheme: scheme
+                    ) { EmptyView() }
+                }
+                .buttonStyle(PressedButtonStyle())
+            }
+            .liftCard(scheme)
+
+            if let message = error ?? (folder.choice == .picked ? folder.problem : nil) {
+                Text(verbatim: message)
+                    .zenFont(14, design: .rounded)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Text(verbatim: "If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
+            guard case .success(let url) = result else { return }
+            if !folder.pick(url) { error = "Couldn\u{2019}t keep access to that folder. Try another one." }
+        }
+    }
+
+    private func choiceRow(
+        _ title: String,
+        subtitle: String,
+        systemImage: String,
+        selected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                    .frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                        .zenFont(16, weight: .medium, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme))
+                        .lineLimit(1)
+                    Text(verbatim: subtitle)
+                        .zenFont(13, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                }
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink(scheme))
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressedButtonStyle())
     }
 }
 
