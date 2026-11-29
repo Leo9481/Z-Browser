@@ -1014,10 +1014,17 @@ final class MiniBrowserModel {
     /// The system share sheet for the page. A printable page also hands its
     /// print formatter and job name over, so the sheet offers Print the way
     /// Safari's does.
-    func presentShare() {
+    /// The system share sheet. The web view goes in too: with the web browser
+    /// entitlement, that is what makes iOS offer Add to Home Screen (a web
+    /// app, or a bookmark) for the page. `forHomeScreen` leaves out Print, so
+    /// the sheet the menu's Add to Home Screen opens is short.
+    func presentShare(forHomeScreen: Bool = false) {
         guard let url = effectiveURL else { return }
         var items: [Any] = [url]
-        if canPrint, let webView {
+        if let webView, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            items.append(webView)
+        }
+        if !forHomeScreen, canPrint, let webView {
             let info = UIPrintInfo(dictionary: nil)
             info.jobName = Self.printJobName(title: pageTitle, url: pageURL ?? webView.url)
             info.outputType = .general
