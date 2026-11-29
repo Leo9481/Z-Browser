@@ -965,7 +965,14 @@ private struct GridCards<Menu: View>: View, Equatable {
             store: pages,
             isCurrent: isCurrent && expandingCardID == nil,
             hidesPicture: page.id == hiddenCardID,
-            size: grid.cardSize,
+            // Drawn at the card's width and scaled up, but as tall as the
+            // growing frame's shape: a card shorter than the page lengthens
+            // into the page's shape as it grows, rather than keeping the
+            // card's and switching at the end.
+            size: CGSize(
+                width: grid.cardSize.width,
+                height: grid.cardSize.width * frame.height / max(frame.width, 1)
+            ),
             isNear: isNear,
             isExpanding: isExpanding,
             expansion: grown,
