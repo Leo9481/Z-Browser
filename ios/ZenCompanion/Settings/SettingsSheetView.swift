@@ -787,7 +787,7 @@ private struct DownloadsSettingsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text(verbatim: "If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.")
+            Text(verbatim: "If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.\n\nIf Files\u{2019} Open button does nothing when you choose a folder, iOS isn\u{2019}t letting this copy of the app have folders (it can happen with sideloaded apps). Use Ask every time instead: the save screen opens in the folder you used last, so it\u{2019}s one tap on Save.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)

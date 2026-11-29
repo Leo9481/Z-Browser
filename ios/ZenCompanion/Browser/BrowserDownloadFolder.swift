@@ -38,7 +38,14 @@ final class BrowserDownloadFolder {
     /// The last time the picked folder couldn't be used, said in Settings.
     private(set) var problem: String?
 
+    /// Where the save screen last put a file; it opens there next time.
+    var lastSaveFolder: URL? {
+        get { UserDefaults.standard.string(forKey: Self.lastSaveKey).map { URL(fileURLWithPath: $0, isDirectory: true) } }
+        set { UserDefaults.standard.set(newValue?.path, forKey: Self.lastSaveKey) }
+    }
+
     private static let choiceKey = "downloads.saveTo"
+    private static let lastSaveKey = "downloads.lastSaveFolder"
     private static let bookmarkKey = "downloads.folderBookmark"
     private static let nameKey = "downloads.folderName"
 

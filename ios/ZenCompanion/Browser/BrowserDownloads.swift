@@ -624,6 +624,8 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
         picker.delegate = self
         picker.allowsMultipleSelection = false
         picker.shouldShowFileExtensions = true
+        // Starts where the last file was saved, so the usual folder is one tap.
+        picker.directoryURL = BrowserDownloadFolder.shared.lastSaveFolder
         folderChoices[ObjectIdentifier(picker)] = FolderChoice(
             download: download,
             taskID: task,
@@ -657,6 +659,7 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
         // the reader now sees — unless they renamed it there. The URL it
         // hands back is the one that opens the file again.
         let file = urls.first
+        if let file { BrowserDownloadFolder.shared.lastSaveFolder = file.deletingLastPathComponent() }
         ledger.saved(
             id: choice.taskID,
             file: file,
