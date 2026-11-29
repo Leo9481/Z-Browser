@@ -662,7 +662,9 @@ struct MiniBrowserView: View {
             bottomClearance: overviewBottomClearance,
             essentialsHeight: EssentialsLayout.height(
                 shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty
-            )
+            ),
+            // The overview's fold, so the page lands where the card really is.
+            fold: gridScroll.fold
         )
     }
 
