@@ -123,7 +123,7 @@ struct DownloadsPanel: View {
         .contextMenu {
             if canOpen, let url = task.fileURL {
                 Button { preview = url } label: { Label { Text(verbatim: "Open") } icon: { Image(systemName: "eye") } }
-                ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
+                SwiftUI.ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
                 Button { Self.showInFiles(url) } label: { Label { Text(verbatim: "Show in Files") } icon: { Image(systemName: "folder") } }
             }
             if !task.isActive {
@@ -141,7 +141,7 @@ struct DownloadsPanel: View {
         }
         .swipeActions(edge: .leading) {
             if canOpen, let url = task.fileURL {
-                ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
+                SwiftUI.ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
                     .tint(.blue)
             }
         }
