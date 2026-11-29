@@ -516,6 +516,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 historyRow
                 rowDivider
                 downloadsRow
+                rowDivider
+                homeScreenRow
             }
             .padding(.horizontal, 14)
             .liftCard(scheme)
@@ -888,6 +890,30 @@ struct MiniBrowserChrome<NavBar: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
+    }
+
+    /// Add to Home Screen: a Web Clip for the page, installed through Settings
+    /// (Apple keeps the share sheet's own option to entitled browsers).
+    private var homeScreenRow: some View {
+        Button {
+            withAnimation(motion) { model.collapseMenu() }
+            WebClip.offer(for: model)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus.app")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 24)
+                    .foregroundStyle(Color.primary)
+                Text("Add to Home Screen")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+        .disabled(model.effectiveURL == nil || model.pageError != nil)
     }
 
     /// Every download since the app started, in its own panel.

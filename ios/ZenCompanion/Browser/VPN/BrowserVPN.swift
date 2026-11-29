@@ -327,6 +327,25 @@ final class BrowserVPN {
         store.proxyConfigurations = [proxyConfiguration(port: port)]
     }
 
+    /// A session for the app's own requests on a page's behalf (a site's
+    /// icon): through the tunnel while the VPN is on, nil while it is on but
+    /// not connected, so nothing leaves without it.
+    func iconSession() -> URLSession? {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 10
+        if isEnabled {
+            guard let port else { return nil }
+            configuration.connectionProxyDictionary = [
+                kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
+                kCFStreamPropertySOCKSProxyPort as String: port,
+                kCFStreamPropertySOCKSVersion as String: kCFStreamSocketSOCKSVersion5 as String,
+                kCFStreamPropertySOCKSUser as String: proxyUser,
+                kCFStreamPropertySOCKSPassword as String: proxyPass,
+            ]
+        }
+        return URLSession(configuration: configuration)
+    }
+
     private var stores: [WKWebsiteDataStore] {
         [WKWebsiteDataStore.default()] + PrivateBrowsing.liveStores
     }
