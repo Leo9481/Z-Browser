@@ -53,6 +53,12 @@ struct PageGridGeometry: Equatable {
     var topInset: CGFloat = 0
     /// The overview's buttons at the bottom; the last row scrolls clear of them.
     var bottomClearance: CGFloat = 0
+    /// The Essentials panel above the cards; zero without it.
+    var essentialsHeight: CGFloat = 0
+
+    /// A card is at most this much taller than wide, as in Safari: it shows
+    /// the top of the page rather than the whole of a tall phone screen.
+    static let cardAspectCap: CGFloat = 1.45
 
     static let sideInset: CGFloat = 16
     static let gutter: CGFloat = 14
@@ -83,11 +89,12 @@ struct PageGridGeometry: Equatable {
     var cardSize: CGSize {
         let columns = CGFloat(columns)
         let width = max(1, (screen.width - Self.sideInset * 2 - Self.gutter * (columns - 1)) / columns)
-        return CGSize(width: width, height: width * pageHeight / max(screen.width, 1))
+        let aspect = min(pageHeight / max(screen.width, 1), Self.cardAspectCap)
+        return CGSize(width: width, height: width * aspect)
     }
 
     var rowHeight: CGFloat { cardSize.height + Self.titleHeight + Self.rowGap }
-    private var contentTop: CGFloat { topInset + Self.topGap }
+    private var contentTop: CGFloat { topInset + Self.topGap + essentialsHeight }
     private var rows: Int { (count + columns - 1) / columns }
     var contentHeight: CGFloat { contentTop + CGFloat(rows) * rowHeight + bottomClearance }
     var maxScroll: CGFloat { max(0, contentHeight - screen.height) }
@@ -323,6 +330,13 @@ struct OpenPagesOverview: View {
     /// lands on the card where the grid really shows it; see `GridScrollPosition`.
     let position: GridScrollPosition
     var onOpen: (OpenPage) -> Void
+    /// A tile of the Essentials panel was tapped.
+    var onOpenEssential: (BrowserEssential) -> Void = { _ in }
+
+    /// The panel shows in the normal tabs, once there is an essential.
+    private var essentialsShown: Bool {
+        !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty
+    }
 
     @Environment(\.colorScheme) private var scheme
     @State private var pinError: String?
@@ -354,6 +368,16 @@ struct OpenPagesOverview: View {
             ZStack {
                 backdrop
                     .ignoresSafeArea()
+
+                if essentialsShown {
+                    // Above the cards, and scrolling with them.
+                    EssentialsPanel(pages: pages, width: proxy.size.width, onOpen: onOpenEssential)
+                        .padding(.top, topInset + PageGridGeometry.topGap)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .offset(y: -scroll)
+                        .opacity(Double(reveal))
+                        .allowsHitTesting(reveal > 0.99)
+                }
 
                 if pages.pages.isEmpty {
                     emptyState
@@ -405,7 +429,8 @@ struct OpenPagesOverview: View {
             screen: size,
             count: visiblePages.count,
             topInset: topInset,
-            bottomClearance: bottomClearance
+            bottomClearance: bottomClearance,
+            essentialsHeight: EssentialsLayout.height(shown: essentialsShown)
         )
     }
 

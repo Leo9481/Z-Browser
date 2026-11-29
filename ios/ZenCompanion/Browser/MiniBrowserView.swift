@@ -107,6 +107,8 @@ struct MiniBrowserView: View {
     /// Raindrop bookmarks, from the overview's ☁.
     @State private var showBookmarks = false
     @State private var showDownloads = false
+    /// The ☰ menu's Send to Device.
+    @State private var sendTarget: SendTabTarget?
     /// The bars are away and the page has the whole screen; a small button
     /// in the corner brings them back.
     @State private var fullscreen = false
@@ -271,6 +273,7 @@ struct MiniBrowserView: View {
                 onOpenSettings: onOpenSettings,
                 onOpenBookmarks: { showBookmarks = true },
                 onOpenDownloads: { showDownloads = true },
+                onSendToDevice: { sendTarget = $0 },
                 onSwitchSection: switchSection(toPrivate:),
                 navBar: {
                     MiniBrowserTopBar(
@@ -338,6 +341,8 @@ struct MiniBrowserView: View {
                                     .fill(Palette.lift(scheme))
                             }
                             .glassRim(cornerRadius: pagePose.corner)
+                            .frame(height: visiblePageHeight)
+                            .frame(maxHeight: .infinity, alignment: .top)
                         }
 
                         webPane
@@ -374,7 +379,7 @@ struct MiniBrowserView: View {
                         }
                     }
                     .background(revealingNewPage || pageFloats ? Color.clear : sheetBackground)
-                    .background { floatingPageShadow }
+                    .background(alignment: .top) { floatingPageShadow }
                     .overlay {
                         // A tap on the page while it lands takes it back.
                         if committingPull {
@@ -513,6 +518,7 @@ struct MiniBrowserView: View {
             // A hardware keyboard's shortcuts, as in Safari on iPad. Holding ⌘
             // lists them.
             .background { keyCommands }
+            .sheet(item: $sendTarget) { SendToDeviceSheet(target: $0) }
             .sheet(isPresented: $showDownloads) {
                 DownloadsPanel()
             }
@@ -630,7 +636,8 @@ struct MiniBrowserView: View {
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
             position: gridScroll,
-            onOpen: closeOverview(to:)
+            onOpen: closeOverview(to:),
+            onOpenEssential: openEssential
         )
     }
 
@@ -652,7 +659,10 @@ struct MiniBrowserView: View {
             screen: screenSize,
             count: count ?? pages.pages.count,
             topInset: pageFrame.minY,
-            bottomClearance: overviewBottomClearance
+            bottomClearance: overviewBottomClearance,
+            essentialsHeight: EssentialsLayout.height(
+                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty
+            )
         )
     }
 
@@ -666,12 +676,23 @@ struct MiniBrowserView: View {
     /// A card's pose for the page: where the page has to be to lie on it.
     private func pose(for card: CGRect) -> PageCardPose {
         let scale = card.width / screenSize.width
+        let top = pageFrame.minY
+        let content = max(1, screenSize.height - top)
+        // Scaled about its bottom, the page's top lands at
+        // height - scale * (height - top) + y; it has to land on the card's.
         return PageCardPose(
             x: card.midX - screenSize.width / 2,
-            y: card.maxY - screenSize.height,
+            y: card.minY - screenSize.height + scale * content,
             scale: scale,
-            corner: PageGridGeometry.cornerRadius / scale
+            corner: PageGridGeometry.cornerRadius / scale,
+            visible: min(1, card.height / scale / content)
         )
+    }
+
+    /// Height of the page that shows for the pose: its visible share. The
+    /// page's own frame starts under the status bar, as a card does.
+    private var visiblePageHeight: CGFloat {
+        pageFrame.height * pagePose.visible
     }
 
     /// The flying page's outline: its bottom corners round with the card, its
@@ -698,6 +719,7 @@ struct MiniBrowserView: View {
             RoundedRectangle(cornerRadius: pagePose.corner, style: .continuous)
                 .fill(sheetBackground)
                 .shadow(color: .black.opacity(0.26), radius: 20, x: -4.4, y: 0)
+                .frame(height: visiblePageHeight)
                 .opacity(Double(overviewReveal))
         }
     }
@@ -763,6 +785,7 @@ struct MiniBrowserView: View {
             cornerRadius: revealingNewPage ? DisplayCorners.radius : pagePose.corner,
             topCornerRadius: pageTopCorner,
             clipsTop: pageFloats,
+            visibleShare: pageFloats ? pagePose.visible : 1,
             fullscreen: fullscreenShown,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
@@ -947,7 +970,7 @@ private extension MiniBrowserView {
 
     /// Where the page has to be to lie exactly on its card.
     private func cardPose() -> PageCardPose? {
-        guard screenSize.width > 0, screenSize.height > 0 else { return nil }
+        guard screenSize.width > 0, screenSize.height > 0, pages.active?.essentialID == nil else { return nil }
         return pose(for: gridGeometry().frame(index: activeDeckIndex, scroll: gridScroll.offset))
     }
 
@@ -1000,7 +1023,8 @@ private extension MiniBrowserView {
             x: translation.width * 0.6,
             y: min(0, translation.height),
             scale: 1 - (1 - card.scale) * eased,
-            corner: card.corner
+            corner: card.corner,
+            visible: 1 - (1 - card.visible) * eased
         )
         let appearing = min(1, max(0, (progress - 0.03) / 0.52))
         overviewReveal = appearing * appearing * (3 - 2 * appearing)
@@ -1099,8 +1123,17 @@ private extension MiniBrowserView {
     }
 
     /// The dock's button takes the same way the finger does.
+    /// An Essentials tile: its page comes up (opened at the saved address if
+    /// it had none). It has no card to grow from, so the deck fades away.
+    private func openEssential(_ item: BrowserEssential) {
+        guard expandingCardID == nil else { return }
+        if pageFloats { settleFloatingPage() }
+        pages.openEssential(item)
+        fadeOverviewOut()
+    }
+
     private func openOverview() {
-        guard !reduceMotion, pages.active != nil else {
+        guard !reduceMotion, pages.active != nil, pages.active?.essentialID == nil else {
             withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { model.collapseMenu() }
             fadeOverviewIn()
             return
@@ -1642,6 +1675,10 @@ struct PageCardPose: Equatable {
     var y: CGFloat
     var scale: CGFloat
     var corner: CGFloat
+    /// The share of the page's height that shows, from its top: 1 for the
+    /// whole page, less on a card shorter than the page (the top of the page,
+    /// as in Safari).
+    var visible: CGFloat = 1
 
     static let identity = PageCardPose(x: 0, y: 0, scale: 1, corner: 0)
 }

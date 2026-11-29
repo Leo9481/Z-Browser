@@ -36,6 +36,10 @@ final class OpenPage: Identifiable {
     var openerID: String?
     /// When the page was saved to stay; nil until then.
     var keptAt: Date?
+    /// The browser Essential this page is the open copy of. Such a page is
+    /// not a tab: it stays out of the grid and the count, and is never saved,
+    /// so it starts at the essential's address after the app quits.
+    var essentialID: UUID?
     var lastUsedAt: Date
     /// The page as it last looked, for the list and the address bar swipe.
     var shot: UIImage?
@@ -177,10 +181,66 @@ final class OpenPagesStore: MiniBrowserPageHost {
 
     /// The pages of the section on screen.
     var pages: [OpenPage] {
-        allPages.filter { $0.model.isPrivate == showsPrivate }
+        allPages.filter { $0.model.isPrivate == showsPrivate && $0.essentialID == nil }
     }
 
-    var normalPageCount: Int { allPages.filter { !$0.model.isPrivate }.count }
+    var normalPageCount: Int { allPages.filter { !$0.model.isPrivate && $0.essentialID == nil }.count }
+
+    // MARK: - Essentials
+
+    /// The open page of an essential, if it has one.
+    func essentialPage(_ id: UUID) -> OpenPage? {
+        allPages.first { $0.essentialID == id }
+    }
+
+    /// Puts an essential on screen: its page if it is open, otherwise a new
+    /// one at the saved address.
+    @discardableResult
+    func openEssential(_ item: BrowserEssential) -> OpenPage {
+        if let page = essentialPage(item.id) {
+            activate(page.id)
+            return page
+        }
+        let model = makeModel(item.url)
+        model.restore(title: item.title)
+        let stamp = now()
+        let page = OpenPage(model: model, keptAt: stamp, lastUsedAt: stamp)
+        page.essentialID = item.id
+        return insert(page, after: nil)
+    }
+
+    /// ⟳: the essential's page goes, so the next tap starts at its address.
+    func resetEssential(_ id: UUID) {
+        guard let page = essentialPage(id) else { return }
+        close(page.id)
+    }
+
+    /// Whether this page is an essential's.
+    func isEssential(_ model: MiniBrowserModel) -> Bool {
+        allPages.first { $0.model === model }?.essentialID != nil
+    }
+
+    /// The menu's Pin: the tab becomes an essential (it leaves the grid for
+    /// the panel), or an essential's page goes back to being a tab.
+    func toggleEssential(for model: MiniBrowserModel) {
+        guard !model.isPrivate, let page = allPages.first(where: { $0.model === model }) else { return }
+        let essentials = BrowserEssentials.shared
+        if let id = page.essentialID {
+            essentials.remove(id)
+            page.essentialID = nil
+            if page.keptAt == nil { page.keptAt = now() }
+        } else {
+            guard let url = page.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+            let item = essentials.add(url: url, title: model.pageTitle)
+            // Already an essential with a page of its own: that one goes, and
+            // this tab takes its place.
+            if let other = essentialPage(item.id), other.id != page.id {
+                close(other.id)
+            }
+            page.essentialID = item.id
+        }
+        persist()
+    }
 
     /// Whether this account can write normal tabs. Follows the synced browser.
     @ObservationIgnored var allowsNormalTabs = false {
@@ -841,7 +901,8 @@ final class OpenPagesStore: MiniBrowserPageHost {
     private func persist() {
         let keepPrivate = PrivateTabsSettings.shared.keepTabs
         let saved = allPages.compactMap { page -> SavedPage? in
-            guard let url = page.url else { return nil }
+            // An essential's page starts over after the app quits.
+            guard page.essentialID == nil, let url = page.url else { return nil }
             if page.model.isPrivate {
                 guard keepPrivate, Self.isWebAddress(url) else { return nil }
                 return SavedPage(

@@ -91,6 +91,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
     /// Raindrop bookmarks.
     var onOpenBookmarks: () -> Void = {}
     var onOpenDownloads: () -> Void = {}
+    /// The menu's Send: the page to another device of the account.
+    var onSendToDevice: (SendTabTarget) -> Void = { _ in }
     /// The Private | Tabs switch: true for the private section.
     var onSwitchSection: (Bool) -> Void = { _ in }
     /// The navigation bar. It stays in place while the menu grows above it.
@@ -561,20 +563,39 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     model.collapseMenu()
                 }
             }
-            if canSave {
-                tile(
-                    systemName: "pin",
-                    // Without the capability the save lands as a pin, whatever the
-                    // setting says.
-                    title: effectiveSaveKind == .normal ? "browser.save_short" : "browser.pin_short",
-                    accessibility: effectiveSaveKind == .normal ? "browser.save_short" : "browser.pin_to_space",
-                    // A page that failed to load has nothing worth pinning.
-                    enabled: model.pageError == nil
-                ) {
-                    // Stay open. The saved-to row grows the sheet instead of a banner.
-                    model.triggerPinBanner(spaces: allSpaces, fallbackSpace: space)
-                }
+            tile(
+                systemName: "paperplane",
+                title: "Send",
+                accessibility: "Send to Device",
+                enabled: model.effectiveURL != nil && model.pageError == nil
+            ) {
+                guard let url = model.effectiveURL else { return }
+                let title = PageTitle.headline(model.pageTitle, url: url)
+                withAnimation(motion) { model.collapseMenu() }
+                onSendToDevice(SendTabTarget(url: url, title: title))
             }
+            essentialTile
+        }
+    }
+
+    /// Pin: the page becomes one of the browser's Essentials (the tab moves
+    /// to the panel at the top of the tab overview), or stops being one.
+    /// Normal tabs only: Essentials don't show in the private section.
+    @ViewBuilder
+    private var essentialTile: some View {
+        let isEssential = pages.isEssential(model)
+        tile(
+            systemName: isEssential ? "pin.slash" : "pin",
+            title: isEssential ? "Unpin" : "Pin",
+            accessibility: isEssential ? "Remove from Essentials" : "Add to Essentials",
+            enabled: !model.isPrivate && model.effectiveURL != nil && model.pageError == nil
+        ) {
+            pages.toggleEssential(for: model)
+            withAnimation(motion) { model.collapseMenu() }
+            model.showNotice(
+                isEssential ? String(localized: "Removed from Essentials") : String(localized: "Added to Essentials"),
+                symbol: isEssential ? "pin.slash" : "pin.fill"
+            )
         }
     }
 

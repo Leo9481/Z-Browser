@@ -3178,7 +3178,19 @@
     "History": {},
     "Fullscreen": {},
     "Show Last Tab": {},
-    "Show Tab %lld": {}
+    "Show Tab %lld": {},
+    "Send": {},
+    "Send to Device": {},
+    "Pin": {},
+    "Unpin": {},
+    "Add to Essentials": {},
+    "Remove from Essentials": {},
+    "Removed from Essentials": {},
+    "Added to Essentials": {},
+    "Move left": {},
+    "Move right": {},
+    "Reset to saved page": {},
+    "Reset %@": {}
   },
   "version": "1.0"
 }
