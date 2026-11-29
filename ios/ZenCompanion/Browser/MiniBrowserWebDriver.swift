@@ -200,7 +200,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             MainActor.assumeIsolated { model?.showBlockedNavigation(to: url, popup: true) }
             return nil
         }
-        if let url, PopupBlocking.blocksPopup(
+        if let url, MainActor.assumeIsolated({ model?.adBlockingApplies ?? true }), PopupBlocking.blocksPopup(
             linkTapped: navigationAction.navigationType == .linkActivated,
             from: webView.url,
             to: url,
@@ -469,6 +469,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
            navigationAction.navigationType == .other,
            let url = navigationAction.request.url,
            BrowserNavigationPolicy.loadsInWebView(url),
+           MainActor.assumeIsolated({ model?.adBlockingApplies ?? true }),
            PopupBlocking.blocksRedirect(
                from: webView.url,
                to: url,

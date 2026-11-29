@@ -1423,7 +1423,12 @@ final class MiniBrowserModel {
 
     /// Ad boxes are hidden where ads are blocked: the Ads switch is on for
     /// the site, and the page isn't shown as the original.
-    var cosmeticFilteringApplies: Bool {
+    var cosmeticFilteringApplies: Bool { adBlockingApplies }
+
+    /// The Ads switch is on for this page's site (and the page isn't shown
+    /// without blocking). Cosmetic filtering, scriptlets and the tap-less
+    /// popup and redirect blocker all follow it.
+    var adBlockingApplies: Bool {
         originalPage == nil && blocker.settings.isOn(.ads, host: blockingHost)
     }
 
