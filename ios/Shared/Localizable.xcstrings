@@ -3026,7 +3026,8 @@
     "Downloads": {},
     "Fullscreen": {},
     "Show Last Tab": {},
-    "Show Tab %lld": {}
+    "Show Tab %lld": {},
+    "Exit fullscreen": {}
   },
   "version": "1.0"
 }
