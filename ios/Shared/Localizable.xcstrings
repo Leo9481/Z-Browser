@@ -3190,7 +3190,9 @@
     "Move left": {},
     "Move right": {},
     "Reset to saved page": {},
-    "Reset %@": {}
+    "Reset %@": {},
+    "Row %lld of %lld": {},
+    "Essentials are full: remove one to add another (20 at most).": {}
   },
   "version": "1.0"
 }

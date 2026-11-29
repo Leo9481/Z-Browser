@@ -547,6 +547,15 @@ struct OpenPagesOverview: View {
     }
 
     private func chooseAxis(for value: DragGesture.Value, in grid: PageGridGeometry) {
+        // The Essentials bar pages its own rows: a drag that starts on it
+        // leaves the grid where it is.
+        if essentialsShown {
+            let top = topInset + PageGridGeometry.topGap - scroll
+            if (top...(top + EssentialsLayout.barHeight)).contains(value.startLocation.y) {
+                dragAxis = .ignored
+                return
+            }
+        }
         // The finger catches the grid where it is.
         driver.stop()
         let width = abs(value.translation.width)

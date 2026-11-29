@@ -221,17 +221,19 @@ final class OpenPagesStore: MiniBrowserPageHost {
     }
 
     /// The menu's Pin: the tab becomes an essential (it leaves the grid for
-    /// the panel), or an essential's page goes back to being a tab.
-    func toggleEssential(for model: MiniBrowserModel) {
-        guard !model.isPrivate, let page = allPages.first(where: { $0.model === model }) else { return }
+    /// the panel), or an essential's page goes back to being a tab. False
+    /// when nothing changed (the list is full, or the page can't be one).
+    @discardableResult
+    func toggleEssential(for model: MiniBrowserModel) -> Bool {
+        guard !model.isPrivate, let page = allPages.first(where: { $0.model === model }) else { return false }
         let essentials = BrowserEssentials.shared
         if let id = page.essentialID {
             essentials.remove(id)
             page.essentialID = nil
             if page.keptAt == nil { page.keptAt = now() }
         } else {
-            guard let url = page.url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
-            let item = essentials.add(url: url, title: model.pageTitle)
+            guard let url = page.url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+                  let item = essentials.add(url: url, title: model.pageTitle) else { return false }
             // Already an essential with a page of its own: that one goes, and
             // this tab takes its place.
             if let other = essentialPage(item.id), other.id != page.id {
@@ -240,6 +242,7 @@ final class OpenPagesStore: MiniBrowserPageHost {
             page.essentialID = item.id
         }
         persist()
+        return true
     }
 
     /// Whether this account can write normal tabs. Follows the synced browser.

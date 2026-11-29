@@ -590,12 +590,16 @@ struct MiniBrowserChrome<NavBar: View>: View {
             accessibility: isEssential ? "Remove from Essentials" : "Add to Essentials",
             enabled: !model.isPrivate && model.effectiveURL != nil && model.pageError == nil
         ) {
-            pages.toggleEssential(for: model)
+            let changed = pages.toggleEssential(for: model)
             withAnimation(motion) { model.collapseMenu() }
-            model.showNotice(
-                isEssential ? String(localized: "Removed from Essentials") : String(localized: "Added to Essentials"),
-                symbol: isEssential ? "pin.slash" : "pin.fill"
-            )
+            if !changed, !isEssential, BrowserEssentials.shared.isFull {
+                model.showNotice(String(localized: "Essentials are full: remove one to add another (20 at most)."), symbol: "pin")
+            } else if changed {
+                model.showNotice(
+                    isEssential ? String(localized: "Removed from Essentials") : String(localized: "Added to Essentials"),
+                    symbol: isEssential ? "pin.slash" : "pin.fill"
+                )
+            }
         }
     }
 
