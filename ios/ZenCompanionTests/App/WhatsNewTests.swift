@@ -133,12 +133,12 @@ final class WhatsNewTests: XCTestCase {
     func testReleaseHasCompleteHeaderContent() {
         let release = WhatsNewRelease.latest
 
-        XCTAssertEqual(release.title, "Meet the new Quick Browser")
+        XCTAssertEqual(release.title, "Meet Z-Browser")
         XCTAssertEqual(
             release.subtitle,
-            "Rebuilt from the ground up, with real tabs that stay open."
+            "A private, ad-free browser that stays in sync with Zen."
         )
-        XCTAssertEqual(release.featuresHeading, "WITH EVERYTHING A BROWSER NEEDS")
+        XCTAssertEqual(release.featuresHeading, "NEW IN THIS VERSION")
         XCTAssertFalse(release.heroAccessibilityLabel.isEmpty)
     }
 
@@ -160,10 +160,13 @@ final class WhatsNewTests: XCTestCase {
         }
     }
 
-    func testPillsCoverTheNewBrowserInOrder() {
+    func testPillsCoverZBrowsersFeaturesInOrder() {
         XCTAssertEqual(
             WhatsNewRelease.latest.items.map(\.title),
-            ["History", "Ad blocking", "Search suggestions", "Downloads", "New bottom bar", "and more"]
+            [
+                "Essentials", "Browser VPN", "Stronger ad blocking", "Downloads panel", "Backup",
+                "Send to device", "Add to Home Screen", "Fullscreen", "iPad", "and more",
+            ]
         )
     }
 
