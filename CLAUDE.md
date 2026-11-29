@@ -127,6 +127,20 @@ Both live in the page menu (the ☰ button in the address pill).
 9b. Downloads panel and default save folder; then backup (import/export and automatic). The order of these can move if Leo asks.
 10. Frosted-glass polish and fullscreen button, tuned on the real phone.
 
+## Status (2026-11-29)
+
+The roadmap above is done; glass tuning was left as is (Leo is happy with it). Beyond it, Leo asked for:
+
+- **Browser Essentials** (#30): the browser's own pinned sites in a bar at the top of the tab overview (normal tabs only), 20 at most, paging row by row with row squares. ☰ → Pin adds or removes; its old save-to-Zen-space flow is gone (#34). Essential pages are never saved, so they reset after the app quits; ⟳ resets one. The list is in backups.
+- **Safari-size tab cards** (#30): at most 1.45× as tall as wide; the page's flight crops to match (UIKit mask on the page host, only during the flight), and a tapped card lengthens back into the page's shape.
+- **Add to Home Screen** (#30): Apple keeps the share sheet's option to browsers with the `com.apple.developer.web-browser` entitlement, which sideload signers can't grant. A Web Clip configuration profile (web app, fullscreen) is served to Safari from a one-minute server on 127.0.0.1, with Files as the fallback.
+- **Own link scheme `zbrowser://`** (#30): the fork had kept Z-Sync's `zsync://`, which opened the original app when both are installed.
+- **Fullscreen** (#25): ⤢ hides the bars; the exit button sits a third of the way down the right edge and slides away; a right-edge swipe in the top half brings it back; back/forward swipes are off meanwhile.
+- **iPad** (#29): desktop sites by default (in Split View too), keyboard shortcuts, up to 5 grid columns, pointer hover.
+- **iPhone Duo** (#31, #33): iPhones follow the window (the Duo's inner display gets desktop sites); the tab grid keeps an even column count and, on iOS 27.1, lays its columns out around the fold (`reservedRegions`). Untested on a device.
+- **CI**: Xcode 27.1 on the `xcode-27` runner, pinned (#32); unit tests run in the simulator after the .ipa is uploaded (#35).
+- **Sideloading**: FlareStore's "Fix Files import (App ID)" is needed for Files pickers (custom download folder, VPN Add from Files); without it Open does nothing.
+
 ## Open questions to answer by reading the code first
 
 - How does Z-Sync read and write tabs and spaces over Firefox Sync, and can it add a tab to the default space?
