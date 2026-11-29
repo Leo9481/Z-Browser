@@ -115,10 +115,10 @@ struct PrivateTabsLockCover: View {
             VStack(spacing: 18) {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 34, weight: .semibold))
-                Text(verbatim: "Private tabs are locked")
+                Text("Private tabs are locked")
                     .zenFont(19, weight: .semibold, design: .rounded)
                 Button(action: onUnlock) {
-                    Text(verbatim: "Unlock")
+                    Text("Unlock")
                         .zenFont(16, weight: .semibold, design: .rounded)
                         .padding(.horizontal, 28)
                         .frame(height: 46)
@@ -126,7 +126,7 @@ struct PrivateTabsLockCover: View {
                 }
                 .buttonStyle(.plain)
                 Button(action: onLeave) {
-                    Text(verbatim: "Back to tabs")
+                    Text("Back to tabs")
                         .zenFont(15, weight: .medium, design: .rounded)
                         .opacity(0.75)
                         .frame(height: 40)

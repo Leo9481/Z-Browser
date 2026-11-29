@@ -77,7 +77,7 @@ struct HomeView: View {
             .presentationBackground(Color(red: 251/255, green: 251/255, blue: 252/255))
         }
         .alert(
-            Text(verbatim: "Browser VPN turned off"),
+            Text("Browser VPN turned off"),
             isPresented: Binding(
                 get: { BrowserVPN.shared.allFailedMessage != nil },
                 set: { if !$0 { BrowserVPN.shared.allFailedMessage = nil } }

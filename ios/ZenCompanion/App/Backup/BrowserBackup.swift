@@ -133,10 +133,10 @@ final class BrowserBackup {
 
         var title: String {
             switch self {
-            case .off: "Off"
-            case .daily: "Every day"
-            case .weekly: "Every week"
-            case .monthly: "Every month"
+            case .off: String(localized: "Off")
+            case .daily: String(localized: "Every day")
+            case .weekly: String(localized: "Every week")
+            case .monthly: String(localized: "Every month")
             }
         }
 
@@ -289,10 +289,10 @@ final class BrowserBackup {
 
         var errorDescription: String? {
             switch self {
-            case .notABackup: "That file isn\u{2019}t a Z-Browser backup."
-            case .tooNew: "That backup comes from a newer Z-Browser. Update the app first."
-            case .unreadable: "Couldn\u{2019}t read that file."
-            case .noFolder: "The backup folder can\u{2019}t be reached. Pick it again."
+            case .notABackup: String(localized: "That file isn\u{2019}t a Z-Browser backup.")
+            case .tooNew: String(localized: "That backup comes from a newer Z-Browser. Update the app first.")
+            case .unreadable: String(localized: "Couldn\u{2019}t read that file.")
+            case .noFolder: String(localized: "The backup folder can\u{2019}t be reached. Pick it again.")
             }
         }
     }
@@ -316,7 +316,7 @@ final class BrowserBackup {
         do {
             try Self.encode(backup).write(to: file, options: .atomic)
         } catch {
-            done("Couldn\u{2019}t write the backup.")
+            done(String(localized: "Couldn\u{2019}t write the backup."))
             return
         }
         let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
@@ -398,7 +398,7 @@ final class BrowserBackup {
             let scoped = folder.startAccessingSecurityScopedResource()
             defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
             guard let bookmark = try? folder.bookmarkData() else {
-                done("Couldn\u{2019}t keep access to that folder. Try another one.")
+                done(String(localized: "Couldn\u{2019}t keep access to that folder. Try another one."))
                 return
             }
             UserDefaults.standard.set(bookmark, forKey: Keys.folder)
@@ -465,7 +465,7 @@ final class BrowserBackup {
             written = (try? data.write(to: target, options: .atomic)) != nil
         }
         guard written else {
-            return "Couldn\u{2019}t write to \u{201C}\(folder.lastPathComponent)\u{201D}. Pick the folder again."
+            return String(localized: "Couldn\u{2019}t write to \u{201C}\(folder.lastPathComponent)\u{201D}. Pick the folder again.")
         }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         let backups = names

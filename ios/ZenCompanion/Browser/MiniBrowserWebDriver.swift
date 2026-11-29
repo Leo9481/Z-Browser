@@ -262,7 +262,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
                 ) { _ in
                     UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { opened in
                         guard !opened else { return }
-                        MainActor.assumeIsolated { self?.model?.showNotice("No app opens this link", symbol: "arrow.up.forward.app") }
+                        MainActor.assumeIsolated { self?.model?.showNotice(String(localized: "No app opens this link"), symbol: "arrow.up.forward.app") }
                     }
                 })
             }
