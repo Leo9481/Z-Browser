@@ -110,6 +110,8 @@ struct MiniBrowserView: View {
     /// The bars are away and the page has the whole screen; a small button
     /// in the corner brings them back.
     @State private var fullscreen = false
+    /// Bumped by each right-edge swipe in fullscreen: the exit button slides back.
+    @State private var exitButtonReveals = 0
     private var pageSwipe: CGFloat {
         get { swipe.x }
         nonmutating set { swipe.x = newValue }
@@ -424,8 +426,11 @@ struct MiniBrowserView: View {
                 }
 
                 if fullscreenShown {
-                    FullscreenExitButton { fullscreen = false }
-                        .padding(.top, 6)
+                    // A third of the way down the right edge: in reach of the
+                    // thumb that swipes it back, and clear of the sheet's top
+                    // strip, which keeps taps for itself.
+                    FullscreenExitButton(reveals: exitButtonReveals) { fullscreen = false }
+                        .padding(.top, max(90, screenSize.height * 0.3))
                         .padding(.trailing, 16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .environment(\.colorScheme, barScheme)
@@ -750,7 +755,9 @@ struct MiniBrowserView: View {
             currentTopOverflow: pageStrip,
             cornerRadius: revealingNewPage ? DisplayCorners.radius : pagePose.corner,
             topCornerRadius: pageTopCorner,
-            clipsTop: pageFloats
+            clipsTop: pageFloats,
+            fullscreen: fullscreenShown,
+            onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1846,29 +1853,44 @@ private struct NewPagePeek: View {
     }
 }
 
-/// The way out of fullscreen: a small glass button in the top corner that
-/// fades to a hint after two seconds, so it never sits over the page at full
-/// strength but is always where the thumb expects it.
+/// The way out of fullscreen. It shows for two seconds, then slides off to
+/// the right, so no corner of the page stays covered; a swipe in from the
+/// right edge (top half) slides it back for a few seconds.
 private struct FullscreenExitButton: View {
+    /// Bumped by each edge swipe.
+    let reveals: Int
     let action: () -> Void
-    @State private var faded = false
+    @State private var shown = true
+    @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.down.right.and.arrow.up.left")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .contentShape(Circle())
                 .floatingGlassCapsule()
         }
         .buttonStyle(.plain)
-        .opacity(faded ? 0.3 : 1)
-        .animation(.easeOut(duration: 0.6), value: faded)
-        .accessibilityLabel(Text(verbatim: "Exit fullscreen"))
-        .task {
-            try? await Task.sleep(for: .seconds(2))
-            faded = true
+        .offset(x: shown ? 0 : 90)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: shown)
+        .allowsHitTesting(shown)
+        .accessibilityLabel(Text("Exit fullscreen"))
+        .onAppear { hide(after: 2) }
+        .onChange(of: reveals) { _, _ in
+            shown = true
+            hide(after: 3)
+        }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    private func hide(after seconds: Double) {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            shown = false
         }
     }
 }

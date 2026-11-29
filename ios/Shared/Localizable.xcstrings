@@ -3006,7 +3006,8 @@
           }
         }
       }
-    }
+    },
+    "Exit fullscreen": {}
   },
   "version": "1.0"
 }
