@@ -17,10 +17,18 @@ struct EssentialsGrid: View {
         columns.columnCount(forItemCount: tabs.count)
     }
 
-    private var rows: [[ZenTab]] {
+    /// A row of the grid. Its identity is its place (first row, second
+    /// row...), which stays put; the tiles inside are keyed by their tab, so
+    /// a tab moving keeps its tile.
+    private struct Row: Identifiable {
+        let id: Int
+        let tabs: [ZenTab]
+    }
+
+    private var rows: [Row] {
         let size = max(1, columnCount)
         return stride(from: 0, to: tabs.count, by: size).map { start in
-            Array(tabs[start..<min(start + size, tabs.count)])
+            Row(id: start / size, tabs: Array(tabs[start..<min(start + size, tabs.count)]))
         }
     }
 
@@ -30,9 +38,9 @@ struct EssentialsGrid: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            ForEach(rows, id: \.first?.id) { row in
+            ForEach(rows) { row in
                 HStack(spacing: 10) {
-                    ForEach(row) { tab in
+                    ForEach(row.tabs) { tab in
                         EssentialTile(
                             tab: tab,
                             height: tileHeight,

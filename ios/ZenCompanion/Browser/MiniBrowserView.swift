@@ -176,7 +176,7 @@ struct MiniBrowserView: View {
               !addressEditing,
               !model.menuExpanded,
               model.pinNotice == nil,
-              downloads.capsuleTasks.isEmpty,
+              !downloads.hasCapsuleTasks,
               !model.showPinBanner,
               model.pageError == nil,
               model.readerArticle == nil,
@@ -438,8 +438,12 @@ struct MiniBrowserView: View {
                         .zIndex(7)
                 }
 
-                if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
-                    downloadCapsule(capsule)
+                if downloads.hasCapsuleTasks {
+                    DownloadCapsuleView(shadowScheme: scheme) { showDownloads = true }
+                        .transition(.asymmetric(
+                            insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.95)),
+                            removal: .move(edge: .bottom).combined(with: .opacity)
+                        ))
                         .frame(maxWidth: MiniBrowserChromeMetrics.maxWidth)
                         .padding(.horizontal, 20)
                         .padding(.bottom, model.pinNotice == nil ? 84 : 148)
@@ -556,7 +560,7 @@ struct MiniBrowserView: View {
             .animation(barMotion, value: barCollapsed)
             .animation(barMotion, value: model.findBarShown)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.pinNotice != nil)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.capsuleTasks.isEmpty)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.hasCapsuleTasks)
             .animation(barMotion, value: fullscreen)
             .statusBarHidden(fullscreenShown)
             .persistentSystemOverlays(fullscreenShown ? .hidden : .automatic)
@@ -1525,118 +1529,6 @@ private extension MiniBrowserView {
         ))
     }
 
-    // MARK: - Download Capsule
-
-    /// A file arriving, waiting for its folder, or the answer to either: the
-    /// same glass as the browser's other toasts, with the bar's colour so it
-    /// reads on any page.
-    private func downloadCapsule(_ capsule: BrowserDownloadCapsule.Content) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(downloadTitle(capsule))
-                        .zenFont(15, weight: .semibold, design: .rounded)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if capsule.kind == .fetching, let fraction = capsule.fraction {
-                        Text(BrowserDownloadCapsule.percentLabel(fraction))
-                            .zenFont(13, weight: .medium, design: .rounded)
-                            .foregroundStyle(.primary.opacity(0.6))
-                            .monospacedDigit()
-                    }
-                }
-
-                switch capsule.kind {
-                case .fetching:
-                    downloadProgressBar(capsule.fraction)
-                case .failed:
-                    if let reason = capsule.reason {
-                        Text(reason)
-                            .zenFont(12, weight: .regular, design: .rounded)
-                            .foregroundStyle(.primary.opacity(0.6))
-                            .lineLimit(2)
-                    }
-                case .saved:
-                    if let note = capsule.reason {
-                        Text(note)
-                            .zenFont(12, weight: .regular, design: .rounded)
-                            .foregroundStyle(.primary.opacity(0.6))
-                            .lineLimit(2)
-                    }
-                case .choosingFolder:
-                    EmptyView()
-                }
-            }
-
-            if capsule.kind == .fetching {
-                Button {
-                    BrowserDownloads.shared.cancel(taskIDs: capsule.taskIDs)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(.primary.opacity(0.6))
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(.primary.opacity(0.1)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("browser.download.cancel"))
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: 48)
-        .contentShape(Capsule())
-        // A tap anywhere but its cancel opens the Downloads panel.
-        .onTapGesture { showDownloads = true }
-        .liquidGlassCapsule(interactive: true)
-        .floatingGlassShadow(scheme: scheme)
-        .transition(.asymmetric(
-            insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.95)),
-            removal: .move(edge: .bottom).combined(with: .opacity)
-        ))
-    }
-
-    /// A thin bar that fills as the bytes arrive; a file whose size the server
-    /// never named spins instead, because the bar would be a guess.
-    @ViewBuilder
-    private func downloadProgressBar(_ fraction: Double?) -> some View {
-        if let fraction {
-            GeometryReader { space in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.primary.opacity(0.12))
-                    Capsule()
-                        .fill(.primary.opacity(0.75))
-                        .frame(width: max(2, space.size.width * fraction))
-                }
-            }
-            .frame(width: 148, height: 3)
-        } else {
-            ProgressView()
-                .controlSize(.mini)
-        }
-    }
-
-    private func downloadTitle(_ capsule: BrowserDownloadCapsule.Content) -> String {
-        switch capsule.kind {
-        case .fetching:
-            return capsule.count == 1
-                ? String(localized: "browser.download.started \(capsule.fileName)")
-                : String(localized: "browser.download.started_many \(capsule.count)")
-        case .choosingFolder:
-            return capsule.count == 1
-                ? String(localized: "browser.download.choose_folder \(capsule.fileName)")
-                : String(localized: "browser.download.choose_folder_many \(capsule.count)")
-        case .saved:
-            return capsule.count == 1
-                ? String(localized: "browser.download.finished \(capsule.fileName)")
-                : String(localized: "browser.download.saved_many \(capsule.count)")
-        case .failed:
-            return capsule.count == 1
-                ? String(localized: "browser.download.failed_name \(capsule.fileName)")
-                : String(localized: "browser.download.failed_many \(capsule.count)")
-        }
-    }
 }
 
 /// The live page between full screen and its card. Scaled about the bottom
@@ -1891,6 +1783,126 @@ private struct FullscreenExitButton: View {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             shown = false
+        }
+    }
+}
+
+/// The download capsule: a file arriving, waiting for its folder, or the
+/// answer to either, in the same glass as the browser's other toasts. Its own
+/// view, so progress redraws this and not the browser around it.
+private struct DownloadCapsuleView: View {
+    /// The browser's own scheme, for the shadow under the glass.
+    let shadowScheme: ColorScheme
+    let onOpenPanel: () -> Void
+    @State private var downloads = BrowserDownloads.shared
+
+    var body: some View {
+        if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
+            capsuleView(capsule)
+        }
+    }
+
+    private func capsuleView(_ capsule: BrowserDownloadCapsule.Content) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Text(downloadTitle(capsule))
+                        .zenFont(15, weight: .semibold, design: .rounded)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if capsule.kind == .fetching, let fraction = capsule.fraction {
+                        Text(BrowserDownloadCapsule.percentLabel(fraction))
+                            .zenFont(13, weight: .medium, design: .rounded)
+                            .foregroundStyle(.primary.opacity(0.6))
+                            .monospacedDigit()
+                    }
+                }
+
+                switch capsule.kind {
+                case .fetching:
+                    downloadProgressBar(capsule.fraction)
+                case .failed:
+                    if let reason = capsule.reason {
+                        Text(reason)
+                            .zenFont(12, weight: .regular, design: .rounded)
+                            .foregroundStyle(.primary.opacity(0.6))
+                            .lineLimit(2)
+                    }
+                case .saved:
+                    if let note = capsule.reason {
+                        Text(note)
+                            .zenFont(12, weight: .regular, design: .rounded)
+                            .foregroundStyle(.primary.opacity(0.6))
+                            .lineLimit(2)
+                    }
+                case .choosingFolder:
+                    EmptyView()
+                }
+            }
+
+            if capsule.kind == .fetching {
+                Button {
+                    BrowserDownloads.shared.cancel(taskIDs: capsule.taskIDs)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.primary.opacity(0.6))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(.primary.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("browser.download.cancel"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 48)
+        .contentShape(Capsule())
+        // A tap anywhere but its cancel opens the Downloads panel.
+        .onTapGesture(perform: onOpenPanel)
+        .liquidGlassCapsule(interactive: true)
+        .floatingGlassShadow(scheme: shadowScheme)
+    }
+
+    /// A thin bar that fills as the bytes arrive; a file whose size the server
+    /// never named spins instead, because the bar would be a guess.
+    @ViewBuilder
+    private func downloadProgressBar(_ fraction: Double?) -> some View {
+        if let fraction {
+            GeometryReader { space in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.primary.opacity(0.12))
+                    Capsule()
+                        .fill(.primary.opacity(0.75))
+                        .frame(width: max(2, space.size.width * fraction))
+                }
+            }
+            .frame(width: 148, height: 3)
+        } else {
+            ProgressView()
+                .controlSize(.mini)
+        }
+    }
+
+    private func downloadTitle(_ capsule: BrowserDownloadCapsule.Content) -> String {
+        switch capsule.kind {
+        case .fetching:
+            return capsule.count == 1
+                ? String(localized: "browser.download.started \(capsule.fileName)")
+                : String(localized: "browser.download.started_many \(capsule.count)")
+        case .choosingFolder:
+            return capsule.count == 1
+                ? String(localized: "browser.download.choose_folder \(capsule.fileName)")
+                : String(localized: "browser.download.choose_folder_many \(capsule.count)")
+        case .saved:
+            return capsule.count == 1
+                ? String(localized: "browser.download.finished \(capsule.fileName)")
+                : String(localized: "browser.download.saved_many \(capsule.count)")
+        case .failed:
+            return capsule.count == 1
+                ? String(localized: "browser.download.failed_name \(capsule.fileName)")
+                : String(localized: "browser.download.failed_many \(capsule.count)")
         }
     }
 }

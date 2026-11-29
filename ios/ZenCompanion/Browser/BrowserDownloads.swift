@@ -330,7 +330,29 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
     }
 
     private var running: [ObjectIdentifier: Running] = [:]
-    private var ledger = BrowserDownloadLedger()
+    private var ledger = BrowserDownloadLedger() {
+        didSet { refreshSummaries() }
+    }
+
+    /// Something is on the capsule. Stored, so the browser screen depends on
+    /// this flag (which flips when a download starts or its result fades)
+    /// rather than on every byte of every download.
+    private(set) var hasCapsuleTasks = false
+    /// Files still arriving, for the menu's Downloads row.
+    private(set) var activeCount = 0
+    /// Saved files that need their folder opened to be read again.
+    private(set) var scopedCount = 0
+
+    /// Assigns only what changed: an equal value written to an observed
+    /// property still invalidates the views that read it.
+    private func refreshSummaries() {
+        let capsule = ledger.tasks.contains(where: \.inCapsule)
+        if capsule != hasCapsuleTasks { hasCapsuleTasks = capsule }
+        let active = ledger.tasks.reduce(0) { $0 + ($1.stage == .fetching ? 1 : 0) }
+        if active != activeCount { activeCount = active }
+        let scoped = ledger.tasks.reduce(0) { $0 + ($1.scopeURL == nil ? 0 : 1) }
+        if scoped != scopedCount { scopedCount = scoped }
+    }
     /// Keyed by the save screen on display, so its answer finds its file.
     private var folderChoices: [ObjectIdentifier: FolderChoice] = [:]
     /// Results still on screen, which go after a few seconds.
@@ -524,9 +546,13 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
     /// WebKit reports bytes on its own thread; the capsule is main-actor state.
     private func observeProgress(_ download: WKDownload, task: UUID) {
         let progress = download.progress
+        // WebKit reports every chunk, hundreds of times a second on a fast
+        // line. Only a change the capsule can show goes on to the main actor.
+        let throttle = ProgressThrottle()
         let report: (Progress) -> Void = { [weak self] progress in
             let received = progress.completedUnitCount
             let total = progress.totalUnitCount
+            guard throttle.shouldReport(received: received, total: total) else { return }
             Task { @MainActor in
                 self?.ledger.update(id: task, bytesReceived: received, totalBytes: total)
             }
@@ -728,5 +754,36 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
             scheduleForget(task)
         }
         if failed.closesPage { closeIfStillEmpty(failed.model) }
+    }
+}
+
+/// Lets a download's progress through when it shows: a new whole percent at
+/// most ten times a second, a size that became known, or the last byte. A
+/// file of unknown size reports its bytes twice a second. Called from
+/// WebKit's thread, so the state sits behind a lock.
+final class ProgressThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lastPercent = Int.min
+    private var lastTotal: Int64 = .min
+    private var lastTime: CFTimeInterval = 0
+
+    func shouldReport(received: Int64, total: Int64) -> Bool {
+        let now = CACurrentMediaTime()
+        let percent = total > 0 ? Int(Double(received) * 100 / Double(total)) : -1
+        lock.lock()
+        defer { lock.unlock() }
+        let finished = total > 0 && received >= total
+        let sizeChanged = total != lastTotal
+        let due: Bool
+        if total > 0 {
+            due = percent != lastPercent && now - lastTime >= 0.1
+        } else {
+            due = now - lastTime >= 0.5
+        }
+        guard finished || sizeChanged || due else { return false }
+        lastPercent = percent
+        lastTotal = total
+        lastTime = now
+        return true
     }
 }
