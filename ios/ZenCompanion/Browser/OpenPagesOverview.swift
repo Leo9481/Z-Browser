@@ -73,15 +73,25 @@ struct PageGridGeometry: Equatable {
     static let openMotion = Animation.spring(duration: 0.4, bounce: 0)
 
     /// Two columns on a phone, more as the window widens: three for an iPad
-    /// in Split View, four for one in portrait, five in landscape.
+    /// in Split View, four for one in portrait, five in landscape. A phone
+    /// this wide is an iPhone Duo open on its inner display, whose fold runs
+    /// down the middle: it gets an even count, so the middle gutter, not a
+    /// card, lies on the fold (Apple's guidance for card grids).
     var columns: Int {
+        let count: Int
         switch screen.width {
-        case 1100...: 5
-        case 850...: 4
-        case 600...: 3
-        default: 2
+        case 1100...: count = 5
+        case 850...: count = 4
+        case 600...: count = 3
+        default: count = 2
         }
+        guard Self.isPhone, count % 2 == 1 else { return count }
+        return count + 1
     }
+
+    /// A phone, not an iPad: a hardware question (does a wide window mean a
+    /// fold?), which no size class answers. Set once at launch.
+    nonisolated(unsafe) static var isPhone = false
 
     /// The part of the screen the page fills.
     var pageHeight: CGFloat { max(0, screen.height - topInset) }
@@ -397,6 +407,12 @@ struct OpenPagesOverview: View {
                 )
             )
             .simultaneousGesture(gridGesture(grid))
+            .onChange(of: proxy.size) { _, _ in
+                // Opening or closing an iPhone Duo, or Split View, changes the
+                // grid's height: the scroll stays inside it.
+                let clamped = grid.clamped(scroll)
+                if clamped != scroll { scroll = clamped }
+            }
             .onChange(of: pages.pages.map(\.id)) { _, _ in
                 // A page can go without passing through `close`: a popup
                 // that closes itself, a page that expires. The grid must not

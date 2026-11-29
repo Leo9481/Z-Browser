@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct ZenCompanionApp: App {
@@ -6,6 +7,8 @@ struct ZenCompanionApp: App {
         // Before any screen writes preferences: tells an update from a fresh
         // install, so only returning readers get release notes.
         WhatsNewStore.recordFirstLaunch()
+        // The tab grid keeps an even column count on a wide phone (a Duo's fold).
+        PageGridGeometry.isPhone = UIDevice.current.userInterfaceIdiom == .phone
     }
 
     var body: some Scene {
