@@ -1317,6 +1317,8 @@ struct MiniBrowserTopBar: View {
     var onPullEnd: (PagePullEnd) -> Void = { _ in }
     /// The page menu, from the ☰ at the pill's start.
     var onToggleMenu: () -> Void = {}
+    /// Fullscreen, from the ⤢ next to it: the bars go away.
+    var onFullscreen: () -> Void = {}
 
     @Environment(\.colorScheme) private var scheme
     @Environment(\.browserInk) private var inkOverride
@@ -1456,7 +1458,7 @@ struct MiniBrowserTopBar: View {
     private func peekBar(_ page: OpenPage) -> some View {
         return HStack(spacing: 0) {
             peekGlyph("line.3.horizontal", enabled: true)
-            peekGlyph("arrow.up.left.and.arrow.down.right", enabled: false)
+            peekGlyph("arrow.up.left.and.arrow.down.right", enabled: true)
             Text(Self.domain(of: page.url))
                 .zenFont(15, weight: .semibold, design: .rounded)
                 .foregroundStyle(ink)
@@ -1576,8 +1578,10 @@ struct MiniBrowserTopBar: View {
             ) {
                 withAnimation(.spring(response: 0.24, dampingFraction: 0.82)) { onToggleMenu() }
             }
-            // Fullscreen: wired up with the polish milestone.
-            pillButton(systemName: "arrow.up.left.and.arrow.down.right", verbatimLabel: "Fullscreen", enabled: false) {}
+            pillButton(systemName: "arrow.up.left.and.arrow.down.right", verbatimLabel: "Fullscreen") {
+                guard !swiping, !pulling else { return }
+                onFullscreen()
+            }
 
             Button {
                 guard !swiping, !pulling else { return }

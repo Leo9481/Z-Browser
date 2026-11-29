@@ -107,6 +107,9 @@ struct MiniBrowserView: View {
     /// Raindrop bookmarks, from the overview's ☁.
     @State private var showBookmarks = false
     @State private var showDownloads = false
+    /// The bars are away and the page has the whole screen; a small button
+    /// in the corner brings them back.
+    @State private var fullscreen = false
     private var pageSwipe: CGFloat {
         get { swipe.x }
         nonmutating set { swipe.x = newValue }
@@ -171,7 +174,7 @@ struct MiniBrowserView: View {
               !addressEditing,
               !model.menuExpanded,
               model.pinNotice == nil,
-              downloads.tasks.isEmpty,
+              downloads.capsuleTasks.isEmpty,
               !model.showPinBanner,
               model.pageError == nil,
               model.readerArticle == nil,
@@ -183,7 +186,12 @@ struct MiniBrowserView: View {
     /// Out of sight: scrolled away, or the find bar stands in for it, which
     /// would otherwise stack on top of the browser's own bar.
     private var chromeHidden: Bool {
-        barCollapsed || (model.findBarShown && !showOverview)
+        barCollapsed || (model.findBarShown && !showOverview) || fullscreenShown
+    }
+
+    /// Fullscreen applies to a page on screen, not to the overview.
+    private var fullscreenShown: Bool {
+        fullscreen && !showOverview && pages.active != nil
     }
 
     private var privateChrome: Bool { model.isPrivate && !overviewControls }
@@ -280,7 +288,8 @@ struct MiniBrowserView: View {
                         onPullStart: beginPagePull,
                         onPullChange: updatePagePull,
                         onPullEnd: endPagePull,
-                        onToggleMenu: { model.toggleMenu() }
+                        onToggleMenu: { model.toggleMenu() },
+                        onFullscreen: { fullscreen = true }
                     )
                 }
             )
@@ -414,6 +423,16 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                if fullscreenShown {
+                    FullscreenExitButton { fullscreen = false }
+                        .padding(.top, 6)
+                        .padding(.trailing, 16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .environment(\.colorScheme, barScheme)
+                        .transition(.opacity)
+                        .zIndex(7)
+                }
+
                 if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
                     downloadCapsule(capsule)
                         .frame(maxWidth: MiniBrowserChromeMetrics.maxWidth)
@@ -532,7 +551,10 @@ struct MiniBrowserView: View {
             .animation(barMotion, value: barCollapsed)
             .animation(barMotion, value: model.findBarShown)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.pinNotice != nil)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.tasks.isEmpty)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.capsuleTasks.isEmpty)
+            .animation(barMotion, value: fullscreen)
+            .statusBarHidden(fullscreenShown)
+            .persistentSystemOverlays(fullscreenShown ? .hidden : .automatic)
             .animation(.easeInOut(duration: 0.25), value: model.themeColor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -1821,5 +1843,32 @@ private struct NewPagePeek: View {
                 .opacity(0.45 + 0.55 * progress)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// The way out of fullscreen: a small glass button in the top corner that
+/// fades to a hint after two seconds, so it never sits over the page at full
+/// strength but is always where the thumb expects it.
+private struct FullscreenExitButton: View {
+    let action: () -> Void
+    @State private var faded = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 40, height: 40)
+                .contentShape(Circle())
+                .floatingGlassCapsule()
+        }
+        .buttonStyle(.plain)
+        .opacity(faded ? 0.3 : 1)
+        .animation(.easeOut(duration: 0.6), value: faded)
+        .accessibilityLabel(Text(verbatim: "Exit fullscreen"))
+        .task {
+            try? await Task.sleep(for: .seconds(2))
+            faded = true
+        }
     }
 }
