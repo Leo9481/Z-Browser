@@ -137,7 +137,7 @@ targets:
         OTHER_LDFLAGS: "$(inherited) -weak_framework Translation -lzb_adblock -lzbwg -lresolv -framework CoreFoundation -framework Security"
         LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/ZenCompanion/Vendor/adblock $(SRCROOT)/ZenCompanion/Vendor/wireguard"
         # The simulator links its own copies (CI builds them for the unit tests).
-        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(inherited) $(SRCROOT)/ZenCompanion/Vendor/adblock-sim $(SRCROOT)/ZenCompanion/Vendor/wireguard-sim"
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": "$(SRCROOT)/ZenCompanion/Vendor/adblock-sim $(SRCROOT)/ZenCompanion/Vendor/wireguard-sim"
         SWIFT_OBJC_BRIDGING_HEADER: ZenCompanion/Browser/ContentBlocking/ZBAdblock.h
     dependencies:
       - target: ShareExtension
