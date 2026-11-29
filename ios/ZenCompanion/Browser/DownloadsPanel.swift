@@ -56,7 +56,7 @@ struct DownloadsPanel: View {
         }
         .quickLookPreview($preview)
         .onAppear(perform: openScopes)
-        .onChange(of: downloads.tasks.compactMap(\.scopeURL)) { _, _ in openScopes() }
+        .onChange(of: downloads.scopedCount) { _, _ in openScopes() }
         .onDisappear(perform: closeScopes)
     }
 

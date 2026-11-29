@@ -875,13 +875,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     .zenFont(16, weight: .medium, design: .rounded)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 0)
-                let active = BrowserDownloads.shared.tasks.filter { $0.stage == .fetching }.count
-                if active > 0 {
-                    Text(verbatim: "\(active)")
-                        .zenFont(13, weight: .semibold, design: .rounded)
-                        .foregroundStyle(Color.primary.opacity(0.6))
-                        .monospacedDigit()
-                }
+                ActiveDownloadCount()
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -1865,6 +1859,21 @@ private extension BlockingCard {
         case .blocked, .hidden: return "blocking.card.restore"
         case .showingOriginal: return "blocking.card.block_again"
         case .offForSite: return "blocking.card.open_site_settings"
+        }
+    }
+}
+
+/// How many files are arriving, in the menu's Downloads row. Its own view,
+/// so the open menu doesn't redraw for each download's progress.
+private struct ActiveDownloadCount: View {
+    @State private var downloads = BrowserDownloads.shared
+
+    var body: some View {
+        if downloads.activeCount > 0 {
+            Text(verbatim: "\(downloads.activeCount)")
+                .zenFont(13, weight: .semibold, design: .rounded)
+                .foregroundStyle(Color.primary.opacity(0.6))
+                .monospacedDigit()
         }
     }
 }
