@@ -3159,7 +3159,8 @@
     "Translate to": {},
     "Translate automatically": {},
     "Never translate automatically": {},
-    "Translation needs iOS 18 or later.": {}
+    "Translation needs iOS 18 or later.": {},
+    "Exit fullscreen": {}
   },
   "version": "1.0"
 }

@@ -41,12 +41,30 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// clips its own top corners to this curve.
     var topCornerRadius: CGFloat = 0
     var clipsTop = false
+    /// Fullscreen: the page's back and forward swipes are off, and a swipe in
+    /// from the right edge (top half) calls `onEdgeSwipe` instead.
+    var fullscreen = false
+    var onEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
-        PageHostView()
+        let host = PageHostView()
+        let edge = UIScreenEdgePanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(EdgeSwipeCoordinator.swiped(_:))
+        )
+        edge.edges = .right
+        edge.delegate = context.coordinator
+        edge.isEnabled = false
+        host.addGestureRecognizer(edge)
+        context.coordinator.recognizer = edge
+        return host
     }
 
+    func makeCoordinator() -> EdgeSwipeCoordinator { EdgeSwipeCoordinator() }
+
     func updateUIView(_ host: PageHostView, context: Context) {
+        context.coordinator.onSwipe = onEdgeSwipe
+        context.coordinator.recognizer?.isEnabled = fullscreen
         host.show(
             current: model.webView,
             previous: previous,
@@ -78,11 +96,15 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         }
         webView.setBottomClearance(bottomClearance)
         webView.setPullToRefreshAllowed(pullToRefreshAllowed)
+        if webView.allowsBackForwardNavigationGestures == fullscreen {
+            webView.allowsBackForwardNavigationGestures = !fullscreen
+        }
         model.applyWebpagePreferences()
         model.applyPageZoom()
     }
 
-    static func dismantleUIView(_ host: PageHostView, coordinator: ()) {
+    static func dismantleUIView(_ host: PageHostView, coordinator: EdgeSwipeCoordinator) {
+        coordinator.recognizer?.isEnabled = false
         host.show(current: nil, previous: nil, next: nil, slidingColor: nil, topOverflow: 0)
         host.setCornerRadius(0)
         host.setTopClip(nil)
@@ -300,5 +322,32 @@ extension Color {
             a = parsedA
         }
         self.init(red: r / 255.0, green: g / 255.0, blue: b / 255.0, opacity: a)
+    }
+}
+
+/// The fullscreen edge swipe: a swipe in from the right edge, in the top half
+/// of the page, brings the exit button back. An edge pan only starts at the
+/// edge, so taps and scrolling anywhere on the page pass through untouched.
+@MainActor
+final class EdgeSwipeCoordinator: NSObject, UIGestureRecognizerDelegate {
+    weak var recognizer: UIScreenEdgePanGestureRecognizer?
+    var onSwipe: () -> Void = {}
+
+    @objc func swiped(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+        guard recognizer.state == .began else { return }
+        onSwipe()
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let view = gestureRecognizer.view else { return false }
+        return gestureRecognizer.location(in: view).y < view.bounds.height / 2
+    }
+
+    /// The page keeps scrolling while the edge is pulled.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        true
     }
 }

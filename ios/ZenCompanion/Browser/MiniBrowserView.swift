@@ -107,6 +107,11 @@ struct MiniBrowserView: View {
     /// Raindrop bookmarks, from the overview's ☁.
     @State private var showBookmarks = false
     @State private var showDownloads = false
+    /// The bars are away and the page has the whole screen; a small button
+    /// in the corner brings them back.
+    @State private var fullscreen = false
+    /// Bumped by each right-edge swipe in fullscreen: the exit button slides back.
+    @State private var exitButtonReveals = 0
     private var pageSwipe: CGFloat {
         get { swipe.x }
         nonmutating set { swipe.x = newValue }
@@ -171,7 +176,7 @@ struct MiniBrowserView: View {
               !addressEditing,
               !model.menuExpanded,
               model.pinNotice == nil,
-              downloads.tasks.isEmpty,
+              downloads.capsuleTasks.isEmpty,
               !model.showPinBanner,
               model.pageError == nil,
               model.readerArticle == nil,
@@ -183,7 +188,12 @@ struct MiniBrowserView: View {
     /// Out of sight: scrolled away, or the find bar stands in for it, which
     /// would otherwise stack on top of the browser's own bar.
     private var chromeHidden: Bool {
-        barCollapsed || (model.findBarShown && !showOverview)
+        barCollapsed || (model.findBarShown && !showOverview) || fullscreenShown
+    }
+
+    /// Fullscreen applies to a page on screen, not to the overview.
+    private var fullscreenShown: Bool {
+        fullscreen && !showOverview && pages.active != nil
     }
 
     private var privateChrome: Bool { model.isPrivate && !overviewControls }
@@ -280,7 +290,8 @@ struct MiniBrowserView: View {
                         onPullStart: beginPagePull,
                         onPullChange: updatePagePull,
                         onPullEnd: endPagePull,
-                        onToggleMenu: { model.toggleMenu() }
+                        onToggleMenu: { model.toggleMenu() },
+                        onFullscreen: { fullscreen = true }
                     )
                 }
             )
@@ -414,6 +425,19 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                if fullscreenShown {
+                    // A third of the way down the right edge: in reach of the
+                    // thumb that swipes it back, and clear of the sheet's top
+                    // strip, which keeps taps for itself.
+                    FullscreenExitButton(reveals: exitButtonReveals) { fullscreen = false }
+                        .padding(.top, max(90, screenSize.height * 0.3))
+                        .padding(.trailing, 16)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                        .environment(\.colorScheme, barScheme)
+                        .transition(.opacity)
+                        .zIndex(7)
+                }
+
                 if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
                     downloadCapsule(capsule)
                         .frame(maxWidth: MiniBrowserChromeMetrics.maxWidth)
@@ -532,7 +556,10 @@ struct MiniBrowserView: View {
             .animation(barMotion, value: barCollapsed)
             .animation(barMotion, value: model.findBarShown)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.pinNotice != nil)
-            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.tasks.isEmpty)
+            .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.capsuleTasks.isEmpty)
+            .animation(barMotion, value: fullscreen)
+            .statusBarHidden(fullscreenShown)
+            .persistentSystemOverlays(fullscreenShown ? .hidden : .automatic)
             .animation(.easeInOut(duration: 0.25), value: model.themeColor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -728,7 +755,9 @@ struct MiniBrowserView: View {
             currentTopOverflow: pageStrip,
             cornerRadius: revealingNewPage ? DisplayCorners.radius : pagePose.corner,
             topCornerRadius: pageTopCorner,
-            clipsTop: pageFloats
+            clipsTop: pageFloats,
+            fullscreen: fullscreenShown,
+            onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1821,5 +1850,47 @@ private struct NewPagePeek: View {
                 .opacity(0.45 + 0.55 * progress)
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// The way out of fullscreen. It shows for two seconds, then slides off to
+/// the right, so no corner of the page stays covered; a swipe in from the
+/// right edge (top half) slides it back for a few seconds.
+private struct FullscreenExitButton: View {
+    /// Bumped by each edge swipe.
+    let reveals: Int
+    let action: () -> Void
+    @State private var shown = true
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+                .floatingGlassCapsule()
+        }
+        .buttonStyle(.plain)
+        .offset(x: shown ? 0 : 90)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: shown)
+        .allowsHitTesting(shown)
+        .accessibilityLabel(Text("Exit fullscreen"))
+        .onAppear { hide(after: 2) }
+        .onChange(of: reveals) { _, _ in
+            shown = true
+            hide(after: 3)
+        }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    private func hide(after seconds: Double) {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            shown = false
+        }
     }
 }
