@@ -795,7 +795,7 @@ final class MiniBrowserModel {
 
     /// A link to another app: the small notice asks, and fades if ignored.
     func offerAppLink(_ url: URL, open: @escaping () -> Void) {
-        showNotice("Open in \(Self.appName(for: url))?", symbol: "arrow.up.forward.app", actionTitle: "Open", action: open)
+        showNotice(String(localized: "Open in \(Self.appName(for: url))?"), symbol: "arrow.up.forward.app", actionTitle: String(localized: "Open"), action: open)
     }
 
     /// A readable name for the app a link points to, from its scheme.
@@ -813,7 +813,7 @@ final class MiniBrowserModel {
     func showBlockedNavigation(to url: URL, popup: Bool) {
         let site = url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? url.absoluteString
         let text = popup ? "Popup blocked · \(site)" : "Redirect blocked · \(site)"
-        showNotice(text, symbol: "hand.raised.fill", actionTitle: "Open") { [weak self] in
+        showNotice(text, symbol: "hand.raised.fill", actionTitle: String(localized: "Open")) { [weak self] in
             guard let self else { return }
             if popup {
                 self.host?.openInNewPage(url, from: self)

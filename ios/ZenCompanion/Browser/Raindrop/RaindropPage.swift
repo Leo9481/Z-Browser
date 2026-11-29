@@ -30,7 +30,7 @@ extension MiniBrowserModel {
 
     func saveToRaindrop(collection: Int) {
         guard RaindropSettings.shared.isConnected else {
-            showNotice("Add your Raindrop token in Settings → Raindrop", symbol: "cloud")
+            showNotice(String(localized: "Add your Raindrop token in Settings → Raindrop"), symbol: "cloud")
             return
         }
         guard let url = effectiveURL, url.scheme == "http" || url.scheme == "https", !raindropSaving else { return }
@@ -42,7 +42,7 @@ extension MiniBrowserModel {
                 let id = try await RaindropAPI.save(url, title: title, to: collection)
                 if effectiveURL == url { raindropID = id }
                 AppServices.haptics.pinSucceeded()
-                showNotice("Saved to \(RaindropSettings.shared.name(of: collection))", symbol: "cloud.fill")
+                showNotice(String(localized: "Saved to \(RaindropSettings.shared.name(of: collection))"), symbol: "cloud.fill")
             } catch {
                 showNotice(error.localizedDescription, symbol: "exclamationmark.icloud")
             }
@@ -57,7 +57,7 @@ extension MiniBrowserModel {
             do {
                 try await RaindropAPI.remove(id)
                 raindropID = nil
-                showNotice("Removed from Raindrop", symbol: "cloud")
+                showNotice(String(localized: "Removed from Raindrop"), symbol: "cloud")
             } catch {
                 showNotice(error.localizedDescription, symbol: "exclamationmark.icloud")
             }

@@ -32,10 +32,10 @@ enum RaindropError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noToken: return "Add your Raindrop test token in Settings → Raindrop."
-        case .badToken: return "Raindrop didn't accept the token. Check it in Settings → Raindrop."
-        case .server(let status, let message): return "Raindrop: \(message) (HTTP \(status))"
-        case .rateLimited: return "Raindrop is busy (too many requests). Try again in a minute."
+        case .noToken: return String(localized: "Add your Raindrop test token in Settings → Raindrop.")
+        case .badToken: return String(localized: "Raindrop didn't accept the token. Check it in Settings → Raindrop.")
+        case .server(let status, let message): return String(localized: "Raindrop: \(message) (HTTP \(status))")
+        case .rateLimited: return String(localized: "Raindrop is busy (too many requests). Try again in a minute.")
         }
     }
 }
