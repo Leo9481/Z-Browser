@@ -505,6 +505,9 @@ struct MiniBrowserView: View {
             } message: {
                 Text("kept.close_all_message")
             }
+            // A hardware keyboard's shortcuts, as in Safari on iPad. Holding ⌘
+            // lists them.
+            .background { keyCommands }
             .sheet(isPresented: $showDownloads) {
                 DownloadsPanel()
             }
@@ -1212,6 +1215,107 @@ private extension MiniBrowserView {
     }
 
     /// The browser's own history, opened from the overview's dock.
+    // MARK: - Keyboard shortcuts
+
+    /// Buttons nobody sees: each carries a shortcut, and its title is what
+    /// the ⌘ list shows.
+    private var keyCommands: some View {
+        Group {
+            Button(String(localized: "New Tab")) { openNewPage() }
+                .keyboardShortcut("t", modifiers: .command)
+            Button(String(localized: "Close Tab")) { closeActiveTab() }
+                .keyboardShortcut("w", modifiers: .command)
+            Button(String(localized: "Open Location")) { focusAddress() }
+                .keyboardShortcut("l", modifiers: .command)
+            Button(String(localized: "Reload")) { onPage { $0.reload() } }
+                .keyboardShortcut("r", modifiers: .command)
+            Button(String(localized: "Stop Loading")) { onPage { $0.stopLoading() } }
+                .keyboardShortcut(".", modifiers: .command)
+            Button(String(localized: "Back")) { onPage { $0.goBack() } }
+                .keyboardShortcut("[", modifiers: .command)
+            Button(String(localized: "Forward")) { onPage { $0.goForward() } }
+                .keyboardShortcut("]", modifiers: .command)
+            Button(String(localized: "Show Next Tab")) { stepTab(forward: true) }
+                .keyboardShortcut(.tab, modifiers: .control)
+            Button(String(localized: "Show Previous Tab")) { stepTab(forward: false) }
+                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+            Button(String(localized: "Show All Tabs")) { toggleOverview() }
+                .keyboardShortcut("\\", modifiers: [.command, .shift])
+            Button(String(localized: "Find on Page")) { onPage { $0.presentFindOnPage() } }
+                .keyboardShortcut("f", modifiers: .command)
+            Button(String(localized: "Reader")) { onPage { $0.toggleReader() } }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+            Button(String(localized: "Zoom In")) { onPage { $0.zoomIn() } }
+                .keyboardShortcut("+", modifiers: .command)
+            Button(String(localized: "Zoom Out")) { onPage { $0.zoomOut() } }
+                .keyboardShortcut("-", modifiers: .command)
+            Button(String(localized: "Actual Size")) { onPage { $0.resetPageZoom() } }
+                .keyboardShortcut("0", modifiers: .command)
+            Button(String(localized: "History")) { openHistory() }
+                .keyboardShortcut("y", modifiers: .command)
+            Button(String(localized: "Downloads")) { showDownloads = true }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+            Button(String(localized: "Fullscreen")) { onPage { _ in fullscreen.toggle() } }
+                .keyboardShortcut("f", modifiers: [.command, .control])
+            ForEach(1...9, id: \.self) { number in
+                Button(number == 9 ? String(localized: "Show Last Tab") : String(localized: "Show Tab \(number)")) {
+                    showTab(number: number)
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// A page action, only while a page is on screen (not the overview).
+    private func onPage(_ action: (MiniBrowserModel) -> Void) {
+        guard !showOverview, let page = pages.active else { return }
+        action(page.model)
+    }
+
+    private func closeActiveTab() {
+        guard !showOverview, let page = pages.active else { return }
+        withAnimation(.spring(duration: 0.3, bounce: 0)) { _ = pages.close(page.id) }
+    }
+
+    private func focusAddress() {
+        guard !showOverview, pages.active != nil else { return }
+        if fullscreen { fullscreen = false }
+        beginAddressEditing()
+    }
+
+    /// ⌃Tab and ⌃⇧Tab: the neighbour in the address bar's swipe order.
+    private func stepTab(forward: Bool) {
+        guard !showOverview else { return }
+        let neighbours = pages.neighbours
+        guard let target = forward ? neighbours.next : neighbours.previous else { return }
+        pages.activate(target.id)
+    }
+
+    /// ⌘1 to ⌘8 open that tab; ⌘9 the last one, as in Safari.
+    private func showTab(number: Int) {
+        let list = pages.pages
+        guard !list.isEmpty else { return }
+        let page = number == 9 ? list[list.count - 1] : (number <= list.count ? list[number - 1] : nil)
+        guard let page else { return }
+        if showOverview {
+            closeOverview(to: page)
+        } else {
+            pages.activate(page.id)
+        }
+    }
+
+    private func toggleOverview() {
+        if showOverview {
+            if let page = pages.active ?? pages.recencyOrder.last { closeOverview(to: page) }
+        } else if pages.active != nil {
+            openOverview()
+        }
+    }
+
     private func openHistory() {
         historyShown = true
     }

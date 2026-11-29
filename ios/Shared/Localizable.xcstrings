@@ -3006,7 +3006,27 @@
           }
         }
       }
-    }
+    },
+    "New Tab": {},
+    "Close Tab": {},
+    "Open Location": {},
+    "Reload": {},
+    "Stop Loading": {},
+    "Back": {},
+    "Forward": {},
+    "Show Next Tab": {},
+    "Show Previous Tab": {},
+    "Show All Tabs": {},
+    "Find on Page": {},
+    "Reader": {},
+    "Zoom In": {},
+    "Zoom Out": {},
+    "Actual Size": {},
+    "History": {},
+    "Downloads": {},
+    "Fullscreen": {},
+    "Show Last Tab": {},
+    "Show Tab %lld": {}
   },
   "version": "1.0"
 }

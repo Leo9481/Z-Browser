@@ -280,6 +280,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .foregroundStyle(ink.opacity(0.85))
                 .frame(width: MiniBrowserChromeMetrics.navBarHeight, height: MiniBrowserChromeMetrics.navBarHeight)
                 .contentShape(Circle())
+                .hoverEffect(.highlight)
                 // Inside the label on purpose: the pressed state has to move
                 // the whole button, not only the glyph on it.
                 .floatingGlassCapsule()
@@ -327,6 +328,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     }
                 }
                 .contentShape(Capsule())
+                .hoverEffect(.highlight)
         }
         .buttonStyle(GlassPressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -346,6 +348,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     .padding(.horizontal, 20)
                     .frame(height: controlSide)
                     .contentShape(Capsule())
+                    .hoverEffect(.highlight)
                     .floatingGlassCapsule()
             }
             .buttonStyle(GlassPressStyle())
@@ -365,6 +368,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .foregroundStyle(ink.opacity(enabled ? 1 : 0.35))
                 .frame(width: controlSide, height: controlSide)
                 .contentShape(Circle())
+                .hoverEffect(.highlight)
                 .floatingGlassCapsule()
         }
         .buttonStyle(GlassPressStyle())
@@ -389,6 +393,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .foregroundStyle(ink)
                 .frame(width: controlSide, height: controlSide)
                 .contentShape(Circle())
+                .hoverEffect(.highlight)
         } primaryAction: {
             onNewPage()
         }
@@ -1633,6 +1638,7 @@ struct MiniBrowserTopBar: View {
                 .foregroundStyle(ink.opacity(model.isPrivate ? 0.3 : model.raindropSaving ? 0.35 : 0.85))
                 .frame(width: Self.pillSlot, height: barHeight)
                 .contentShape(Rectangle())
+                .hoverEffect(.highlight)
         } primaryAction: {
             model.toggleRaindrop()
         }
@@ -1662,6 +1668,7 @@ struct MiniBrowserTopBar: View {
                 .foregroundStyle(ink.opacity(enabled ? 0.85 : 0.3))
                 .frame(width: Self.pillSlot, height: barHeight)
                 .contentShape(Rectangle())
+                .hoverEffect(.highlight)
         }
         .buttonStyle(GlyphPressStyle())
         .disabled(!enabled)
@@ -1777,6 +1784,7 @@ struct MiniBrowserTopBar: View {
                 // target, with the glyph in the middle of it.
                 .frame(width: barHeight, height: barHeight)
                 .contentShape(Circle())
+                .hoverEffect(.highlight)
         }
         .buttonStyle(GlyphPressStyle())
         .accessibilityLabel(Text("browser.clear_search"))
@@ -1806,6 +1814,7 @@ struct MiniBrowserTopBar: View {
             .transition(.opacity)
             .frame(width: barHeight, height: barHeight)
             .contentShape(Circle())
+            .hoverEffect(.highlight)
         }
         .buttonStyle(GlyphPressStyle())
         .accessibilityLabel(Text("browser.incognito"))
@@ -1821,6 +1830,7 @@ struct MiniBrowserTopBar: View {
                 .foregroundStyle(ink.opacity(0.8))
                 .frame(width: barHeight, height: barHeight)
                 .contentShape(Circle())
+                .hoverEffect(.highlight)
                 .floatingGlassCapsule()
         }
         .buttonStyle(GlassPressStyle())
