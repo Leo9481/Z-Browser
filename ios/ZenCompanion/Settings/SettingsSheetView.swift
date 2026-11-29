@@ -366,6 +366,21 @@ struct SettingsSheet: View {
                     }
                 }
                 .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
+                    BackupSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Backup",
+                        systemImage: "externaldrive",
+                        scheme: scheme
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
             }
             .liftCard(scheme)
         }
@@ -723,6 +738,152 @@ private struct PrivacySettingsPage: View {
         } message: {
             Text("settings.clear_website_data.message")
         }
+    }
+}
+
+/// Backups: export and import by hand, and automatic ones into a folder.
+private struct BackupSettingsPage: View {
+    let scheme: ColorScheme
+
+    @Bindable private var backup = BrowserBackup.shared
+    @State private var message: String?
+    @State private var pending: BackupFile?
+    @State private var restored = false
+
+    var body: some View {
+        SettingsSubpage(title: "Backup", scheme: scheme) {
+            VStack(spacing: 0) {
+                Button {
+                    message = nil
+                    backup.export { message = $0 }
+                } label: {
+                    SettingsRow(title: "Export a backup", systemImage: "square.and.arrow.up", scheme: scheme) { EmptyView() }
+                }
+                .buttonStyle(PressedButtonStyle())
+                SettingsHairline(scheme: scheme)
+                Button {
+                    message = nil
+                    backup.pickBackup { result in
+                        switch result {
+                        case .success(let file): pending = file
+                        case .failure(let error): message = error.localizedDescription
+                        case nil: break
+                        }
+                    }
+                } label: {
+                    SettingsRow(title: "Import a backup", systemImage: "square.and.arrow.down", scheme: scheme) { EmptyView() }
+                }
+                .buttonStyle(PressedButtonStyle())
+            }
+            .liftCard(scheme)
+
+            if let message {
+                Text(verbatim: message)
+                    .zenFont(14, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            SettingsSection(title: "Automatic backup", scheme: scheme) {
+                VStack(spacing: 0) {
+                    ForEach(BrowserBackup.Frequency.allCases) { frequency in
+                        if frequency != .off { SettingsHairline(scheme: scheme) }
+                        Button { backup.frequency = frequency } label: {
+                            HStack {
+                                Text(verbatim: frequency.title)
+                                    .zenFont(16, weight: .medium, design: .rounded)
+                                    .foregroundStyle(Palette.ink(scheme))
+                                Spacer()
+                                if backup.frequency == frequency {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(Palette.ink(scheme))
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 48)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressedButtonStyle())
+                    }
+                }
+                .liftCard(scheme)
+            }
+
+            VStack(spacing: 0) {
+                Button {
+                    backup.chooseFolder { problem in if let problem { message = problem } }
+                } label: {
+                    SettingsRow(
+                        title: LocalizedStringKey(backup.folderName.map { "Folder: \($0)" } ?? "Choose a folder"),
+                        systemImage: "folder",
+                        scheme: scheme
+                    ) { EmptyView() }
+                }
+                .buttonStyle(PressedButtonStyle())
+                if backup.folderName != nil {
+                    SettingsHairline(scheme: scheme)
+                    Button { backup.backUpNow() } label: {
+                        SettingsRow(
+                            title: backup.isRunning ? "Backing up\u{2026}" : "Back up now",
+                            systemImage: "arrow.clockwise",
+                            scheme: scheme
+                        ) { EmptyView() }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .disabled(backup.isRunning)
+                }
+            }
+            .liftCard(scheme)
+
+            if let problem = backup.problem {
+                Text(verbatim: problem)
+                    .zenFont(14, design: .rounded)
+                    .foregroundStyle(.orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if let last = backup.lastBackup {
+                Text(verbatim: "Last backup: \(last.formatted(date: .abbreviated, time: .shortened))")
+                    .zenFont(14, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Text(verbatim: "A backup holds your settings (search, translation, dark mode, content blocking, site permissions, toolbar, private tabs and the rest) and your open tabs. It never holds private tabs, website data such as logins and cookies, the VPN configs, or your Firefox Account and Raindrop sign-ins: sign in again after a restore.\n\nAutomatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alert(
+            "Restore this backup?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            presenting: pending
+        ) { file in
+            Button("Restore", role: .destructive) {
+                backup.restore(file)
+                pending = nil
+                restored = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { file in
+            Text(verbatim: Self.summary(of: file))
+        }
+        .alert("Backup restored", isPresented: $restored) {
+            Button("Close Z-Browser") {
+                UserDefaults.standard.synchronize()
+                AppGroup.defaults.synchronize()
+                exit(0)
+            }
+        } message: {
+            Text(verbatim: "Z-Browser closes now so everything starts with the restored settings. Open it again from the Home Screen.")
+        }
+    }
+
+    private static func summary(of file: BackupFile) -> String {
+        let date = file.createdAt.formatted(date: .abbreviated, time: .shortened)
+        let settings = file.settings.count + file.sharedSettings.count
+        let tabs = file.tabs.count == 1 ? "1 tab" : "\(file.tabs.count) tabs"
+        let permissions = file.sitePermissions == nil ? "" : ", site permissions"
+        return "From \(date): \(settings) settings\(permissions) and \(tabs).\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again."
     }
 }
 

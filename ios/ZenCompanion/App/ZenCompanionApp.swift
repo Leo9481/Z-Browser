@@ -15,6 +15,8 @@ struct ZenCompanionApp: App {
                 .task { ContentBlocker.shared.start() }
                 // The browser VPN, if it was left on.
                 .task { BrowserVPN.shared.start() }
+                // An automatic backup, when one is due.
+                .task { BrowserBackup.shared.start() }
                 // Dark Reader is large: read it while the first page loads.
                 .task { await Task.detached(priority: .utility) { WebsiteDarkMode.preload() }.value }
         }
