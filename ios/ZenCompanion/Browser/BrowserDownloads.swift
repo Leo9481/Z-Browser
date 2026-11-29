@@ -92,6 +92,18 @@ struct BrowserDownloadTask: Identifiable, Equatable {
     var bytesReceived: Int64
     /// -1 when the server sent no length, as `NSProgress.totalUnitCount` does.
     var totalBytes: Int64
+    /// Where the saved file is.
+    var fileURL: URL? = nil
+    /// What has to be opened (security-scoped) to reach the file again: its
+    /// folder, or the file itself; nil inside the app's own folder.
+    var scopeURL: URL? = nil
+    /// The folder's name as Files shows it.
+    var folderName: String? = nil
+    /// Said with a saved file that didn't go where it was meant to.
+    var note: String? = nil
+    /// Still on the capsule. Results leave it after a few seconds but stay
+    /// in the Downloads panel until the app quits.
+    var inCapsule = true
 
     /// How far this one file has come, or nil while its size is unknown.
     var fraction: Double? {
@@ -154,7 +166,7 @@ enum BrowserDownloadCapsule {
             if case .failed(let text) = failed[0].stage { reason = text }
             return Content(kind: .failed, tasks: failed, reason: reason)
         }
-        return Content(kind: .saved, tasks: tasks, reason: nil)
+        return Content(kind: .saved, tasks: tasks, reason: tasks.lazy.compactMap(\.note).first)
     }
 
     private static func isFailed(_ task: BrowserDownloadTask) -> Bool {
@@ -220,11 +232,33 @@ struct BrowserDownloadLedger: Equatable {
         tasks[index].stage = .choosingFolder
     }
 
-    /// The reader saved it, maybe under the name they chose there.
+    /// The file is in its folder, maybe under the name the reader chose.
+    mutating func saved(id: UUID, file: URL?, scope: URL?, folderName: String?, note: String? = nil) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        if let name = file?.lastPathComponent, !name.isEmpty { tasks[index].fileName = name }
+        tasks[index].fileURL = file
+        tasks[index].scopeURL = scope
+        tasks[index].folderName = folderName
+        tasks[index].note = note
+        tasks[index].stage = .saved
+    }
+
+    /// Saved under a name only (no place to open it from).
     mutating func saved(id: UUID, name: String?) {
         guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
         if let name, !name.isEmpty { tasks[index].fileName = name }
         tasks[index].stage = .saved
+    }
+
+    /// A result's few seconds on the capsule are over; the panel keeps it.
+    mutating func hideFromCapsule(id: UUID) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[index].inCapsule = false
+    }
+
+    /// The panel's Clear: everything that is over goes from the list.
+    mutating func clearFinished() {
+        tasks.removeAll { !$0.isActive }
     }
 
     mutating func fail(id: UUID, reason: String?) {
@@ -302,8 +336,28 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
     /// Results still on screen, which go after a few seconds.
     private var resultTasks: [UUID: Task<Void, Never>] = [:]
 
-    /// What the capsule above the bar shows, whichever page is in front.
+    /// Every download since the app started, for the Downloads panel.
     var tasks: [BrowserDownloadTask] { ledger.tasks }
+
+    /// What the capsule above the bar shows, whichever page is in front.
+    var capsuleTasks: [BrowserDownloadTask] { ledger.tasks.filter(\.inCapsule) }
+
+    /// The panel's Clear.
+    func clearFinished() {
+        for task in ledger.tasks where !task.isActive {
+            resultTasks[task.id]?.cancel()
+            resultTasks[task.id] = nil
+        }
+        ledger.clearFinished()
+    }
+
+    /// Takes one file off the panel's list; the file itself stays.
+    func removeFromList(_ id: UUID) {
+        guard let task = ledger.tasks.first(where: { $0.id == id }), !task.isActive else { return }
+        resultTasks[id]?.cancel()
+        resultTasks[id] = nil
+        ledger.remove(id: id)
+    }
 
     func adopt(_ download: WKDownload, from model: MiniBrowserModel?, closingPageWhenAnswered closesPage: Bool = false) {
         running[ObjectIdentifier(download)] = Running(
@@ -527,9 +581,31 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
             scheduleForget(task)
             return
         }
+        if done.closesPage { closeIfStillEmpty(done.model) }
+        guard BrowserDownloadFolder.shared.choice == .ask else {
+            saveToFolder(file: file, staging: folder, download: id, task: task)
+            return
+        }
         ledger.chooseFolder(id: task)
         presentPicker(file: file, folder: folder, download: id, task: task)
-        if done.closesPage { closeIfStillEmpty(done.model) }
+    }
+
+    /// Straight into the folder chosen in Settings (or Z-Browser's own), with
+    /// no save screen.
+    private func saveToFolder(file: URL, staging: URL, download: ObjectIdentifier, task: UUID) {
+        running.removeValue(forKey: download)
+        Task { @MainActor [weak self] in
+            let saved = await BrowserDownloadFolder.shared.store(file)
+            guard let self else { return }
+            self.removeTemporaryFolder(staging)
+            if let saved {
+                self.ledger.saved(id: task, file: saved.url, scope: saved.scope, folderName: saved.folderName, note: saved.note)
+            } else {
+                self.ledger.fail(id: task, reason: String(localized: "browser.download.reason.save"))
+            }
+            // A file that went somewhere else stays long enough to read why.
+            self.scheduleForget(task, after: saved?.note == nil ? Self.resultDuration : .seconds(8))
+        }
     }
 
     /// The system's save screen for one file: the reader chooses the folder and
@@ -548,6 +624,8 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
         picker.delegate = self
         picker.allowsMultipleSelection = false
         picker.shouldShowFileExtensions = true
+        // Starts where the last file was saved, so the usual folder is one tap.
+        picker.directoryURL = BrowserDownloadFolder.shared.lastSaveFolder
         folderChoices[ObjectIdentifier(picker)] = FolderChoice(
             download: download,
             taskID: task,
@@ -578,8 +656,16 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
         removeTemporaryFolder(choice.folder)
         running.removeValue(forKey: choice.download)
         // The picker moves the file, so its name at the destination is what
-        // the reader now sees — unless they renamed it there.
-        ledger.saved(id: choice.taskID, name: urls.first?.lastPathComponent)
+        // the reader now sees — unless they renamed it there. The URL it
+        // hands back is the one that opens the file again.
+        let file = urls.first
+        if let file { BrowserDownloadFolder.shared.lastSaveFolder = file.deletingLastPathComponent() }
+        ledger.saved(
+            id: choice.taskID,
+            file: file,
+            scope: file,
+            folderName: file?.deletingLastPathComponent().lastPathComponent
+        )
         scheduleForget(choice.taskID)
     }
 
@@ -616,13 +702,14 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
         }
     }
 
-    /// A result stays about five seconds, then goes, whichever page is up.
-    private func scheduleForget(_ task: UUID) {
+    /// A result stays on the capsule about five seconds, then leaves it,
+    /// whichever page is up. The panel's list keeps it.
+    private func scheduleForget(_ task: UUID, after duration: Duration = BrowserDownloads.resultDuration) {
         resultTasks[task]?.cancel()
         resultTasks[task] = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.resultDuration)
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
-            self?.ledger.remove(id: task)
+            self?.ledger.hideFromCapsule(id: task)
             self?.resultTasks.removeValue(forKey: task)
         }
     }

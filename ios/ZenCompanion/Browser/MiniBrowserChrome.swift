@@ -90,6 +90,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
     var onOpenSettings: () -> Void = {}
     /// Raindrop bookmarks.
     var onOpenBookmarks: () -> Void = {}
+    var onOpenDownloads: () -> Void = {}
     /// The Private | Tabs switch: true for the private section.
     var onSwitchSection: (Bool) -> Void = { _ in }
     /// The navigation bar. It stays in place while the menu grows above it.
@@ -506,6 +507,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 zoomRow
                 rowDivider
                 historyRow
+                rowDivider
+                downloadsRow
             }
             .padding(.horizontal, 14)
             .liftCard(scheme)
@@ -850,6 +853,35 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     .zenFont(16, weight: .medium, design: .rounded)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+    }
+
+    /// Every download since the app started, in its own panel.
+    private var downloadsRow: some View {
+        Button {
+            withAnimation(motion) { model.collapseMenu() }
+            onOpenDownloads()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "arrow.down.circle")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 24)
+                    .foregroundStyle(Color.primary)
+                Text(verbatim: "Downloads")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                let active = BrowserDownloads.shared.tasks.filter { $0.stage == .fetching }.count
+                if active > 0 {
+                    Text(verbatim: "\(active)")
+                        .zenFont(13, weight: .semibold, design: .rounded)
+                        .foregroundStyle(Color.primary.opacity(0.6))
+                        .monospacedDigit()
+                }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())

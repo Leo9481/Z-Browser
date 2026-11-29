@@ -106,6 +106,7 @@ struct MiniBrowserView: View {
     @State private var swipe = PageSwipeOffset()
     /// Raindrop bookmarks, from the overview's ☁.
     @State private var showBookmarks = false
+    @State private var showDownloads = false
     private var pageSwipe: CGFloat {
         get { swipe.x }
         nonmutating set { swipe.x = newValue }
@@ -259,6 +260,7 @@ struct MiniBrowserView: View {
                 },
                 onOpenSettings: onOpenSettings,
                 onOpenBookmarks: { showBookmarks = true },
+                onOpenDownloads: { showDownloads = true },
                 onSwitchSection: switchSection(toPrivate:),
                 navBar: {
                     MiniBrowserTopBar(
@@ -412,7 +414,7 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
-                if let capsule = BrowserDownloadCapsule.content(for: downloads.tasks) {
+                if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
                     downloadCapsule(capsule)
                         .frame(maxWidth: MiniBrowserChromeMetrics.maxWidth)
                         .padding(.horizontal, 20)
@@ -479,6 +481,9 @@ struct MiniBrowserView: View {
                 }
             } message: {
                 Text("kept.close_all_message")
+            }
+            .sheet(isPresented: $showDownloads) {
+                DownloadsPanel()
             }
             .sheet(isPresented: $showBookmarks) {
                 // The sheet goes first, then the bookmark flies in as a new page.
@@ -1523,7 +1528,14 @@ private extension MiniBrowserView {
                             .foregroundStyle(.primary.opacity(0.6))
                             .lineLimit(2)
                     }
-                case .choosingFolder, .saved:
+                case .saved:
+                    if let note = capsule.reason {
+                        Text(note)
+                            .zenFont(12, weight: .regular, design: .rounded)
+                            .foregroundStyle(.primary.opacity(0.6))
+                            .lineLimit(2)
+                    }
+                case .choosingFolder:
                     EmptyView()
                 }
             }
@@ -1545,6 +1557,9 @@ private extension MiniBrowserView {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(minHeight: 48)
+        .contentShape(Capsule())
+        // A tap anywhere but its cancel opens the Downloads panel.
+        .onTapGesture { showDownloads = true }
         .liquidGlassCapsule(interactive: true)
         .floatingGlassShadow(scheme: scheme)
         .transition(.asymmetric(
