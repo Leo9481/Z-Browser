@@ -65,7 +65,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
 - **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. This is built from Apple's iOS 27.1 layout APIs but hasn't been tried on a real iPhone Duo: there was no device to test it on, so how it behaves around the fold is untested. The rest of the app runs the same on any iPhone.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.
-- **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser.
+- **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser. See [Linking Raindrop.io](#linking-raindropio).
 - **Downloads panel**, with a default save folder you choose in Files.
 - **Backups:** export, import, and automatic daily, weekly or monthly backups to a folder. With a password, a backup also includes sign-ins, VPN configs, cookies, history and private tabs, encrypted with AES-GCM.
 
@@ -203,6 +203,47 @@ Don't delete Z-Browser before updating: deleting the app deletes its data.
 
 - **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen works anyway, from the ☰ menu.
 - **Certificate expiry:** your apps keep working for the certificate's whole year. After that, buy a new one and re-sign.
+
+## Linking Raindrop.io
+
+Z-Browser can save pages to your [Raindrop.io](https://raindrop.io) account and show your Raindrop bookmarks inside the browser. It connects with a **test token**: a personal key that Raindrop lets you create for your own account. You need a free Raindrop account. There's no sign-in page and no redirect URL to set up.
+
+### Step 1: Create a test token on raindrop.io
+
+Do this once, in any browser: on your computer, or in Z-Browser itself.
+
+1. Sign in at [app.raindrop.io](https://app.raindrop.io).
+2. Open **Settings → Integrations** ([direct link](https://app.raindrop.io/settings/integrations)).
+3. Scroll to **For Developers** and tap **Create new app**.
+4. Give it any name, for example `Z-Browser`. Accept Raindrop's API terms if asked, then create it. You can leave the description, site and **Redirect URI** empty; Z-Browser doesn't use them.
+5. Open the app you just created and tap **Create test token**.
+6. Copy the token.
+
+Treat the token like a password: anyone who has it can read and change your bookmarks. Don't post it anywhere or put it in a screenshot.
+
+### Step 2: Connect it in Z-Browser
+
+1. Open the tab overview (the tabs button at the bottom right) and tap **⚙ Settings**.
+2. Tap **Raindrop**.
+3. Paste the token into **Test token** and tap **Connect**.
+4. When it shows **Connected** with your account name, pick where saved pages go under **Save to**: **Unsorted** or any of your collections.
+
+The token stays on the device, in the Keychain. It's only included in backups that have a password, and then it's encrypted.
+
+### Using it
+
+- **Save a page:** tap **☁** in the address bar. The cloud turns solid once the page is saved, into the collection chosen under **Save to**. Tap it again to remove the page from Raindrop.
+- **Save into a different collection:** press and hold **☁**, then pick **Unsorted** or a collection.
+- **Browse your bookmarks:** in the tab overview, tap the **☁** button at the bottom left. Your collections open as folders; tap a bookmark to open it.
+- **Private tabs:** ☁ is greyed out there, so nothing from a private tab ends up in Raindrop.
+
+### More devices
+
+The same token works on every device: paste it into Z-Browser on your iPad too. If you restore a password-protected backup on a new device, Raindrop is already connected.
+
+### Disconnecting
+
+In **Settings → Raindrop**, tap **Remove token**. That only removes it from this device. To revoke it for good, delete the app (or its token) on raindrop.io under **Settings → Integrations**.
 
 ## Repo
 
