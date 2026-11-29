@@ -1,0 +1,46 @@
+# Keeps the app source (AltStore's format) up to date. Sideloading apps add
+#   https://github.com/<owner>/<repo>/releases/latest/download/source.json
+# and see each new release as an update. The file is attached to the newest
+# release, so that address always serves the current list; nothing is
+# committed. Run it by hand if a release's .ipa was attached after publishing.
+name: App source
+
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+
+concurrency:
+  group: app-source
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build source.json
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases" --paginate --slurp | python3 -c 'import json,sys; print(json.dumps([r for page in json.load(sys.stdin) for r in page]))' > "$RUNNER_TEMP/releases.json"
+          python3 .github/scripts/make_source.py \
+            --releases "$RUNNER_TEMP/releases.json" \
+            --repo "$REPO" \
+            --project ios/project.yml \
+            --entitlements ios/ZenCompanion/ZenCompanion.entitlements \
+            --out "$RUNNER_TEMP/source.json"
+
+      - name: Attach it to the newest release
+        run: |
+          set -euo pipefail
+          TAG=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          gh release upload "$TAG" "$RUNNER_TEMP/source.json" --repo "$REPO" --clobber
+          echo "source.json attached to $TAG"
