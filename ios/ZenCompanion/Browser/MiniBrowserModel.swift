@@ -443,8 +443,10 @@ final class MiniBrowserModel {
     private var desktopChoice: Bool?
 
     /// The window is wide (regular width): an iPad, or an iPhone Duo open on
-    /// its inner display. Set by the page's view from its size class.
-    var windowIsWide = MiniBrowserModel.lastWindowIsWide {
+    /// its inner display. Set by the page's view from its size class, during
+    /// its update: so it notifies no view (a write there would make SwiftUI
+    /// draw again). The menu reads the result whenever it opens.
+    @ObservationIgnored var windowIsWide = MiniBrowserModel.lastWindowIsWide {
         didSet {
             guard windowIsWide != oldValue else { return }
             Self.lastWindowIsWide = windowIsWide
