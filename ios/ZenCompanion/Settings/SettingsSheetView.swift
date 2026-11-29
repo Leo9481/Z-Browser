@@ -742,13 +742,20 @@ private struct PrivacySettingsPage: View {
 }
 
 /// Backups: export and import by hand, and automatic ones into a folder.
+/// With a backup password, sign-ins, VPN, cookies, history and private tabs
+/// go in too, locked with it.
 private struct BackupSettingsPage: View {
     let scheme: ColorScheme
 
     @Bindable private var backup = BrowserBackup.shared
     @State private var message: String?
     @State private var pending: BackupFile?
+    @State private var unlockPassword = ""
+    @State private var restoring = false
     @State private var restored = false
+    @State private var settingPassword = false
+    @State private var newPassword = ""
+    @State private var confirmPassword = ""
 
     var body: some View {
         SettingsSubpage(title: "Backup", scheme: scheme) {
@@ -765,15 +772,22 @@ private struct BackupSettingsPage: View {
                     message = nil
                     backup.pickBackup { result in
                         switch result {
-                        case .success(let file): pending = file
+                        case .success(let file):
+                            unlockPassword = ""
+                            pending = file
                         case .failure(let error): message = error.localizedDescription
                         case nil: break
                         }
                     }
                 } label: {
-                    SettingsRow(title: "Import a backup", systemImage: "square.and.arrow.down", scheme: scheme) { EmptyView() }
+                    SettingsRow(
+                        title: restoring ? "Restoring\u{2026}" : "Import a backup",
+                        systemImage: "square.and.arrow.down",
+                        scheme: scheme
+                    ) { EmptyView() }
                 }
                 .buttonStyle(PressedButtonStyle())
+                .disabled(restoring)
             }
             .liftCard(scheme)
 
@@ -783,6 +797,41 @@ private struct BackupSettingsPage: View {
                     .foregroundStyle(Palette.ink(scheme).opacity(0.7))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+
+            SettingsSection(title: "Backup password", scheme: scheme) {
+                VStack(spacing: 0) {
+                    Button {
+                        newPassword = ""
+                        confirmPassword = ""
+                        settingPassword = true
+                    } label: {
+                        SettingsRow(
+                            title: backup.hasPassword ? "Change password" : "Set a password",
+                            systemImage: backup.hasPassword ? "lock.fill" : "lock.open",
+                            scheme: scheme
+                        ) { EmptyView() }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    if backup.hasPassword {
+                        SettingsHairline(scheme: scheme)
+                        Button {
+                            backup.setPassword(nil)
+                            message = "Password removed. Backups from now on leave out the locked data."
+                        } label: {
+                            SettingsRow(title: "Remove password", systemImage: "lock.slash", scheme: scheme, color: .red) { EmptyView() }
+                        }
+                        .buttonStyle(PressedButtonStyle())
+                    }
+                }
+                .liftCard(scheme)
+            }
+
+            Text(verbatim: backup.hasPassword
+                ? "Backups also hold your sign-ins (Firefox Account, Raindrop), VPN profiles and configs, website logins (cookies), history and kept private tabs, locked with this password. Forget it and a restore still brings back everything else."
+                : "Without a password, backups leave out your sign-ins (Firefox Account, Raindrop), VPN profiles and configs, website logins (cookies), history and private tabs. Set one to include them, locked.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             SettingsSection(title: "Automatic backup", scheme: scheme) {
                 VStack(spacing: 0) {
@@ -848,20 +897,30 @@ private struct BackupSettingsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text(verbatim: "A backup holds your settings (search, translation, dark mode, content blocking, site permissions, toolbar, private tabs and the rest) and your open tabs. It never holds private tabs, website data such as logins and cookies, the VPN configs, or your Firefox Account and Raindrop sign-ins: sign in again after a restore.\n\nAutomatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
+            Text(verbatim: "A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .alert("Backup password", isPresented: $settingPassword) {
+            SecureField("Password", text: $newPassword)
+            SecureField("Same password again", text: $confirmPassword)
+            Button("Save") { savePassword() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: "At least 8 characters. Keep it somewhere safe: without it, the locked part of a backup can\u{2019}t be opened.")
         }
         .alert(
             "Restore this backup?",
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             presenting: pending
         ) { file in
-            Button("Restore", role: .destructive) {
-                backup.restore(file)
-                pending = nil
-                restored = true
+            if file.vault != nil {
+                SecureField("Backup password", text: $unlockPassword)
+                Button("Restore everything") { restore(file, password: unlockPassword) }
+                Button("Restore without locked data") { restore(file, password: nil) }
+            } else {
+                Button("Restore", role: .destructive) { restore(file, password: nil) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { file in
@@ -878,12 +937,47 @@ private struct BackupSettingsPage: View {
         }
     }
 
+    private func savePassword() {
+        guard newPassword.count >= 8 else {
+            message = "The password needs at least 8 characters. Nothing was changed."
+            return
+        }
+        guard newPassword == confirmPassword else {
+            message = "The two passwords don\u{2019}t match. Nothing was changed."
+            return
+        }
+        backup.setPassword(newPassword)
+        message = "Password set. Backups from now on include the locked data."
+    }
+
+    private func restore(_ file: BackupFile, password: String?) {
+        pending = nil
+        restoring = true
+        Task {
+            do {
+                try await backup.restore(file, password: password)
+                restoring = false
+                restored = true
+            } catch {
+                restoring = false
+                message = error.localizedDescription
+                // Asked again, so a mistyped password is one more try.
+                try? await Task.sleep(for: .milliseconds(400))
+                unlockPassword = ""
+                pending = file
+            }
+        }
+    }
+
     private static func summary(of file: BackupFile) -> String {
         let date = file.createdAt.formatted(date: .abbreviated, time: .shortened)
         let settings = file.settings.count + file.sharedSettings.count
         let tabs = file.tabs.count == 1 ? "1 tab" : "\(file.tabs.count) tabs"
         let permissions = file.sitePermissions == nil ? "" : ", site permissions"
-        return "From \(date): \(settings) settings\(permissions) and \(tabs).\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again."
+        let locked = file.vault == nil
+            ? ""
+            : "\n\nIt has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too."
+        return "From \(date): \(settings) settings\(permissions) and \(tabs).\(locked)\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again."
     }
 }
 

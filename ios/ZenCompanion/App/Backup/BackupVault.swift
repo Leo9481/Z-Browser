@@ -1,0 +1,207 @@
+import CommonCrypto
+import CryptoKit
+import Foundation
+import Security
+import WebKit
+
+/// The part of a backup that is locked with the backup password: sign-ins
+/// and other Keychain items (Firefox Account, Send Tab, Raindrop, the VPN
+/// configs), website logins (cookies), history, private tabs and the
+/// settings that name an account. A backup whose password is forgotten still
+/// restores everything else.
+struct BackupVault: Codable {
+    struct KeychainItem: Codable {
+        let service: String
+        let account: String
+        let data: Data
+    }
+
+    var settings: [String: BackupValue] = [:]
+    var sharedSettings: [String: BackupValue] = [:]
+    var keychain: [KeychainItem] = []
+    /// Each cookie's properties, keyed by `HTTPCookiePropertyKey`.
+    var cookies: [[String: BackupValue]] = []
+    /// The browsing history file.
+    var history: Data?
+    var privateTabs: [BackupFile.Tab] = []
+
+    var isEmpty: Bool {
+        settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
+            && history == nil && privateTabs.isEmpty
+    }
+}
+
+/// The vault, encrypted: AES-GCM with a key made from the password by
+/// PBKDF2-SHA256 and a random salt.
+struct SealedVault: Codable {
+    var kdf = "pbkdf2-sha256"
+    var rounds: Int
+    var salt: Data
+    /// Nonce, ciphertext and tag, as AES.GCM's combined form.
+    var box: Data
+
+    static let rounds = 310_000
+
+    enum Problem: LocalizedError {
+        case wrongPassword, unknownFormat
+
+        var errorDescription: String? {
+            switch self {
+            case .wrongPassword: "Wrong password. Nothing was changed."
+            case .unknownFormat: "This backup\u{2019}s locked part uses a format this version can\u{2019}t read."
+            }
+        }
+    }
+
+    static func seal(_ vault: BackupVault, password: String) throws -> SealedVault {
+        var salt = Data(count: 16)
+        _ = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        let key = try deriveKey(password, salt: salt, rounds: rounds)
+        let plain = try JSONEncoder.backup.encode(vault)
+        guard let box = try AES.GCM.seal(plain, using: key).combined else { throw Problem.unknownFormat }
+        return SealedVault(rounds: rounds, salt: salt, box: box)
+    }
+
+    func open(password: String) throws -> BackupVault {
+        guard kdf == "pbkdf2-sha256" else { throw Problem.unknownFormat }
+        let key = try Self.deriveKey(password, salt: salt, rounds: rounds)
+        guard let sealed = try? AES.GCM.SealedBox(combined: box),
+              let plain = try? AES.GCM.open(sealed, using: key) else { throw Problem.wrongPassword }
+        return try JSONDecoder.backup.decode(BackupVault.self, from: plain)
+    }
+
+    private static func deriveKey(_ password: String, salt: Data, rounds: Int) throws -> SymmetricKey {
+        var key = Data(count: 32)
+        let length = password.utf8.count
+        let status = key.withUnsafeMutableBytes { keyBytes in
+            salt.withUnsafeBytes { saltBytes in
+                CCKeyDerivationPBKDF(
+                    CCPBKDFAlgorithm(kCCPBKDF2),
+                    password, length,
+                    saltBytes.bindMemory(to: UInt8.self).baseAddress, salt.count,
+                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                    UInt32(rounds),
+                    keyBytes.bindMemory(to: UInt8.self).baseAddress, 32
+                )
+            }
+        }
+        guard status == kCCSuccess else { throw Problem.unknownFormat }
+        return SymmetricKey(data: key)
+    }
+}
+
+extension JSONEncoder {
+    static var backup: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+}
+
+extension JSONDecoder {
+    static var backup: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+}
+
+/// Reading and writing what goes in the vault.
+enum BackupSecrets {
+    /// Where the backup password itself is kept; never put in a backup.
+    static let passwordService = "io.github.leo9481.zenbrowser.backup"
+
+    // MARK: Keychain
+
+    /// Every password item the app keeps, but the backup password.
+    static func keychainItems() -> [BackupVault.KeychainItem] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecMatchLimit as String: kSecMatchLimitAll,
+            kSecReturnAttributes as String: true,
+            kSecReturnData as String: true,
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let items = result as? [[String: Any]] else { return [] }
+        return items.compactMap { item in
+            guard let service = item[kSecAttrService as String] as? String,
+                  service != passwordService,
+                  let data = item[kSecValueData as String] as? Data else { return nil }
+            return BackupVault.KeychainItem(
+                service: service,
+                account: item[kSecAttrAccount as String] as? String ?? "",
+                data: data
+            )
+        }
+    }
+
+    static func restore(_ items: [BackupVault.KeychainItem]) {
+        for item in items where item.service != passwordService {
+            let base: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: item.service,
+                kSecAttrAccount as String: item.account,
+            ]
+            SecItemDelete(base as CFDictionary)
+            var entry = base
+            entry[kSecValueData as String] = item.data
+            entry[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(entry as CFDictionary, nil)
+        }
+    }
+
+    // MARK: Backup password
+
+    private static var passwordQuery: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: passwordService,
+            kSecAttrAccount as String: "password",
+        ]
+    }
+
+    static func password() -> String? {
+        var query = passwordQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func setPassword(_ password: String?) {
+        SecItemDelete(passwordQuery as CFDictionary)
+        guard let password, let data = password.data(using: .utf8) else { return }
+        var entry = passwordQuery
+        entry[kSecValueData as String] = data
+        entry[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(entry as CFDictionary, nil)
+    }
+
+    // MARK: Cookies
+
+    @MainActor
+    static func cookies() async -> [[String: BackupValue]] {
+        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        return cookies.compactMap { cookie in
+            guard let properties = cookie.properties else { return nil }
+            var kept: [String: BackupValue] = [:]
+            for (key, value) in properties {
+                if let value = BackupValue(value) { kept[key.rawValue] = value }
+            }
+            return kept
+        }
+    }
+
+    @MainActor
+    static func restoreCookies(_ cookies: [[String: BackupValue]]) async {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        for properties in cookies {
+            var raw: [HTTPCookiePropertyKey: Any] = [:]
+            for (key, value) in properties { raw[HTTPCookiePropertyKey(key)] = value.plist }
+            if let cookie = HTTPCookie(properties: raw) { await store.setCookie(cookie) }
+        }
+    }
+}

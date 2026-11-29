@@ -7,10 +7,9 @@ import UniformTypeIdentifiers
 /// tabs, as versioned JSON (`Z-Browser-backup-YYYY-MM-DD.json`), so later
 /// builds can still read older backups.
 ///
-/// Never in it: private tabs, caches, thumbnails, website data (cookies,
-/// logins), the VPN configs, and secrets. The Firefox Account session and
-/// the Raindrop token live in the Keychain, so a restore asks to sign in
-/// again.
+/// With a backup password, it also holds a locked part (`BackupVault`):
+/// sign-ins, the VPN configs, cookies, history and private tabs. Without
+/// one, those stay out. Caches and thumbnails never go in.
 struct BackupFile: Codable {
     static let format = "z-browser-backup"
     static let currentVersion = 1
@@ -32,6 +31,8 @@ struct BackupFile: Codable {
     var sitePermissions: String?
     /// Open normal tabs, in their order.
     var tabs: [Tab]
+    /// The locked part; nil when no backup password was set.
+    var vault: SealedVault?
 }
 
 /// A settings value as JSON: its kind and the value, so a Bool stays a Bool
@@ -150,7 +151,7 @@ final class BrowserBackup {
     }
 
     /// Automatic backups kept in the folder; older ones are deleted.
-    static let keptBackups = 5
+    nonisolated static let keptBackups = 5
 
     var frequency: Frequency {
         didSet {
@@ -163,6 +164,8 @@ final class BrowserBackup {
     /// Why the last automatic backup didn't happen, until one does.
     private(set) var problem: String?
     private(set) var isRunning = false
+    /// A backup password is set: backups carry the locked part.
+    private(set) var hasPassword = BackupSecrets.password() != nil
 
     private enum Keys {
         static let frequency = "backup.frequency"
@@ -205,51 +208,77 @@ final class BrowserBackup {
         if words.contains(where: lower.contains) { return false }
         let prefixes = [
             "com.apple", "content_blocking_etag_", "content_blocking_modified_", "content_blocking_compiled_",
-            "content_blocking_lists_updated_at", "browservpn.", "downloads.foldername", "downloads.lastsavefolder",
-            "backup.", "raindrop.accountname", "whatsnew", "firstlaunchversion", "didrequestreview",
-            "didarmreviewprompt", "earlier", "lastspaceid", "spaces",
+            "content_blocking_lists_updated_at", "downloads.foldername", "downloads.lastsavefolder",
+            "backup.", "whatsnew", "firstlaunchversion", "didrequestreview", "didarmreviewprompt", "earlier",
+            "spaces",
         ]
         if prefixes.contains(where: lower.hasPrefix) { return false }
         if let data = value as? Data, data.count > 256 * 1024 { return false }
         return true
     }
 
-    private static func snapshot(_ defaults: UserDefaults, domain: String) -> [String: BackupValue] {
+    /// Settings that name an account (an email, a signed-in name) go in the
+    /// locked part, not in the open one.
+    nonisolated static func isSensitive(_ key: String) -> Bool {
+        let lower = key.lowercased()
+        return lower.contains("email") || lower.contains("account")
+    }
+
+    private static func snapshot(_ defaults: UserDefaults, domain: String, sensitive: Bool) -> [String: BackupValue] {
         let stored = defaults.persistentDomain(forName: domain) ?? [:]
         var kept: [String: BackupValue] = [:]
-        for (key, value) in stored where belongs(key, value) {
+        for (key, value) in stored where belongs(key, value) && isSensitive(key) == sensitive {
             if let value = BackupValue(value) { kept[key] = value }
         }
         return kept
     }
 
-    func makeBackup() -> BackupFile {
-        let tabs = OpenPagesStore.shared.allPages.compactMap { page -> BackupFile.Tab? in
-            guard !page.model.isPrivate, let url = page.url,
+    private static func tabs(private wanted: Bool) -> [BackupFile.Tab] {
+        OpenPagesStore.shared.allPages.compactMap { page -> BackupFile.Tab? in
+            guard page.model.isPrivate == wanted, let url = page.url,
                   let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
             return BackupFile.Tab(url: url, title: page.model.pageTitle)
         }
-        return BackupFile(
+    }
+
+    func setPassword(_ password: String?) {
+        BackupSecrets.setPassword(password)
+        hasPassword = password != nil
+    }
+
+    func makeBackup() async -> BackupFile {
+        var backup = BackupFile(
             createdAt: Date(),
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
-            settings: Self.snapshot(.standard, domain: Bundle.main.bundleIdentifier ?? ""),
-            sharedSettings: Self.snapshot(AppGroup.defaults, domain: AppGroup.id),
+            settings: Self.snapshot(.standard, domain: Bundle.main.bundleIdentifier ?? "", sensitive: false),
+            sharedSettings: Self.snapshot(AppGroup.defaults, domain: AppGroup.id, sensitive: false),
             sitePermissions: (try? Data(contentsOf: SitePermissionStore.defaultFileURL)).flatMap { String(data: $0, encoding: .utf8) },
-            tabs: tabs
+            tabs: Self.tabs(private: false)
         )
+        guard let password = BackupSecrets.password() else { return backup }
+        BrowserHistoryStore.shared.saveNow()
+        var vault = BackupVault()
+        vault.settings = Self.snapshot(.standard, domain: Bundle.main.bundleIdentifier ?? "", sensitive: true)
+        vault.sharedSettings = Self.snapshot(AppGroup.defaults, domain: AppGroup.id, sensitive: true)
+        vault.keychain = BackupSecrets.keychainItems()
+        vault.cookies = await BackupSecrets.cookies()
+        vault.history = try? Data(contentsOf: BrowserHistoryStore.defaultFileURL)
+        // Private tabs are kept only with "Keep private tabs" on; otherwise
+        // they were never meant to outlive the app.
+        if PrivateTabsSettings.shared.keepTabs { vault.privateTabs = Self.tabs(private: true) }
+        let sealed = vault
+        backup.vault = await Task.detached(priority: .userInitiated) {
+            try? SealedVault.seal(sealed, password: password)
+        }.value
+        return backup
     }
 
     nonisolated static func encode(_ backup: BackupFile) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(backup)
+        try JSONEncoder.backup.encode(backup)
     }
 
     nonisolated static func decode(_ data: Data) throws -> BackupFile {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let backup = try decoder.decode(BackupFile.self, from: data)
+        let backup = try JSONDecoder.backup.decode(BackupFile.self, from: data)
         guard backup.format == BackupFile.format else { throw BackupError.notABackup }
         guard backup.version <= BackupFile.currentVersion else { throw BackupError.tooNew }
         return backup
@@ -268,7 +297,7 @@ final class BrowserBackup {
         }
     }
 
-    static func fileName(for date: Date) -> String {
+    nonisolated static func fileName(for date: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyy-MM-dd"
@@ -279,7 +308,10 @@ final class BrowserBackup {
 
     /// Apple's save screen with a fresh backup file.
     func export(done: @escaping (String?) -> Void) {
-        let backup = makeBackup()
+        Task { await export(makeBackup(), done: done) }
+    }
+
+    private func export(_ backup: BackupFile, done: @escaping (String?) -> Void) async {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(Self.fileName(for: backup.createdAt))
         do {
             try Self.encode(backup).write(to: file, options: .atomic)
@@ -308,22 +340,47 @@ final class BrowserBackup {
     }
 
     /// Replaces the current settings with the backup's and adds its tabs to
-    /// the open ones. The app has to start again to read the settings.
-    func restore(_ backup: BackupFile) {
-        Self.replace(.standard, domain: Bundle.main.bundleIdentifier ?? "", with: backup.settings)
-        Self.replace(AppGroup.defaults, domain: AppGroup.id, with: backup.sharedSettings)
-        if let permissions = backup.sitePermissions?.data(using: .utf8) {
-            let file = SitePermissionStore.defaultFileURL
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? permissions.write(to: file, options: .atomic)
+    /// the open ones; with the password, the locked part comes back too. A
+    /// wrong password throws before anything changes. The app has to start
+    /// again to read the settings.
+    func restore(_ backup: BackupFile, password: String?) async throws {
+        var vault: BackupVault?
+        if let password, let sealed = backup.vault {
+            vault = try await Task.detached(priority: .userInitiated) { try sealed.open(password: password) }.value
         }
-        OpenPagesStore.shared.addRestoredTabs(backup.tabs.map { ($0.url, $0.title) })
+        let app = Bundle.main.bundleIdentifier ?? ""
+        Self.replace(.standard, domain: app, with: backup.settings, sensitive: false)
+        Self.replace(AppGroup.defaults, domain: AppGroup.id, with: backup.sharedSettings, sensitive: false)
+        if let permissions = backup.sitePermissions?.data(using: .utf8) {
+            Self.writeFile(permissions, to: SitePermissionStore.defaultFileURL)
+        }
+        // The restored "Keep private tabs" decides whether private tabs stay.
+        PrivateTabsSettings.shared.keepTabs = UserDefaults.standard.bool(forKey: "privateTabs.keep")
+        OpenPagesStore.shared.addRestoredTabs(backup.tabs.map { ($0.url, $0.title) }, isPrivate: false)
+
+        guard let vault else { return }
+        Self.replace(.standard, domain: app, with: vault.settings, sensitive: true)
+        Self.replace(AppGroup.defaults, domain: AppGroup.id, with: vault.sharedSettings, sensitive: true)
+        BackupSecrets.restore(vault.keychain)
+        await BackupSecrets.restoreCookies(vault.cookies)
+        if let history = vault.history {
+            Self.writeFile(history, to: BrowserHistoryStore.defaultFileURL)
+        }
+        if PrivateTabsSettings.shared.keepTabs {
+            OpenPagesStore.shared.addRestoredTabs(vault.privateTabs.map { ($0.url, $0.title) }, isPrivate: true)
+        }
     }
 
-    /// Settings that belong in a backup go; the backup's come in.
-    private static func replace(_ defaults: UserDefaults, domain: String, with values: [String: BackupValue]) {
+    private static func writeFile(_ data: Data, to file: URL) {
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    /// Settings that belong in a backup go; the backup's come in. The open
+    /// and the locked part each replace only their own keys.
+    private static func replace(_ defaults: UserDefaults, domain: String, with values: [String: BackupValue], sensitive: Bool) {
         let stored = defaults.persistentDomain(forName: domain) ?? [:]
-        for (key, value) in stored where belongs(key, value) && values[key] == nil {
+        for (key, value) in stored where belongs(key, value) && isSensitive(key) == sensitive && values[key] == nil {
             defaults.removeObject(forKey: key)
         }
         for (key, value) in values where belongs(key, value.plist) {
@@ -368,8 +425,8 @@ final class BrowserBackup {
             return
         }
         isRunning = true
-        let backup = makeBackup()
         Task {
+            let backup = await makeBackup()
             let error = await Task.detached(priority: .utility) { Self.write(backup, into: folder) }.value
             isRunning = false
             if let error {
