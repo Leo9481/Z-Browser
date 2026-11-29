@@ -19,6 +19,10 @@ char * _Nullable zb_engine_url_cosmetic(const ZbEngine * _Nonnull engine, const 
 /// Generic selectors for {"classes", "ids", "exceptions"} as a JSON array; free with zb_string_free.
 char * _Nullable zb_engine_hidden_selectors(const ZbEngine * _Nonnull engine, const char * _Nonnull request);
 
+/// 1 when the lists' network rules block `url`, loaded by the page at
+/// `source_url` as `request_type`; 0 otherwise.
+int zb_engine_blocks(const ZbEngine * _Nonnull engine, const char * _Nonnull url, const char * _Nonnull source_url, const char * _Nonnull request_type);
+
 void zb_string_free(char * _Nullable text);
 
 #include "../VPN/ZBWireGuard.h"

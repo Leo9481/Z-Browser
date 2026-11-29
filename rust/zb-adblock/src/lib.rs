@@ -1,7 +1,8 @@
-//! Z-Browser's C interface to Brave's adblock-rust, used for cosmetic
-//! filtering only: the hiding rules a page needs (`##` rules for its site,
-//! and generic rules for the classes and ids it uses). Network blocking is
-//! done by WebKit content rules, so network rules are not loaded here.
+//! Z-Browser's C interface to Brave's adblock-rust: the hiding rules a page
+//! needs (`##` rules for its site, and generic rules for the classes and ids
+//! it uses), and whether a resource is one the lists block. WebKit content
+//! rules do the actual network blocking; the network rules here only let the
+//! menu count what was blocked, path and type rules included.
 //!
 //! Strings cross the boundary as UTF-8 C strings; every string returned must
 //! be released with `zb_string_free`, the engine with `zb_engine_free`.
@@ -11,6 +12,7 @@ use std::ffi::{c_char, CStr, CString};
 use std::ptr;
 
 use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
+use adblock::request::Request;
 use adblock::resources::{PermissionMask, Resource};
 use adblock::Engine;
 
@@ -41,12 +43,12 @@ pub extern "C" fn zb_engine_new(trusted_text: *const c_char, list_text: *const c
         let permissions: PermissionMask = serde_json::from_str("1").unwrap_or_default();
         set.add_filter_list(
             trusted,
-            ParseOptions { rule_types: RuleTypes::CosmeticOnly, permissions, ..ParseOptions::default() },
+            ParseOptions { rule_types: RuleTypes::All, permissions, ..ParseOptions::default() },
         );
     }
     set.add_filter_list(
         text,
-        ParseOptions { rule_types: RuleTypes::CosmeticOnly, ..ParseOptions::default() },
+        ParseOptions { rule_types: RuleTypes::All, ..ParseOptions::default() },
     );
     Box::into_raw(Box::new(ZbEngine(Engine::new_with_filter_set(set))))
 }
@@ -109,6 +111,28 @@ pub extern "C" fn zb_engine_hidden_selectors(engine: *const ZbEngine, request: *
     let engine = unsafe { &*engine };
     let selectors = engine.0.hidden_class_id_selectors(classes.iter(), ids.iter(), &exceptions);
     give(serde_json::to_string(&selectors).unwrap_or_else(|_| "[]".into()))
+}
+
+/// 1 when the lists' network rules block `url`, loaded by the page at
+/// `source_url` as `request_type` ("script", "image", "sub_frame",
+/// "stylesheet", "media", "other"...), exceptions applied; 0 otherwise.
+#[no_mangle]
+pub extern "C" fn zb_engine_blocks(
+    engine: *const ZbEngine,
+    url: *const c_char,
+    source_url: *const c_char,
+    request_type: *const c_char,
+) -> i32 {
+    if engine.is_null() {
+        return 0;
+    }
+    let (Some(url), Some(source), Some(kind)) = (read(url), read(source_url), read(request_type)) else { return 0 };
+    // Resources a page adds are fetched with GET.
+    let Ok(request) = Request::new(&url, &source, &kind, "GET") else { return 0 };
+    let engine = unsafe { &*engine };
+    let result = engine.0.check_network_request(&request);
+    // Brave's own rule: an `important` match, or a match no exception undoes.
+    i32::from(result.should_block())
 }
 
 #[no_mangle]

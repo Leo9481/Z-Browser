@@ -1320,15 +1320,32 @@ final class MiniBrowserModel {
     }
 
     /// Resources the page reported. WebKit doesn't say what it blocked, so the
-    /// count is the reported resources an active list matches.
-    func resourcesLoaded(_ urls: [String], page: URL?) {
-        guard originalPage == nil, let host = currentURL?.host, page?.host == host else { return }
-        for raw in urls where checkedResources < Self.maxCheckedResources {
+    /// count is the reported resources an active list matches: the domain
+    /// lists here, and (with Ads on for the site) the ad lists' full network
+    /// rules in Brave's engine, path and type rules included.
+    func resourcesLoaded(_ resources: [(url: String, type: String)], page: URL?) {
+        guard originalPage == nil, let host = currentURL?.host, let page, page.host == host else { return }
+        var unmatched: [(url: String, type: String)] = []
+        for resource in resources where checkedResources < Self.maxCheckedResources {
             checkedResources += 1
-            guard !countedResources.contains(raw), let url = URL(string: raw), blocker.blocks(url, pageHost: host) else { continue }
-            countedResources.insert(raw)
+            guard !countedResources.contains(resource.url), let url = URL(string: resource.url) else { continue }
+            if blocker.blocks(url, pageHost: host) {
+                countedResources.insert(resource.url)
+            } else {
+                unmatched.append(resource)
+            }
         }
         if blockedCount != countedResources.count { blockedCount = countedResources.count }
+        guard adBlockingApplies, !unmatched.isEmpty else { return }
+        CosmeticEngine.shared.blocked(unmatched, page: page.absoluteString) { [weak self] hits in
+            guard !hits.isEmpty else { return }
+            Task { @MainActor in
+                // Still the same page: a later one starts its own count.
+                guard let self, self.currentURL?.host == host, self.originalPage == nil else { return }
+                self.countedResources.formUnion(hits)
+                if self.blockedCount != self.countedResources.count { self.blockedCount = self.countedResources.count }
+            }
+        }
     }
 
     func tapBlockingCard() {
