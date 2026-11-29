@@ -127,10 +127,12 @@ pub extern "C" fn zb_engine_blocks(
         return 0;
     }
     let (Some(url), Some(source), Some(kind)) = (read(url), read(source_url), read(request_type)) else { return 0 };
-    let Ok(request) = Request::new(&url, &source, &kind) else { return 0 };
+    // Resources a page adds are fetched with GET.
+    let Ok(request) = Request::new(&url, &source, &kind, "GET") else { return 0 };
     let engine = unsafe { &*engine };
     let result = engine.0.check_network_request(&request);
-    i32::from(result.matched && result.exception.is_none())
+    // Brave's own rule: an `important` match, or a match no exception undoes.
+    i32::from(result.should_block())
 }
 
 #[no_mangle]
