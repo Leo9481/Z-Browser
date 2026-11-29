@@ -55,6 +55,8 @@ struct PageGridGeometry: Equatable {
     var bottomClearance: CGFloat = 0
     /// The Essentials panel above the cards; zero without it.
     var essentialsHeight: CGFloat = 0
+    /// An iPhone Duo's vertical fold, if the grid has one across it.
+    var fold: GridFold?
 
     /// A card is at most this much taller than wide, as in Safari: it shows
     /// the top of the page rather than the whole of a tall phone screen.
@@ -85,8 +87,26 @@ struct PageGridGeometry: Equatable {
         case 600...: count = 3
         default: count = 2
         }
-        guard Self.isPhone, count % 2 == 1 else { return count }
+        // A fold, even an inactive one, gets an even count; so does a phone
+        // this wide, whose fold the system doesn't report (before iOS 27.1).
+        guard fold != nil || Self.isPhone, count % 2 == 1 else { return count }
         return count + 1
+    }
+
+    /// While the fold is active: where each side's columns start and how
+    /// wide a card is, the gap over the fold. Nil otherwise.
+    private var foldedColumns: (leadingX: CGFloat, trailingX: CGFloat, width: CGFloat)? {
+        guard let fold, fold.isActive else { return nil }
+        let half = CGFloat(columns / 2)
+        let leadingEnd = fold.minX - Self.gutter / 2
+        let trailingStart = fold.maxX + Self.gutter / 2
+        let leading = leadingEnd - Self.sideInset
+        let trailing = screen.width - Self.sideInset - trailingStart
+        // The same size on both sides, so rows still line up; each side keeps
+        // its own margin when the fold is off centre.
+        let width = max(1, (min(leading, trailing) - Self.gutter * (half - 1)) / half)
+        let leadingSpan = width * half + Self.gutter * (half - 1)
+        return (leadingEnd - leadingSpan, trailingStart, width)
     }
 
     /// A phone, not an iPad: a hardware question (does a wide window mean a
@@ -98,7 +118,8 @@ struct PageGridGeometry: Equatable {
 
     var cardSize: CGSize {
         let columns = CGFloat(columns)
-        let width = max(1, (screen.width - Self.sideInset * 2 - Self.gutter * (columns - 1)) / columns)
+        let width = foldedColumns?.width
+            ?? max(1, (screen.width - Self.sideInset * 2 - Self.gutter * (columns - 1)) / columns)
         let aspect = min(pageHeight / max(screen.width, 1), Self.cardAspectCap)
         return CGSize(width: width, height: width * aspect)
     }
@@ -115,11 +136,24 @@ struct PageGridGeometry: Equatable {
         let column = index % columns
         let size = cardSize
         return CGRect(
-            x: Self.sideInset + CGFloat(column) * (size.width + Self.gutter),
+            x: columnX(column, width: size.width),
             y: contentTop + CGFloat(row) * rowHeight - scroll,
             width: size.width,
             height: size.height
         )
+    }
+
+    /// A column's left edge: evenly across the width, or on its own side of
+    /// an active fold.
+    private func columnX(_ column: Int, width: CGFloat) -> CGFloat {
+        guard let folded = foldedColumns else {
+            return Self.sideInset + CGFloat(column) * (width + Self.gutter)
+        }
+        let half = columns / 2
+        if column < half {
+            return folded.leadingX + CGFloat(column) * (width + Self.gutter)
+        }
+        return folded.trailingX + CGFloat(column - half) * (width + Self.gutter)
     }
 
     /// The card grown to the whole page: below the status bar, edge to edge.
@@ -172,6 +206,53 @@ struct PageGridGeometry: Equatable {
 @Observable
 final class GridScrollPosition {
     var offset: CGFloat = 0
+    /// An iPhone Duo's vertical fold across the grid (iOS 27.1+), from the
+    /// overview's own frame; nil without one. Shared like the scroll, so the
+    /// page lands on its card where the grid really puts it.
+    var fold: GridFold?
+}
+
+/// A vertical fold across the grid, in the grid's coordinates.
+struct GridFold: Equatable, Sendable {
+    var minX: CGFloat
+    var maxX: CGFloat
+    /// The fold is in use (the display is bent there), not just present.
+    var isActive: Bool
+}
+
+/// Reads the iPhone Duo's fold from the system on iOS 27.1 and later. The
+/// grid then keeps an even column count while a fold exists, and while it
+/// is active, puts a column gap over it (Apple's guidance for card grids).
+struct GridFoldReader: ViewModifier {
+    let position: GridScrollPosition
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.onGeometryChange(for: GridFold?.self) { proxy in
+                Self.fold(in: proxy)
+            } action: { fold in
+                if position.fold != fold { position.fold = fold }
+            }
+        } else {
+            content
+        }
+    }
+
+    @available(iOS 27.1, *)
+    private nonisolated static func fold(in proxy: GeometryProxy) -> GridFold? {
+        // Inactive ones too, so the columns don't jump as the phone folds.
+        let regions = proxy.reservedRegions(kind: .division, options: .includeInactive)
+        // A fold across the width (a horizontal one) needs nothing from a
+        // scrolling grid.
+        guard let region = regions.first(where: { $0.frame.height > $0.frame.width }) else { return nil }
+        let frame = region.frame
+        guard frame.width > 0 else {
+            // Inactive folds can report no size: the middle, then.
+            let middle = proxy.size.width / 2
+            return GridFold(minX: middle, maxX: middle, isActive: region.isActive)
+        }
+        return GridFold(minX: frame.minX, maxX: frame.maxX, isActive: region.isActive)
+    }
 }
 
 /// Moves the grid frame by frame once the finger lets go: it coasts and slows
@@ -424,6 +505,8 @@ struct OpenPagesOverview: View {
             }
         }
         .onDisappear { driver.stop() }
+        // The fold, read in the grid's own coordinates.
+        .modifier(GridFoldReader(position: position))
         // The cards are laid out from the reader's origin, so the finger is
         // read from there too.
         .coordinateSpace(.named(Self.gridSpace))
@@ -446,7 +529,8 @@ struct OpenPagesOverview: View {
             count: visiblePages.count,
             topInset: topInset,
             bottomClearance: bottomClearance,
-            essentialsHeight: EssentialsLayout.height(shown: essentialsShown)
+            essentialsHeight: EssentialsLayout.height(shown: essentialsShown),
+            fold: position.fold
         )
     }
 
@@ -881,7 +965,14 @@ private struct GridCards<Menu: View>: View, Equatable {
             store: pages,
             isCurrent: isCurrent && expandingCardID == nil,
             hidesPicture: page.id == hiddenCardID,
-            size: grid.cardSize,
+            // Drawn at the card's width and scaled up, but as tall as the
+            // growing frame's shape: a card shorter than the page lengthens
+            // into the page's shape as it grows, rather than keeping the
+            // card's and switching at the end.
+            size: CGSize(
+                width: grid.cardSize.width,
+                height: grid.cardSize.width * frame.height / max(frame.width, 1)
+            ),
             isNear: isNear,
             isExpanding: isExpanding,
             expansion: grown,
