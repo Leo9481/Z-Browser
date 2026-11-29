@@ -871,6 +871,25 @@ final class OpenPagesStore: MiniBrowserPageHost {
         persist()
     }
 
+    /// Tabs from a backup: added after the open ones (an address already
+    /// open is skipped), kept, and written down at once. The page on screen
+    /// stays.
+    func addRestoredTabs(_ tabs: [(url: URL, title: String)], isPrivate: Bool) {
+        let open = Set(allPages.compactMap(\.url))
+        let stamp = now()
+        for tab in tabs where !open.contains(tab.url) {
+            let model = makeModel(tab.url)
+            model.restore(title: tab.title)
+            // A restored private tab starts with empty website data.
+            if isPrivate { model.makePrivate(UUID()) } else { model.markAddressAsVisited() }
+            model.host = self
+            model.allowsNormalTabs = allowsNormalTabs
+            model.canSave = canSave
+            allPages.append(OpenPage(id: UUID().uuidString, model: model, keptAt: stamp, lastUsedAt: stamp))
+        }
+        persist()
+    }
+
     private struct SavedPage: Codable {
         let id: String
         let url: URL
