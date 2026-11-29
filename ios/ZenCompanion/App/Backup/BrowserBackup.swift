@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Foundation
 import Observation
 import UIKit
@@ -157,8 +158,12 @@ final class BrowserBackup {
         didSet {
             UserDefaults.standard.set(frequency.rawValue, forKey: Keys.frequency)
             runIfDue()
+            scheduleBackgroundBackup()
         }
     }
+
+    /// The background task iOS may wake the app for (Info.plist names it).
+    nonisolated static let backgroundTaskID = "io.github.leo9481.zenbrowser.backup"
     private(set) var folderName: String?
     private(set) var lastBackup: Date?
     /// Why the last automatic backup didn't happen, until one does.
@@ -184,6 +189,41 @@ final class BrowserBackup {
         lastBackup = defaults.object(forKey: Keys.last) as? Date
     }
 
+    /// At app launch, before it finishes launching (iOS requires that): the
+    /// handler for the background wake-ups that run automatic backups.
+    nonisolated static func registerBackgroundTask() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: backgroundTaskID, using: .main) { task in
+            MainActor.assumeIsolated {
+                guard let refresh = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
+                BrowserBackup.shared.runInBackground(refresh)
+            }
+        }
+    }
+
+    /// Asks iOS for a wake-up once the next backup is due. iOS decides when
+    /// (it learns when the app is used), so this is a chance, not a timer:
+    /// opening the app still runs any backup that is due.
+    func scheduleBackgroundBackup() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backgroundTaskID)
+        guard let interval = frequency.interval, folderName != nil else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundTaskID)
+        let due = (lastBackup ?? .distantPast).addingTimeInterval(interval)
+        request.earliestBeginDate = max(due, Date().addingTimeInterval(15 * 60))
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    /// A background wake-up: the backup if it's due, then the next wake-up.
+    private func runInBackground(_ task: BGAppRefreshTask) {
+        let work = Task {
+            let ok = await backUpIfDue()
+            scheduleBackgroundBackup()
+            task.setTaskCompleted(success: ok)
+        }
+        task.expirationHandler = {
+            work.cancel()
+        }
+    }
+
     /// At launch: an automatic backup now if one is due, and again whenever
     /// the app comes to the front. iOS has no reliable timer for apps.
     func start() {
@@ -194,6 +234,7 @@ final class BrowserBackup {
             MainActor.assumeIsolated { BrowserBackup.shared.runIfDue() }
         }
         runIfDue()
+        scheduleBackgroundBackup()
     }
 
     // MARK: - What goes in
@@ -407,36 +448,50 @@ final class BrowserBackup {
             self.problem = nil
             done(nil)
             self.runIfDue()
+            self.scheduleBackgroundBackup()
         }
     }
 
     /// A backup into the folder when the last one is older than the chosen
     /// interval.
     func runIfDue() {
-        guard let interval = frequency.interval, folderName != nil, !isRunning else { return }
-        if let lastBackup, Date().timeIntervalSince(lastBackup) < interval { return }
-        backUpNow()
+        Task { await backUpIfDue() }
+    }
+
+    /// The automatic backup, when the last one is older than the interval.
+    /// True when nothing was due or the backup was written.
+    @discardableResult
+    private func backUpIfDue() async -> Bool {
+        guard let interval = frequency.interval, folderName != nil, !isRunning else { return true }
+        if let lastBackup, Date().timeIntervalSince(lastBackup) < interval { return true }
+        return await backUp()
     }
 
     func backUpNow() {
-        guard !isRunning else { return }
+        Task { await backUp() }
+    }
+
+    /// Writes a backup into the folder now. True when it was written.
+    @discardableResult
+    private func backUp() async -> Bool {
+        guard !isRunning else { return false }
         guard let folder = resolveFolder() else {
             problem = BackupError.noFolder.errorDescription
-            return
+            return false
         }
         isRunning = true
-        Task {
-            let backup = await makeBackup()
-            let error = await Task.detached(priority: .utility) { Self.write(backup, into: folder) }.value
-            isRunning = false
-            if let error {
-                problem = error
-            } else {
-                problem = nil
-                lastBackup = backup.createdAt
-                UserDefaults.standard.set(backup.createdAt, forKey: Keys.last)
-            }
+        let backup = await makeBackup()
+        let error = await Task.detached(priority: .utility) { Self.write(backup, into: folder) }.value
+        isRunning = false
+        if let error {
+            problem = error
+            return false
         }
+        problem = nil
+        lastBackup = backup.createdAt
+        UserDefaults.standard.set(backup.createdAt, forKey: Keys.last)
+        scheduleBackgroundBackup()
+        return true
     }
 
     private func resolveFolder() -> URL? {

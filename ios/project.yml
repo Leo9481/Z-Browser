@@ -107,6 +107,11 @@ targets:
         NSPhotoLibraryAddUsageDescription: Images you save from a website go to your photo library.
         # Downloads land in Documents, which Files shows under On My iPhone.
         UIFileSharingEnabled: true
+        # Automatic backups also run when iOS wakes the app in the background.
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - io.github.leo9481.zenbrowser.backup
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
