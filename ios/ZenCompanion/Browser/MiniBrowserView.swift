@@ -179,7 +179,6 @@ struct MiniBrowserView: View {
               !model.menuExpanded,
               model.pinNotice == nil,
               !downloads.hasCapsuleTasks,
-              !model.showPinBanner,
               model.pageError == nil,
               model.readerArticle == nil,
               model.dialogs.isEmpty,

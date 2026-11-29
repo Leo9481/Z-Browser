@@ -129,7 +129,6 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
     /// The kind the next save will use: the setting, unless this account cannot
     /// write normal tabs.
-    private var effectiveSaveKind: SaveKind { model.allowsNormalTabs ? model.saveKind : .pinned }
 
     var body: some View {
         VStack(spacing: MiniBrowserChromeMetrics.rowSpacing) {
@@ -533,11 +532,6 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
             actionRow
 
-            if model.showPinBanner, canSave {
-                // No opacity transition. The sheet just grows by this card.
-                pinSavedSection
-                    .transition(.identity)
-            }
         }
     }
 
@@ -603,55 +597,6 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 )
             }
         }
-    }
-
-    /// Where the page was saved, and the control that changes that place.
-    /// Sits under the quick actions so the open sheet grows upward.
-    private var pinSavedSection: some View {
-        HStack(spacing: 10) {
-            if model.allowsNormalTabs {
-                // Same choice as the share sheet, in the row's own scale:
-                // small enough to belong, raised enough to read as a button.
-                SaveKindMenuButton(
-                    kind: model.pinSaveKind,
-                    scheme: scheme,
-                    style: .compact,
-                    onOpen: { model.pinMenuWillOpen() },
-                    onMenuDidDismiss: { model.pinMenuDidDismiss() }
-                ) { kind in
-                    model.selectPinSaveKind(kind)
-                }
-            } else {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 24)
-                    .foregroundStyle(Color.primary)
-            }
-            Text(model.pinSaveKind == .pinned ? "browser.pinned" : "browser.saved_as_normal")
-                .zenFont(16, weight: .medium, design: .rounded)
-                .foregroundStyle(Color.primary)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            PinDestinationMenuButton(
-                destination: model.pinnedDestination,
-                spaces: allSpaces,
-                scheme: scheme,
-                titleSize: 15,
-                allowsFolders: model.pinSaveKind == .pinned,
-                onSelect: { chosen in
-                    model.selectPinDestination(chosen)
-                },
-                onMenuWillOpen: {
-                    model.pinMenuWillOpen()
-                },
-                onMenuDidDismiss: {
-                    model.pinMenuDidDismiss()
-                }
-            )
-        }
-        .frame(minHeight: 44)
-        .padding(.horizontal, 14)
-        .liftCard(scheme)
     }
 
     @ViewBuilder

@@ -15,7 +15,6 @@ protocol MiniBrowserPageHost: AnyObject {
     func popupWasBlocked(_ model: MiniBrowserModel, url: URL)
     func pageDidChange(_ model: MiniBrowserModel)
     func pageDidFinishLoading(_ model: MiniBrowserModel)
-    func pageWasPinned(_ model: MiniBrowserModel, url: URL)
     /// Returns true when the page was out of sight and simply went to sleep.
     func pageProcessDidTerminate(_ model: MiniBrowserModel) -> Bool
 }
@@ -326,7 +325,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
         let gone = allPages.filter(\.model.isPrivate)
         guard !gone.isEmpty else { return }
         for page in gone {
-            page.model.commitPendingPinSave()
             page.model.sleep()
             removeFiles(of: page)
         }
@@ -439,7 +437,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
     }
 
     private func leaveScreen(_ page: OpenPage) {
-        page.model.commitPendingPinSave()
         page.model.didLeaveScreen()
         page.lastUsedAt = now()
         saveHistory(of: page)
@@ -499,7 +496,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
         guard let index = allPages.firstIndex(where: { $0.id == id }) else { return activeID != nil }
         let page = allPages[index]
         let wasActive = activeID == id
-        page.model.commitPendingPinSave()
         page.model.sleep()
         allPages.remove(at: index)
         removeFiles(of: page)
@@ -524,7 +520,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
     func closeAll() {
         let gone = pages
         for page in gone {
-            page.model.commitPendingPinSave()
             page.model.sleep()
             removeFiles(of: page)
         }
@@ -540,7 +535,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
         let onScreen = activeID
         activeID = nil
         for page in allPages {
-            page.model.commitPendingPinSave()
             page.model.didLeaveScreen()
             // Only what was in use: the others keep counting down.
             if page.id == onScreen { page.lastUsedAt = now() }
@@ -572,7 +566,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
             active.lastUsedAt = now()
         }
         for page in allPages {
-            page.model.commitPendingPinSave()
             saveIfItStays(page)
             saveHistory(of: page)
         }
@@ -650,7 +643,7 @@ final class OpenPagesStore: MiniBrowserPageHost {
             keepEveryPage: !keepsOnlyChosenPages,
             url: page.url,
             failed: model.pageError != nil,
-            pinnedHere: PageTitle.sameDocument(model.pinnedURL, page.url),
+            pinnedHere: false,
             releasedHere: page.released,
             openedFromSpace: page.openedFromSpace,
             browsedAway: model.webView?.canGoBack ?? model.sleptWithBackHistory
@@ -709,18 +702,6 @@ final class OpenPagesStore: MiniBrowserPageHost {
         saveHistory(of: page)
         guard page.id == activeID else { return }
         Task { await capture(page) }
-    }
-
-    func pageWasPinned(_ model: MiniBrowserModel, url: URL) {
-        guard let page = allPages.first(where: { $0.model === model }), page.isKept else { return }
-        // Still pinned? A page that moved on stays what it was.
-        guard PageTitle.sameDocument(url, page.url) else { return }
-        if page.id == activeID {
-            // Still on screen; it stays if the user browses on from here.
-            release(page, byUser: false)
-        } else {
-            close(page.id)
-        }
     }
 
     func pageProcessDidTerminate(_ model: MiniBrowserModel) -> Bool {

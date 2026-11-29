@@ -518,21 +518,10 @@ final class MiniBrowserModel {
     /// buttons act on it rather than on the page underneath.
     private(set) var failedURL: URL?
 
-    // MARK: Pin banner
-    var showPinBanner = false
-    var pinnedDestination = PinDestination(spaceId: "")
-    var hasPendingPinSave = false
-    /// The page the user pinned, captured when the banner opened, so a later
-    /// navigation can't swap in another page before the save commits.
-    private var pendingPin: (url: URL, title: String)?
-    /// The address saved from this page, which does not stay as an open page too.
-    private(set) var pinnedURL: URL?
+    // MARK: Page state
     /// `canGoBack` starts over with the next web view; a sleeping page still
     /// remembers having been browsed.
     private(set) var sleptWithBackHistory = false
-    /// How the pending save will be written (pinned vs normal). Captured when
-    /// the banner is triggered and kept honest against the capability.
-    private(set) var pinSaveKind: SaveKind = .pinned
     /// Short-lived message for a refusal or a dead end (no spaces to pin to,
     /// no article to read). Rendered in the same bottom toast as the banner.
     var pinNotice: String?
@@ -577,12 +566,9 @@ final class MiniBrowserModel {
 
     /// Scroll offset captured when the reader asked for a reload.
     @ObservationIgnored private var reloadScrollY: CGFloat?
-    @ObservationIgnored private var pinBannerDismissTask: Task<Void, Never>?
     @ObservationIgnored private var pinNoticeDismissTask: Task<Void, Never>?
-    @ObservationIgnored private(set) var pinSaveTask: Task<Void, Never>?
 
     private(set) var initialURL: URL?
-    private let pinWriter: PinWriting
     private let urlOpener: URLOpening
     private let searchEngine: SearchEngineProviding
     private let haptics: HapticsPlaying
@@ -592,15 +578,7 @@ final class MiniBrowserModel {
     var allowsNormalTabs: Bool
     /// Whether saving into a space is offered at all. Signed out there is no
     /// space to save to, so the pin control and every pin path stay off.
-    var canSave = true {
-        didSet {
-            // A pin tapped before the account went is never written for the next one.
-            if !canSave {
-                hasPendingPinSave = false
-                pendingPin = nil
-            }
-        }
-    }
+    var canSave = true
     private let suggestionClient: SearchSuggestionFetching
     /// The phone's answers, or this private page's own.
     private(set) var sitePermissions: SitePermissionStore
@@ -612,7 +590,6 @@ final class MiniBrowserModel {
 
     init(
         initialURL: URL?,
-        pinWriter: PinWriting = AppServices.pinWriter,
         urlOpener: URLOpening = AppServices.urlOpener,
         searchEngine: SearchEngineProviding = AppServices.searchEngine,
         haptics: HapticsPlaying = AppServices.haptics,
@@ -629,7 +606,6 @@ final class MiniBrowserModel {
         self.sitePermissions = sitePermissions
         savedSitePermissions = sitePermissions
         self.blocker = blocker
-        self.pinWriter = pinWriter
         self.urlOpener = urlOpener
         self.searchEngine = searchEngine
         self.haptics = haptics
@@ -1267,16 +1243,6 @@ final class MiniBrowserModel {
             if !isAddressFocused && pageError == nil {
                 addressText = BrowserInput.displayText(for: url)
             }
-            // Leaving the pinned page saves it now instead of letting the
-            // banner timer save whatever page is showing later.
-            if hasPendingPinSave, let pinned = pendingPin?.url, !PageTitle.sameDocument(pinned, url) {
-                pinBannerDismissTask?.cancel()
-                commitPendingPinSave()
-                // Only a real navigation ends the confirmation. A same-document
-                // change (an anchor, an SPA route) keeps the save pending and
-                // must not hide the row before it commits.
-                showPinBanner = false
-            }
         }
     }
 
@@ -1541,57 +1507,6 @@ final class MiniBrowserModel {
         return false
     }
 
-    // MARK: - Pin save state machine
-
-    func triggerPinBanner(spaces: [ZenSpace], fallbackSpace: ZenSpace) {
-        // Signed out there is no account and no space to save into.
-        guard canSave, let url = effectiveURL, pageError == nil else { return }
-        guard !spaces.isEmpty else {
-            // There is no attached destination, so refuse instead of writing
-            // to an unattached workspace id (fallbackSpace is not in sync).
-            refusePinWithoutSpaces()
-            return
-        }
-        pinNoticeDismissTask?.cancel()
-        pinNotice = nil
-        // The saved setting is the default for this save; the row can change it.
-        pinSaveKind = allowsNormalTabs ? saveKind : .pinned
-        if pinnedDestination.spaceId.isEmpty
-            || !spaces.contains(where: { $0.id == pinnedDestination.spaceId }) {
-            pinnedDestination = PinDestination(
-                spaceId: spaces.first(where: { $0.id == fallbackSpace.id })?.id
-                    ?? spaces.first?.id
-                    ?? fallbackSpace.id
-            )
-        }
-        // A normal save ignores folders; never leave a stale folder selected.
-        if pinSaveKind == .normal {
-            pinnedDestination = PinDestination(spaceId: pinnedDestination.spaceId)
-        }
-        hasPendingPinSave = true
-        pendingPin = (url: url, title: pageTitle)
-
-        haptics.pinSucceeded()
-
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            showPinBanner = true
-        }
-
-        // Auto-dismiss banner after initial 5.0s and then commit save
-        restartBannerDismissTimer(after: 5.0)
-    }
-
-    /// No spaces to pin into: keep the write path off and tell the user with
-    /// the same bottom-toast language as the pin banner.
-    private func refusePinWithoutSpaces() {
-        hasPendingPinSave = false
-        pendingPin = nil
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            showPinBanner = false
-        }
-        showPinNotice(String(localized: "browser.pin_no_space"))
-    }
-
     func present(_ kind: BrowserDialog.Kind) {
         dialogs.append(BrowserDialog(kind: kind))
     }
@@ -1692,85 +1607,6 @@ final class MiniBrowserModel {
         }
     }
 
-    /// Per-save pinned/normal choice. Nothing is persisted: the next save
-    /// starts from the setting again, as in the share sheet.
-    func selectPinSaveKind(_ kind: SaveKind) {
-        guard kind != pinSaveKind else { return }
-        guard kind == .pinned || allowsNormalTabs else { return }
-        pinSaveKind = kind
-        // A normal save always lands at the space root.
-        if kind == .normal {
-            pinnedDestination = PinDestination(spaceId: pinnedDestination.spaceId)
-        }
-        haptics.selectionChanged()
-        restartBannerDismissTimer(after: 1.0)
-    }
-
-    func selectPinDestination(_ destination: PinDestination) {
-        pinnedDestination = pinSaveKind == .normal
-            ? PinDestination(spaceId: destination.spaceId)
-            : destination
-        hasPendingPinSave = true
-
-        haptics.selectionChanged()
-
-        // 1.0s confirmation after user explicitly selected a destination
-        restartBannerDismissTimer(after: 1.0)
-    }
-
-    /// Keep the banner alive while the picker is open.
-    func pinMenuWillOpen() {
-        pinBannerDismissTask?.cancel()
-    }
-
-    func pinMenuDidDismiss() {
-        restartBannerDismissTimer(after: 1.5)
-    }
-
-    func commitPendingPinSave() {
-        guard canSave,
-              hasPendingPinSave,
-              let pin = pendingPin ?? effectiveURL.map({ (url: $0, title: pageTitle) })
-        else {
-            return
-        }
-        hasPendingPinSave = false
-        pendingPin = nil
-        // Still on the pinned page: the live title, or one that loaded after
-        // the tap, wins over the one captured when the banner opened.
-        let stillOnPage = PageTitle.sameDocument(pin.url, effectiveURL)
-        let fallbackTitle = stillOnPage && !pageTitle.isEmpty ? pageTitle : pin.title
-        let target = pinnedDestination
-        let kind = pinSaveKind
-        pinnedURL = pin.url
-
-        pinSaveTask = Task(priority: .userInitiated) {
-            // document.title is the browser tab name. WebKit's `title` is often
-            // still the URL when the pin is saved.
-            let live = stillOnPage ? await liveDocumentTitle(for: pin.url) : nil
-            let titleToSave = PageTitle.headline(live ?? fallbackTitle, url: pin.url)
-            // Decoupled task with userInitiated priority guarantees completion even if view/sheet is dismissed.
-            do {
-                let outcome = try await pinWriter.addTab(
-                    url: pin.url,
-                    title: titleToSave,
-                    to: target.spaceId,
-                    folderId: kind == .normal ? nil : target.folderId,
-                    kind: kind
-                )
-                if outcome.fellBackToPinned {
-                    showPinNotice(String(localized: "share.saved.fallback_pinned"), duration: 6.0)
-                }
-                // Pinned, the page belongs to the space.
-                host?.pageWasPinned(self, url: pin.url)
-            } catch {
-                // It never reached the space, so the page is not its to give up.
-                pinnedURL = nil
-                showPinNotice("\(String(localized: "browser.pin_failed")) \(error.zenUserMessage)", duration: 6.0)
-            }
-        }
-    }
-
     /// Runs one script in the page, or nil when it does not answer within
     /// `limit`. A web content process that died or a page that slept never
     /// calls back, and the caller must not wait on it.
@@ -1786,33 +1622,6 @@ final class MiniBrowserModel {
             Task { @MainActor in
                 try? await Task.sleep(for: limit)
                 answer.finish(nil)
-            }
-        }
-    }
-
-    /// The page's own `document.title`, or nil when the page does not answer
-    /// within a second. A web content process that died or a page that slept
-    /// never calls back, and the pin waiting on it must still save with the
-    /// title it already has.
-    private func liveDocumentTitle(for url: URL) async -> String? {
-        let payload = await pageScriptAnswer(PageTitle.documentTitleScript, within: .seconds(1))
-        return PageTitle.pickDocumentTitle(payload, url: url)
-    }
-
-    /// Test/await seam for the decoupled pin write; production never waits.
-    func waitForPinSave() async {
-        await pinSaveTask?.value
-    }
-
-    private func restartBannerDismissTimer(after seconds: Double = 5.0) {
-        pinBannerDismissTask?.cancel()
-        pinBannerDismissTask = Task {
-            let nanoseconds = UInt64(seconds * 1_000_000_000)
-            try? await Task.sleep(nanoseconds: nanoseconds)
-            guard !Task.isCancelled else { return }
-            commitPendingPinSave()
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                showPinBanner = false
             }
         }
     }
