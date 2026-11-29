@@ -160,55 +160,11 @@ jobs:
           (cd "$PKG" && zip -qry "$GITHUB_WORKSPACE/ZenCompanion-unsigned-$SHORT_SHA.ipa" Payload)
           ls -lh "$GITHUB_WORKSPACE"/*.ipa
 
-      # An experiment, next to the normal .ipa: the same app with an ad-hoc
-      # signature (no certificate) that carries the web browser entitlement,
-      # for signers that keep the entitlements they find. With it, the share
-      # sheet can offer Add to Home Screen. The normal .ipa is unchanged.
-      - name: Package the web-browser entitlement test .ipa
-        run: |
-          set -euo pipefail
-          PKG="$RUNNER_TEMP/pkg-webbrowser"
-          mkdir -p "$PKG/Payload"
-          cp -R "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/ZenCompanion.app" "$PKG/Payload/"
-          APP="$PKG/Payload/ZenCompanion.app"
-          cat > "$RUNNER_TEMP/app.entitlements" <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>com.apple.developer.web-browser</key><true/>
-            <key>com.apple.security.application-groups</key><array><string>group.io.github.leo9481.zenbrowser</string></array>
-          </dict></plist>
-          PLIST
-          cat > "$RUNNER_TEMP/ext.entitlements" <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>com.apple.security.application-groups</key><array><string>group.io.github.leo9481.zenbrowser</string></array>
-          </dict></plist>
-          PLIST
-          sed -i '' 's/^          //' "$RUNNER_TEMP/app.entitlements" "$RUNNER_TEMP/ext.entitlements"
-          for EXT in "$APP"/PlugIns/*.appex; do
-            if [ -d "$EXT" ]; then codesign --force --sign - --entitlements "$RUNNER_TEMP/ext.entitlements" "$EXT"; fi
-          done
-          codesign --force --sign - --entitlements "$RUNNER_TEMP/app.entitlements" "$APP"
-          codesign -d --entitlements - "$APP" || true
-          NAME="ZenCompanion-webbrowser-test-${GITHUB_SHA::7}.ipa"
-          echo "TEST_IPA_NAME=$NAME" >> "$GITHUB_ENV"
-          (cd "$PKG" && zip -qry "$GITHUB_WORKSPACE/$NAME" Payload)
-
       - name: Upload .ipa artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.IPA_NAME }}
           path: ${{ env.IPA_NAME }}
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload the entitlement test .ipa
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.TEST_IPA_NAME }}
-          path: ${{ env.TEST_IPA_NAME }}
           if-no-files-found: error
           retention-days: 30
 

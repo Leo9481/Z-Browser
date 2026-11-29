@@ -118,9 +118,6 @@ targets:
     entitlements:
       path: ZenCompanion/ZenCompanion.entitlements
       properties:
-        # Lets the share sheet offer Add to Home Screen for web pages. Apple
-        # grants it to browsers; a sideloading signer may keep or drop it.
-        com.apple.developer.web-browser: true
         com.apple.security.application-groups:
           - group.io.github.leo9481.zenbrowser
         keychain-access-groups:

@@ -862,12 +862,12 @@ struct MiniBrowserChrome<NavBar: View>: View {
         .buttonStyle(CardPressStyle())
     }
 
-    /// Add to Home Screen: Apple's share sheet, which offers it for the page
-    /// when the app holds the web browser entitlement.
+    /// Add to Home Screen: a Web Clip for the page, installed through Settings
+    /// (Apple keeps the share sheet's own option to entitled browsers).
     private var homeScreenRow: some View {
         Button {
-            model.presentShare(forHomeScreen: true)
             withAnimation(motion) { model.collapseMenu() }
+            WebClip.offer(for: model)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "plus.app")
