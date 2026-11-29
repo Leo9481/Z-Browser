@@ -133,7 +133,7 @@ final class BrowserInputTests: XCTestCase {
 
     /// The app's own `zbrowser://open?url=` form opens a page in Z-Sync before
     /// Apple grants the browser role, so a Shortcut can hand one over.
-    func testZsyncOpenLinkNamesItsTargetPage() {
+    func testZbrowserOpenLinkNamesItsTargetPage() {
         let cases: [(String, String)] = [
             (
                 "zbrowser://open?url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D2",
@@ -156,7 +156,7 @@ final class BrowserInputTests: XCTestCase {
             // Scheme and host match like any URI; a bare slash is the same
             // host.
             (
-                "ZSYNC://OPEN/?url=https%3A%2F%2Fexample.com%2F",
+                "ZBROWSER://OPEN/?url=https%3A%2F%2Fexample.com%2F",
                 "https://example.com/"
             ),
         ]
@@ -171,7 +171,7 @@ final class BrowserInputTests: XCTestCase {
 
     /// A `zbrowser://` link is ignored silently unless it is exactly
     /// `zbrowser://open?url=<http(s) address with a host>`.
-    func testZsyncOpenLinkAcceptsNothingElse() {
+    func testZbrowserOpenLinkAcceptsNothingElse() {
         for raw in [
             "zbrowser://other?url=https%3A%2F%2Fexample.com",
             "zbrowser://open/elsewhere?url=https%3A%2F%2Fexample.com",

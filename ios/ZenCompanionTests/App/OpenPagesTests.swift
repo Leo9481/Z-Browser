@@ -96,9 +96,23 @@ final class OpenPagesTests: XCTestCase {
         XCTAssertTrue(pages.pages.isEmpty)
     }
 
-    func testPagesCloseAfterAMonthByDefault() {
+    /// Pages stay like tabs unless a lifetime is chosen (Settings).
+    func testPagesStayByDefault() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let pages = store(now: { clock })
+        pages.open(url: a)
+        pages.endBrowserSession()
+
+        clock += 400 * 86_400
+        pages.closeExpired()
+        XCTAssertEqual(pages.pages.count, 1)
+    }
+
+    func testPagesCloseAfterTheChosenLifetime() {
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let preferences = FakePreferences()
+        preferences.setString(KeptPageLifetime.month.rawValue, PreferenceKeys.keptPageLifetime, scope: .standard)
+        let pages = store(preferences: preferences, now: { clock })
         pages.open(url: a)
         pages.endBrowserSession()
 
@@ -113,7 +127,9 @@ final class OpenPagesTests: XCTestCase {
 
     func testClosingTheBrowserOnlyRefreshesThePageOnScreen() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
-        let pages = store(now: { clock })
+        let preferences = FakePreferences()
+        preferences.setString(KeptPageLifetime.month.rawValue, PreferenceKeys.keptPageLifetime, scope: .standard)
+        let pages = store(preferences: preferences, now: { clock })
         let idle = pages.open(url: a)
         let used = pages.open(url: b)
 
@@ -206,17 +222,19 @@ final class OpenPagesTests: XCTestCase {
 
     // MARK: - Switching and closing
 
-    func testNeighboursFollowTheRecencyOrder() {
+    /// The address bar swipe goes through the grid's own order (which the
+    /// reader can rearrange), not through the order pages were used in.
+    func testNeighboursFollowTheGridOrder() {
         let pages = store()
-        _ = pages.open(url: a)
+        let first = pages.open(url: a)
         let second = pages.open(url: b)
         let third = pages.open(url: c)
 
         pages.activate(second.id)
 
         XCTAssertEqual(pages.recencyOrder.last?.id, second.id)
-        XCTAssertEqual(pages.neighbours.previous?.id, third.id)
-        XCTAssertNil(pages.neighbours.next)
+        XCTAssertEqual(pages.neighbours.previous?.id, first.id)
+        XCTAssertEqual(pages.neighbours.next?.id, third.id)
     }
 
     func testClosingTheActivePageBringsBackTheOneUsedLast() {
@@ -248,11 +266,11 @@ final class OpenPagesTests: XCTestCase {
         pages.activate(second.id)
 
         XCTAssertEqual(pages.neighbours.next?.id, third.id)
-        // The deck shows the same order: the page swiped to is not in front.
+        // The grid keeps its order: the page switched to does not move.
         XCTAssertEqual(pages.deckOrder.last?.id, third.id)
 
         pages.releaseSwitchingOrder()
-        XCTAssertEqual(pages.deckOrder.last?.id, second.id)
+        XCTAssertEqual(pages.deckOrder.last?.id, third.id)
     }
 
     func testAMovedPageKeepsItsPlaceAcrossARestart() {
@@ -380,7 +398,9 @@ final class OpenPagesTests: XCTestCase {
         pages.closeAll()
 
         XCTAssertTrue(pages.pages.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path))
+        // The other section's pages may still be saved there; none of these
+        // come back after a restart.
+        XCTAssertTrue(store(directory: directory).pages.isEmpty)
     }
 
     // MARK: - Private pages
