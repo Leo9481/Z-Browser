@@ -73,9 +73,9 @@ enum BrowserInput {
 
     /// The page an incoming link names, or nil when it is not one. Two forms
     /// are accepted, nothing else: a plain `http`/`https` address handed over
-    /// by another app, and Z-Sync's own `zsync://open?url=` link.
+    /// by another app, and Z-Browser's own `zbrowser://open?url=` link.
     static func incomingWebAddress(_ url: URL) -> URL? {
-        guard url.scheme?.lowercased() == "zsync" else {
+        guard url.scheme?.lowercased() == "zbrowser" else {
             guard isWebAddress(url), url.host?.isEmpty == false else { return nil }
             return url
         }

@@ -129,28 +129,28 @@ final class BrowserInputTests: XCTestCase {
         }
     }
 
-    // MARK: - zsync:// links
+    // MARK: - zbrowser:// links
 
-    /// The app's own `zsync://open?url=` form opens a page in Z-Sync before
+    /// The app's own `zbrowser://open?url=` form opens a page in Z-Sync before
     /// Apple grants the browser role, so a Shortcut can hand one over.
     func testZsyncOpenLinkNamesItsTargetPage() {
         let cases: [(String, String)] = [
             (
-                "zsync://open?url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D2",
+                "zbrowser://open?url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D2",
                 "https://example.com/a?b=1&c=2"
             ),
             // Encoded parameters inside the target survive exactly one decode.
             (
-                "zsync://open?url=https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Da%2520b%26page%3D2",
+                "zbrowser://open?url=https%3A%2F%2Fexample.com%2Fsearch%3Fq%3Da%2520b%26page%3D2",
                 "https://example.com/search?q=a%20b&page=2"
             ),
             // An http target, and a plus that is part of the address.
             (
-                "zsync://open?url=http%3A%2F%2Flocalhost%3A8765%2Fx",
+                "zbrowser://open?url=http%3A%2F%2Flocalhost%3A8765%2Fx",
                 "http://localhost:8765/x"
             ),
             (
-                "zsync://open?url=https%3A%2F%2Fexample.com%2Fa+b",
+                "zbrowser://open?url=https%3A%2F%2Fexample.com%2Fa+b",
                 "https://example.com/a+b"
             ),
             // Scheme and host match like any URI; a bare slash is the same
@@ -169,18 +169,18 @@ final class BrowserInputTests: XCTestCase {
         }
     }
 
-    /// A `zsync://` link is ignored silently unless it is exactly
-    /// `zsync://open?url=<http(s) address with a host>`.
+    /// A `zbrowser://` link is ignored silently unless it is exactly
+    /// `zbrowser://open?url=<http(s) address with a host>`.
     func testZsyncOpenLinkAcceptsNothingElse() {
         for raw in [
-            "zsync://other?url=https%3A%2F%2Fexample.com",
-            "zsync://open/elsewhere?url=https%3A%2F%2Fexample.com",
-            "zsync://open",
-            "zsync://open?url=",
-            "zsync://open?target=https%3A%2F%2Fexample.com",
-            "zsync://open?url=https%3A%2F%2Fexample.com&x=1",
-            "zsync://open?url=https%3A%2F%2F",
-            "zsync:open?url=https%3A%2F%2Fexample.com",
+            "zbrowser://other?url=https%3A%2F%2Fexample.com",
+            "zbrowser://open/elsewhere?url=https%3A%2F%2Fexample.com",
+            "zbrowser://open",
+            "zbrowser://open?url=",
+            "zbrowser://open?target=https%3A%2F%2Fexample.com",
+            "zbrowser://open?url=https%3A%2F%2Fexample.com&x=1",
+            "zbrowser://open?url=https%3A%2F%2F",
+            "zbrowser:open?url=https%3A%2F%2Fexample.com",
         ] {
             XCTAssertNil(BrowserInput.incomingWebAddress(URL(string: raw)!), raw)
         }
@@ -191,7 +191,7 @@ final class BrowserInputTests: XCTestCase {
             "intent%3A%2F%2Fscan%2F%23Intent%3Bscheme%3Dzxing%3Bend",
             "mailto%3Anobody%40example.com",
         ] {
-            let raw = "zsync://open?url=\(encoded)"
+            let raw = "zbrowser://open?url=\(encoded)"
             XCTAssertNil(BrowserInput.incomingWebAddress(URL(string: raw)!), encoded)
         }
     }

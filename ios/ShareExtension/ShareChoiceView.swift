@@ -128,7 +128,7 @@ struct ShareChoiceView: View {
     private func open() {
         guard let url else { return }
         var components = URLComponents()
-        components.scheme = "zsync"
+        components.scheme = "zbrowser"
         components.host = "open"
         components.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
         if let link = components.url, openInApp(link) {

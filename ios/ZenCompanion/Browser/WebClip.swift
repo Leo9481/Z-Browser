@@ -6,20 +6,14 @@ import WebKit
 /// Add to Home Screen without Apple's web-browser entitlement: a Web Clip,
 /// the configuration profile iOS installs as a Home Screen icon.
 ///
-/// The icon either opens the page in Z-Browser (through the app's own
-/// `zsync://open?url=` link, so blocking and the VPN apply) or opens the site
-/// as a fullscreen web app on Safari's engine. The profile is handed to iOS
-/// through Safari: a one-off server on 127.0.0.1 serves it for a minute, and
-/// Safari offers to download it; Settings then installs it. When Safari can't
-/// be opened, Apple's save screen keeps the file for Files instead.
+/// The icon opens the site as a fullscreen web app on Safari's engine. The
+/// profile is handed to iOS through Safari: a one-off server on 127.0.0.1
+/// serves it for a minute, and Safari offers to download it; Settings then
+/// installs it. When Safari can't be opened, Apple's save screen keeps the
+/// file for Files instead.
 @MainActor
 enum WebClip {
-    enum Kind {
-        case opensInZBrowser
-        case webApp
-    }
-
-    /// Asks for the icon's name and kind, then builds and hands over the profile.
+    /// Asks for the icon's name, then builds and hands over the profile.
     static func offer(for model: MiniBrowserModel) {
         guard let page = model.effectiveURL, ["http", "https"].contains(page.scheme?.lowercased() ?? ""),
               let presenter = BrowserDownloads.topViewController() else { return }
@@ -38,11 +32,8 @@ enum WebClip {
             let typed = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return typed.isEmpty ? suggested : typed
         }
-        alert.addAction(UIAlertAction(title: String(localized: "Opens in Z-Browser"), style: .default) { _ in
-            Task { await make(page: page, name: name(), kind: .opensInZBrowser, webView: model.webView, model: model) }
-        })
-        alert.addAction(UIAlertAction(title: String(localized: "Web app (fullscreen)"), style: .default) { _ in
-            Task { await make(page: page, name: name(), kind: .webApp, webView: model.webView, model: model) }
+        alert.addAction(UIAlertAction(title: String(localized: "Add"), style: .default) { _ in
+            Task { await make(page: page, name: name(), webView: model.webView, model: model) }
         })
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.preferredAction = alert.actions.first
@@ -60,9 +51,9 @@ enum WebClip {
         return short.isEmpty ? host : String(short.prefix(30))
     }
 
-    private static func make(page: URL, name: String, kind: Kind, webView: WKWebView?, model: MiniBrowserModel) async {
+    private static func make(page: URL, name: String, webView: WKWebView?, model: MiniBrowserModel) async {
         let icon = await siteIcon(page: page, webView: webView) ?? letterIcon(for: page, name: name)
-        guard let profile = profile(page: page, name: name, kind: kind, icon: icon) else {
+        guard let profile = profile(page: page, name: name, icon: icon) else {
             model.showNotice(String(localized: "Couldn\u{2019}t make the Home Screen icon."))
             return
         }
@@ -75,19 +66,8 @@ enum WebClip {
 
     // MARK: - The profile
 
-    static func profile(page: URL, name: String, kind: Kind, icon: UIImage) -> Data? {
-        let target: URL
-        switch kind {
-        case .opensInZBrowser:
-            var link = URLComponents()
-            link.scheme = "zsync"
-            link.host = "open"
-            link.queryItems = [URLQueryItem(name: "url", value: page.absoluteString)]
-            guard let url = link.url else { return nil }
-            target = url
-        case .webApp:
-            target = page
-        }
+    static func profile(page: URL, name: String, icon: UIImage) -> Data? {
+        let target = page
         let clipID = UUID().uuidString
         var clip: [String: Any] = [
             "PayloadType": "com.apple.webClip.managed",
@@ -99,7 +79,7 @@ enum WebClip {
             "URL": target.absoluteString,
             "IsRemovable": true,
             "Precomposed": true,
-            "FullScreen": kind == .webApp,
+            "FullScreen": true,
         ]
         if let png = icon.pngData() { clip["Icon"] = png }
         let profileID = UUID().uuidString
@@ -109,9 +89,7 @@ enum WebClip {
             "PayloadIdentifier": "io.github.leo9481.zenbrowser.webclip.profile.\(profileID)",
             "PayloadUUID": profileID,
             "PayloadDisplayName": String(localized: "\(name) on the Home Screen"),
-            "PayloadDescription": kind == .webApp
-                ? String(localized: "Adds \(name) to the Home Screen as a web app.")
-                : String(localized: "Adds \(name) to the Home Screen; it opens in Z-Browser."),
+            "PayloadDescription": String(localized: "Adds \(name) to the Home Screen as a web app."),
             "PayloadOrganization": "Z-Browser",
             "PayloadRemovalDisallowed": false,
             "PayloadContent": [clip],
@@ -235,7 +213,7 @@ final class ProfileServer {
             }
             listener.start(queue: .global(qos: .userInitiated))
         }
-        guard let port, let url = URL(string: "x-safari-http://127.0.0.1:\(port)\(path)") else {
+        guard let port else {
             stop()
             return false
         }
@@ -248,9 +226,14 @@ final class ProfileServer {
             try? await Task.sleep(for: .seconds(60))
             self?.stop()
         }
-        let opened = await UIApplication.shared.open(url)
-        if !opened { stop() }
-        return opened
+        // Safari through its own scheme first; failing that, the default
+        // browser, which hands a profile to Settings when it is Safari.
+        for scheme in ["x-safari-http", "http"] {
+            guard let url = URL(string: "\(scheme)://127.0.0.1:\(port)\(path)") else { continue }
+            if await UIApplication.shared.open(url) { return true }
+        }
+        stop()
+        return false
     }
 
     func stop() {

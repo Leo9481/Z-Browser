@@ -97,7 +97,7 @@ final class SessionModel {
 
     /// Routes a link that arrived through `.onOpenURL`. Any app can hand one
     /// over, so only an accepted address gets through: a plain `http`/`https`
-    /// link, or the app's own `zsync://open?url=` form. Nothing else about the
+    /// link, or the app's own `zbrowser://open?url=` form. Nothing else about the
     /// event is read.
     func openLinkFromAnotherApp(_ url: URL) {
         guard let address = BrowserInput.incomingWebAddress(url) else { return }
