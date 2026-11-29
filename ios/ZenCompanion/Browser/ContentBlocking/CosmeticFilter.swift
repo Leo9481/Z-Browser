@@ -201,6 +201,23 @@ final class CosmeticEngine: @unchecked Sendable {
         }
     }
 
+    /// The resources (address and kind) the ad lists' network rules block,
+    /// for the menu's count; path and type rules included, which the
+    /// domain-only check can't see. Nothing until the engine is built.
+    func blocked(_ resources: [(url: String, type: String)], page: String, completion: @escaping @Sendable ([String]) -> Void) {
+        queue.async {
+            guard let engine = self.engine else { completion([]); return }
+            let hits = page.withCString { source in
+                resources.filter { resource in
+                    resource.url.withCString { url in
+                        resource.type.withCString { zb_engine_blocks(engine, url, source, $0) == 1 }
+                    }
+                }.map { $0.url }
+            }
+            completion(hits)
+        }
+    }
+
     /// The page's own hiding rules: `["hide": [...], "exceptions": [...], "generichide": Bool]`.
     func pageResources(for url: String, completion: @escaping @Sendable ([String: Any]?) -> Void) {
         queue.async {

@@ -21,24 +21,35 @@ enum BlockedResourceReport {
       var selector = 'script[src],img[src],iframe[src],source[src],video[src],audio[src],embed[src],' +
         'link[rel~="stylesheet"][href],link[rel~="preload"][href],link[rel~="icon"][href]';
       var seen = {}, queue = [], timer = null, count = 0;
-      function add(value) {
+      function kind(node) {
+        switch (node.tagName) {
+          case 'SCRIPT': return 'script';
+          case 'IMG': return 'image';
+          case 'IFRAME': return 'sub_frame';
+          case 'VIDEO': case 'AUDIO': case 'SOURCE': return 'media';
+          case 'EMBED': return 'object';
+          case 'LINK': return /stylesheet/i.test(node.getAttribute('rel') || '') ? 'stylesheet' : 'other';
+          default: return 'other';
+        }
+      }
+      function add(value, type) {
         if (!value || count >= 2000) return;
         var href;
         try { href = new URL(value, location.href).href; } catch (e) { return; }
         if (href.slice(0, 4) !== 'http' || seen[href]) return;
         seen[href] = true;
         count++;
-        queue.push(href);
+        queue.push([href, type]);
         if (!timer) timer = setTimeout(flush, 500);
       }
       function flush() {
         timer = null;
-        if (queue.length) handler.postMessage({ urls: queue.splice(0, queue.length) });
+        if (queue.length) handler.postMessage({ resources: queue.splice(0, queue.length) });
       }
       function scan(node) {
-        if (node.matches && node.matches(selector)) add(node.getAttribute('src') || node.getAttribute('href'));
+        if (node.matches && node.matches(selector)) add(node.getAttribute('src') || node.getAttribute('href'), kind(node));
         if (node.querySelectorAll) {
-          node.querySelectorAll(selector).forEach(function (el) { add(el.getAttribute('src') || el.getAttribute('href')); });
+          node.querySelectorAll(selector).forEach(function (el) { add(el.getAttribute('src') || el.getAttribute('href'), kind(el)); });
         }
       }
       new MutationObserver(function (records) {
@@ -64,9 +75,13 @@ enum BlockedResourceReport {
                 guard message.frameInfo.isMainFrame,
                       message.world == BlockedResourceReport.world,
                       let body = message.body as? [String: Any],
-                      let urls = body["urls"] as? [String] else { return }
+                      let pairs = body["resources"] as? [[String]] else { return }
+                let resources = pairs.prefix(2_000).compactMap { pair -> (url: String, type: String)? in
+                    guard pair.count == 2 else { return nil }
+                    return (pair[0], pair[1])
+                }
                 // The page's address from WebKit, not from the message.
-                model?.resourcesLoaded(Array(urls.prefix(2_000)), page: message.frameInfo.request.url)
+                model?.resourcesLoaded(resources, page: message.frameInfo.request.url)
             }
         }
     }
