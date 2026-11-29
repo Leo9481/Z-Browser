@@ -56,7 +56,7 @@ struct HomeView: View {
             if phase == .active { model.reloadIfSignedOut() }
         }
         // A link that opens Z-Sync: a web link from another app, or the app's
-        // own zsync:// link from a Shortcut. It opens in the in-app browser at
+        // own zbrowser:// link from a Shortcut. It opens in the in-app browser at
         // once, signed in or out.
         .onOpenURL { url in
             model.openLinkFromAnotherApp(url)

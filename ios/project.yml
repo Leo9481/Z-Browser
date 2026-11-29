@@ -70,15 +70,15 @@ targets:
         CFBundleName: Z-Browser
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
-        # The app's own link form, zsync://open?url=<address>, works without
+        # The app's own link form, zbrowser://open?url=<address>, works without
         # the browser entitlement: a Shortcut can open a page here today.
         # http/https are declared for the default-browser entitlement request;
         # iOS ignores them until Apple grants it (see docs/release.md).
         CFBundleURLTypes:
           - CFBundleTypeRole: Viewer
-            CFBundleURLName: io.github.leo9481.zenbrowser.zsync
+            CFBundleURLName: io.github.leo9481.zenbrowser.link
             CFBundleURLSchemes:
-              - zsync
+              - zbrowser
           - CFBundleTypeRole: Viewer
             CFBundleURLName: io.github.leo9481.zenbrowser.web
             CFBundleURLSchemes:

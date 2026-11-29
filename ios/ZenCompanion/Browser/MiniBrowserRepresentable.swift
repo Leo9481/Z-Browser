@@ -41,6 +41,9 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// clips its own top corners to this curve.
     var topCornerRadius: CGFloat = 0
     var clipsTop = false
+    /// The share of the page's height that shows, from its top, while it
+    /// flies to a card shorter than itself; 1 otherwise.
+    var visibleShare: CGFloat = 1
     /// Fullscreen: the page's back and forward swipes are off, and a swipe in
     /// from the right edge (top half) calls `onEdgeSwipe` instead.
     var fullscreen = false
@@ -79,11 +82,13 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
                 host.setCornerRadius(cornerRadius)
                 host.setTopClip(clipsTop ? topCornerRadius : nil)
                 host.setCurrentTopOverflow(currentTopOverflow)
+                host.setVisibleShare(visibleShare, cornerRadius: cornerRadius)
             }
         } else {
             host.setCornerRadius(cornerRadius)
             host.setTopClip(clipsTop ? topCornerRadius : nil)
             host.setCurrentTopOverflow(currentTopOverflow)
+            host.setVisibleShare(visibleShare, cornerRadius: cornerRadius)
         }
         for peek in [previous, next] {
             let view = peek?.webView as? MiniBrowserWebView
@@ -105,6 +110,7 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
 
     static func dismantleUIView(_ host: PageHostView, coordinator: EdgeSwipeCoordinator) {
         coordinator.recognizer?.isEnabled = false
+        host.setVisibleShare(1, cornerRadius: 0)
         host.show(current: nil, previous: nil, next: nil, slidingColor: nil, topOverflow: 0)
         host.setCornerRadius(0)
         host.setTopClip(nil)
@@ -203,6 +209,27 @@ final class PageHostView: UIView {
         layer.cornerRadius = radius ?? 0
         clipsToBounds = radius != nil
     }
+
+    /// Crops the page from the bottom while it flies to a card shorter than
+    /// itself, with the card's rounded bottom corners. A mask only for the
+    /// flight: a page at rest has none, so scrolling never pays for one.
+    func setVisibleShare(_ share: CGFloat, cornerRadius: CGFloat) {
+        guard share < 0.999 else {
+            if mask != nil { mask = nil }
+            return
+        }
+        if mask !== cropMask {
+            cropMask.backgroundColor = .black
+            cropMask.layer.cornerCurve = .continuous
+            cropMask.layer.maskedCorners = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+            cropMask.frame = bounds
+            mask = cropMask
+        }
+        cropMask.frame = CGRect(x: 0, y: 0, width: bounds.width, height: bounds.height * share)
+        cropMask.layer.cornerRadius = cornerRadius
+    }
+
+    private let cropMask = UIView()
 
     /// How far the current page's color reaches up into the status bar.
     /// Called inside the SwiftUI animation, so the strip shrinks with the page.

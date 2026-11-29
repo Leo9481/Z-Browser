@@ -1,0 +1,304 @@
+import Observation
+import SwiftUI
+
+/// A page pinned to the top of the tab overview: its saved address and name.
+struct BrowserEssential: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var url: URL
+    var title: String
+}
+
+/// The browser's own Essentials, separate from Zen's synced ones. The list
+/// is kept; each essential's page is not: it starts at the saved address
+/// whenever it is opened after the app quit, or after its ⟳.
+@MainActor
+@Observable
+final class BrowserEssentials {
+    static let shared = BrowserEssentials()
+
+    private(set) var items: [BrowserEssential] = []
+
+    private static let key = "browserEssentials.items"
+
+    private init() {
+        if let data = UserDefaults.standard.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode([BrowserEssential].self, from: data) {
+            items = saved
+        }
+    }
+
+    func item(_ id: UUID) -> BrowserEssential? {
+        items.first { $0.id == id }
+    }
+
+    /// The essential already saved for this address, if any.
+    func item(for url: URL) -> BrowserEssential? {
+        items.first { Self.sameAddress($0.url, url) }
+    }
+
+    /// Room for another one (at most `EssentialsLayout.maxCount`).
+    var isFull: Bool { items.count >= EssentialsLayout.maxCount }
+
+    /// The new essential, the one already saved for this address, or nil
+    /// when the list is full.
+    @discardableResult
+    func add(url: URL, title: String) -> BrowserEssential? {
+        if let existing = item(for: url) { return existing }
+        guard !isFull else { return nil }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let item = BrowserEssential(url: url, title: trimmed.isEmpty ? (url.host ?? url.absoluteString) : trimmed)
+        items.append(item)
+        save()
+        return item
+    }
+
+    func remove(_ id: UUID) {
+        items.removeAll { $0.id == id }
+        save()
+    }
+
+    func move(_ id: UUID, by offset: Int) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items.indices.contains(index + offset) else { return }
+        items.swapAt(index, index + offset)
+        save()
+    }
+
+    private func save() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(items), forKey: Self.key)
+    }
+
+    /// The same page: scheme and a trailing slash or fragment don't count.
+    private static func sameAddress(_ a: URL, _ b: URL) -> Bool {
+        func key(_ url: URL) -> String {
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            components?.fragment = nil
+            components?.scheme = nil
+            var text = components?.string ?? url.absoluteString
+            while text.hasSuffix("/") { text.removeLast() }
+            return text.lowercased()
+        }
+        return key(a) == key(b)
+    }
+}
+
+/// How the Essentials bar lays out: square-ish tiles in rows (4 across on a
+/// phone, more on iPad), one row on screen at a time. The bar pages up and
+/// down row by row, with a column of small squares on its right that shows
+/// which row is up. At most 20 essentials: 5 rows on a phone.
+enum EssentialsLayout {
+    static let maxCount = 20
+    static let tileHeight: CGFloat = 56
+    static let gap: CGFloat = 10
+    /// Inside the bar, around the row.
+    static let padding: CGFloat = 10
+    /// The row squares' column.
+    static let indicatorWidth: CGFloat = 10
+    static let cornerRadius: CGFloat = 22
+
+    static func perRow(width: CGFloat) -> Int {
+        switch width {
+        case 1100...: 10
+        case 850...: 8
+        case 600...: 6
+        default: 4
+        }
+    }
+
+    static func tileWidth(width: CGFloat) -> CGFloat {
+        let count = CGFloat(perRow(width: width))
+        let inner = width - PageGridGeometry.sideInset * 2 - padding * 2 - indicatorWidth - gap
+        return max(40, (inner - gap * (count - 1)) / count)
+    }
+
+    static var barHeight: CGFloat { tileHeight + padding * 2 }
+
+    /// The room the bar takes above the grid; none when it isn't shown.
+    static func height(shown: Bool) -> CGFloat {
+        shown ? barHeight + PageGridGeometry.topGap : 0
+    }
+}
+
+/// The bar at the top of the tab overview. A tap opens the essential's
+/// page; ⟳ (shown while it has one) unloads it back to its saved address.
+struct EssentialsPanel: View {
+    let pages: OpenPagesStore
+    let width: CGFloat
+    var onOpen: (BrowserEssential) -> Void
+
+    @State private var essentials = BrowserEssentials.shared
+    /// The row on screen, kept in step with the paging scroll.
+    @State private var shownRow: Int? = 0
+    @Environment(\.colorScheme) private var scheme
+
+    /// A row of tiles. Its identity is its place, which stays put; the tiles
+    /// inside are keyed by their essential.
+    private struct Row: Identifiable {
+        let id: Int
+        let items: [BrowserEssential]
+    }
+
+    private var rows: [Row] {
+        let size = EssentialsLayout.perRow(width: width)
+        let items = essentials.items
+        return stride(from: 0, to: items.count, by: size).map { start in
+            Row(id: start / size, items: Array(items[start..<min(start + size, items.count)]))
+        }
+    }
+
+    var body: some View {
+        let rows = rows
+        let tileSize = CGSize(width: EssentialsLayout.tileWidth(width: width), height: EssentialsLayout.tileHeight)
+        HStack(spacing: EssentialsLayout.gap) {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        HStack(spacing: EssentialsLayout.gap) {
+                            ForEach(row.items) { item in
+                                tile(item, size: tileSize)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: EssentialsLayout.tileHeight)
+                        .id(row.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            // One row is exactly the bar's height: a page is a row, so the
+            // scroll always comes to rest on a whole row.
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $shownRow)
+            .scrollDisabled(rows.count < 2)
+            .frame(height: EssentialsLayout.tileHeight)
+
+            rowSquares(count: rows.count)
+        }
+        .padding(EssentialsLayout.padding)
+        .background(
+            RoundedRectangle(cornerRadius: EssentialsLayout.cornerRadius, style: .continuous)
+                .fill(Palette.ink(scheme).opacity(scheme == .dark ? 0.10 : 0.06))
+        )
+        .padding(.horizontal, PageGridGeometry.sideInset)
+        .onChange(of: rows.count) { _, count in
+            // A row that went away (an essential removed) leaves the last one up.
+            if let row = shownRow, row >= count { shownRow = max(0, count - 1) }
+        }
+    }
+
+    /// One small square per row; the row on screen is the filled one. A tap
+    /// on a square goes to its row.
+    private func rowSquares(count: Int) -> some View {
+        VStack(spacing: 4) {
+            if count > 1 {
+                ForEach(0..<count, id: \.self) { index in
+                    Button {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { shownRow = index }
+                    } label: {
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(Palette.ink(scheme).opacity(index == (shownRow ?? 0) ? 0.75 : 0.2))
+                            .frame(width: 6, height: 6)
+                            .frame(width: EssentialsLayout.indicatorWidth, height: 9)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Row \(index + 1) of \(count)"))
+                }
+            }
+        }
+        .frame(width: EssentialsLayout.indicatorWidth, height: EssentialsLayout.tileHeight)
+        .animation(.easeOut(duration: 0.15), value: shownRow)
+    }
+
+    private func tile(_ item: BrowserEssential, size: CGSize) -> some View {
+        let page = pages.essentialPage(item.id)
+        return EssentialTile(
+            item: item,
+            page: page,
+            isActive: page?.id == pages.activeID,
+            size: size,
+            scheme: scheme,
+            onOpen: { onOpen(item) },
+            onReset: { pages.resetEssential(item.id) },
+            onRemove: {
+                pages.resetEssential(item.id)
+                essentials.remove(item.id)
+            },
+            onMove: { essentials.move(item.id, by: $0) },
+            isFirst: item.id == essentials.items.first?.id,
+            isLast: item.id == essentials.items.last?.id
+        )
+    }
+}
+
+private struct EssentialTile: View {
+    let item: BrowserEssential
+    let page: OpenPage?
+    let isActive: Bool
+    let size: CGSize
+    let scheme: ColorScheme
+    let onOpen: () -> Void
+    let onReset: () -> Void
+    let onRemove: () -> Void
+    let onMove: (Int) -> Void
+    let isFirst: Bool
+    let isLast: Bool
+
+    @State private var turns: Double = 0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Palette.liftCornerRadius, style: .continuous)
+        Button(action: onOpen) {
+            ZStack {
+                shape.fill(Palette.lift(scheme))
+                Favicon(urlString: item.url.absoluteString, size: 26)
+            }
+            .frame(width: size.width, height: size.height)
+            .overlay {
+                // The one open now: the overview's own accent, a ring.
+                if isActive {
+                    shape.strokeBorder(Palette.ink(scheme).opacity(0.55), lineWidth: 2)
+                }
+            }
+            .contentShape(shape)
+            .hoverEffect(.highlight)
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if page != nil {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.45)) { turns += 1 }
+                    onReset()
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.8))
+                        .rotationEffect(.degrees(turns * 360))
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Palette.background(scheme)))
+                        .overlay(Circle().strokeBorder(Palette.ink(scheme).opacity(0.12)))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                // Inside the tile's corner: the paging scroll clips the row.
+                .padding(1)
+                .accessibilityLabel(Text("Reset \(item.title)"))
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: page != nil)
+        .contextMenu {
+            Button { onMove(-1) } label: { Label { Text("Move left") } icon: { Image(systemName: "arrow.left") } }
+                .disabled(isFirst)
+            Button { onMove(1) } label: { Label { Text("Move right") } icon: { Image(systemName: "arrow.right") } }
+                .disabled(isLast)
+            if page != nil {
+                Button(action: onReset) { Label { Text("Reset to saved page") } icon: { Image(systemName: "arrow.clockwise") } }
+            }
+            Button(role: .destructive, action: onRemove) {
+                Label { Text("Remove from Essentials") } icon: { Image(systemName: "pin.slash") }
+            }
+        }
+        .accessibilityLabel(Text(item.title))
+    }
+}
