@@ -25,25 +25,29 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "1.6",
-        title: "Meet the new Quick Browser",
-        subtitle: "Rebuilt from the ground up, with real tabs that stay open.",
+        version: "2.0",
+        title: "Meet Z-Browser",
+        subtitle: "A private, ad-free browser that stays in sync with Zen.",
         heroImage: "WhatsNewHero",
-        heroAccessibilityLabel: "Three phones showing the new browser: the open pages as cards, a page with the new bottom bar, and search suggestions",
-        featuresHeading: "WITH EVERYTHING A BROWSER NEEDS",
+        heroAccessibilityLabel: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions",
+        featuresHeading: "NEW IN THIS VERSION",
         items: [
-            WhatsNewItem(id: "history", title: "History"),
-            WhatsNewItem(id: "ad-blocking", title: "Ad blocking"),
-            WhatsNewItem(id: "suggestions", title: "Search suggestions"),
-            WhatsNewItem(id: "downloads", title: "Downloads"),
-            WhatsNewItem(id: "bottom-bar", title: "New bottom bar"),
+            WhatsNewItem(id: "essentials", title: "Essentials"),
+            WhatsNewItem(id: "vpn", title: "Browser VPN"),
+            WhatsNewItem(id: "ad-blocking", title: "Stronger ad blocking"),
+            WhatsNewItem(id: "downloads", title: "Downloads panel"),
+            WhatsNewItem(id: "backup", title: "Backup"),
+            WhatsNewItem(id: "send", title: "Send to device"),
+            WhatsNewItem(id: "home-screen", title: "Add to Home Screen"),
+            WhatsNewItem(id: "fullscreen", title: "Fullscreen"),
+            WhatsNewItem(id: "ipad", title: "iPad"),
             WhatsNewItem(id: "more", title: "and more")
         ]
     )
 }
 
 /// Remembers the release whose notes were already shown. The release version
-/// is the key, so the notes appear once when the app reaches 1.6 and are not
+/// is the key, so the notes appear once when the app reaches 2.0 and are not
 /// repeated on later launches.
 @MainActor
 struct WhatsNewStore {
