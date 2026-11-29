@@ -36,42 +36,135 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 Z-Browser isn't on the App Store. Releases are unsigned `.ipa` files, so you sign and install them yourself with a sideloading tool (see [Sideloading](#sideloading)).
 
 1. Download `Z-Browser-<version>-unsigned.ipa` from the latest [release](../../releases/latest). Newer, untested builds are in [Actions](../../actions) under **iOS unsigned IPA**.
-2. Sign and install it as described below.
+2. Sign and install it with a sideloading tool. [Sideloading](#sideloading) walks through every step with FlareStore, from getting a certificate to updating.
 
 The app needs iOS 17 or later. CI builds with Xcode 27.1.
 
 ## Sideloading
 
+This is a complete walkthrough for installing Z-Browser with **FlareStore**, starting from nothing. It takes about 15 minutes the first time. Updates later take a minute.
+
+### What sideloading is
+
+iOS only runs apps that are signed with an Apple certificate. App Store apps are signed by Apple. Apps from anywhere else, like Z-Browser, have to be signed by you with a **certificate** that Apple issued for your device. That's sideloading. It doesn't need a jailbreak and doesn't change anything on your device.
+
+A certificate has two files, plus usually a password:
+- **`.p12`**: the signing identity. It tells iOS who signed the app.
+- **`.mobileprovision`**: the provisioning profile. It lists which devices (by **UDID**) may run apps signed with that certificate, and which capabilities those apps may use.
+
 ### What FlareStore is
 
-[FlareStore](https://flarestore.app) is a third-party app store and signer for iPhone and iPad. Apps from outside the App Store have to be signed with an Apple certificate before iOS will run them. FlareStore does that signing for you, on the device, with a certificate you provide or one it provides, and then installs the app. You don't need a Mac or Xcode.
+[FlareStore](https://flarestore.app) is a sideloading service with three parts:
+- **A certificate store** ([flarestore.vip](https://flarestore.vip)), where you buy a certificate registered to your device.
+- **A web signer** ([flarestore.app/signer](https://flarestore.app/signer/)), which signs an `.ipa` in the browser.
+- **The FlareStore app**, an on-device app store and signer. Once it's installed, you import, sign and install apps directly on your iPhone or iPad, with no computer.
 
-Other signers (SideStore, AltStore, Sideloadly, ESign and similar) work too. The two settings below exist in most of them under similar names.
+Other signers (SideStore, AltStore, Sideloadly, ESign and similar) also work, with the same two settings under similar names (see [step 6](#step-6-sign-z-browser-with-the-two-required-settings)).
 
-### Signing Z-Browser with FlareStore
+### Step 1: Get your device's UDID
 
-1. Install FlareStore by following the instructions on its website. If iOS says the developer isn't trusted, open **Settings → General → VPN & Device Management**, tap the profile and trust it.
-2. Download the Z-Browser `.ipa` on your iPhone or iPad (see [Installing](#installing)).
-3. Open the `.ipa` in FlareStore: share it to FlareStore, or import it from Files inside FlareStore.
-4. Open the app's signing screen and pick your certificate.
-5. In the **Capabilities** section, tick **Document Browser**.
-6. In the **Signing options** section, turn on **Fix Files import (App ID)**.
-7. Sign and install. When it finishes, Z-Browser appears on your Home Screen.
+The UDID (Unique Device Identifier) is the ID Apple uses to register your device to a certificate. You need it before buying, and you only do this once per device.
 
-### Why those two settings matter
+1. On the iPhone or iPad you'll install Z-Browser on, open **Safari** and go to [flarestore.app/udid](https://flarestore.app/udid/) (the FlareStore **UDID Grabber**).
+2. Tap **iPhone • iPad • iPod**.
+3. Tap **Tap to Install Profile**, and allow the download when Safari asks.
+4. Open **Settings → General → VPN & Device Management**.
+5. Tap the **FlareStore UDID Grabber** profile, then tap **Install** in the top right and **Install** again to confirm. Enter your passcode if asked.
+6. Safari opens again and shows your UDID. Copy it and keep it somewhere safe.
 
-Z-Browser opens files and folders you pick in the Files app: a custom download folder, VPN configs added from Files, and backups you import. iOS only allows that when the app is signed correctly.
+The profile is only used to read the UDID. It doesn't change any settings.
 
-- **Document Browser** gives the app the capability to browse and open documents from Files.
-- **Fix Files import (App ID)** corrects the app ID the app is signed with, which iOS checks before it hands a picked file or folder back to the app. Without it, the file picker opens, but tapping **Open** does nothing.
+### Step 2: Buy a certificate
 
-With both on, everything that uses Files works. Without them, the app still works, but those features don't. Saving downloads to Z-Browser's own folder works either way.
+1. Go to [flarestore.vip](https://flarestore.vip).
+2. Choose a plan. Each plan is a one-time payment that covers **one device for one year**, with no subscription. At the time of writing (November 2026) the plans are:
 
-### Good to know
+   | Plan | Certificate | Choose it if |
+   | --- | --- | --- |
+   | Basic | PPQ Distribution | You want the cheapest option. It's enough for Z-Browser. |
+   | Standard | PPQ JIT / Development | You also want emulators, which need JIT. |
+   | Pro | PPQLess Distribution | You want the most private and most stable option. |
+   | Premium | PPQLess + PPQ JIT | You want both. |
 
-- **Updating:** sign and install the new `.ipa` the same way, keeping the same settings. Using the same certificate and app ID installs the new version over the old one and keeps your data. Make a backup first (**Settings → Backup**) just in case.
-- **Revoked certificates:** Apple sometimes revokes signing certificates. If Z-Browser stops opening, sign it again with a working certificate. Your data stays on the device as long as you don't delete the app.
-- **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen still works from the ☰ menu.
+   Z-Browser doesn't need JIT, so **Basic** or **Pro** is enough. *PPQLess* means the certificate doesn't report to Apple which apps you install and open, which FlareStore says also makes it less likely to be revoked.
+3. Pay at checkout. You'll get a receipt email from Stripe, and the page sends you to the **redemption page**.
+4. Paste the **UDID from step 1** and confirm. **Double-check it: registering a UDID can't be undone, and a certificate can't be moved to another device later.** If you're buying for someone else, use the UDID of *their* device.
+5. Download your certificate files: the **`.p12`**, the **`.mobileprovision`** and the **p12 password**. Save them in the Files app (for example in **On My iPhone**), and keep a copy somewhere safe.
+
+If you closed the page before redeeming, go back to [flarestore.vip](https://flarestore.vip) and use **Claim With Receipt** with the receipt number from the email. To download your files again later, use **Check Existing Order** with your UDID.
+
+You can check a certificate's status and expiry date at any time with FlareStore's certificate checker.
+
+### Step 3: Install the FlareStore app
+
+The FlareStore app has to be signed with your certificate too.
+
+1. On your iPhone or iPad, open [flarestore.app/app](https://flarestore.app/app/) in Safari.
+2. Choose **iPhone & iPad (iOS / iPadOS)**.
+3. Upload your **`.p12`** and **`.mobileprovision`**, enter the **p12 password**, and sign.
+4. When Safari asks something like *"localhost.flarestore.vip would like to install FlareStore"*, tap **Install**. Go to the Home Screen and wait for FlareStore to finish installing.
+5. Open FlareStore.
+   - If iOS says **Untrusted Developer**, go to **Settings → General → VPN & Device Management**, tap the certificate's profile and trust it.
+   - If iOS says **Developer Mode is required** (this happens with JIT / Development certificates), turn it on in **Settings → Privacy & Security → Developer Mode**. The device restarts; confirm **Turn On** afterwards.
+
+If the install prompt never appears or you get a domain lookup error, an ad blocker, VPN or DNS filter is probably blocking `*.flarestore.vip` or `localhost.flarestore.vip`. Allow those domains, or switch the system-wide blocker off while installing. Z-Browser's own VPN and blocker only affect pages inside Z-Browser, so they never get in the way.
+
+### Step 4: Add your certificate to FlareStore
+
+If you installed FlareStore with the web signer in step 3, it usually imports the certificate by itself. Check under **Settings → Certificates** in FlareStore. If it's missing:
+
+1. In FlareStore, go to **Settings → Certificates → Add Certificate**.
+2. Pick your **`.p12`** and **`.mobileprovision`** from Files.
+3. Enter the **p12 password**.
+
+### Step 5: Download Z-Browser and import it
+
+1. On your iPhone or iPad, open the [latest release](../../releases/latest) and download **`Z-Browser-<version>-unsigned.ipa`**. Safari saves it to **Downloads** in Files.
+2. In FlareStore, go to the home page, tap **+ Import**, and choose the `.ipa`. You can also open the `.ipa` in Files and share it to FlareStore.
+3. Z-Browser appears in FlareStore's **Library** tab.
+
+### Step 6: Sign Z-Browser with the two required settings
+
+1. In **Library**, tap Z-Browser.
+2. Tap **Edit** before signing, so you can change the signing settings.
+3. In the **Capabilities** section, tick **Document Browser**.
+4. In the **Signing options** section, turn on **Fix Files import (App ID)**.
+5. Leave the Bundle ID, name and the rest as they are. Keeping the same Bundle ID is what lets future updates install over the old version and keep your data.
+6. Make sure your certificate is selected, then tap **Sign**.
+
+**Why these two settings matter.** Z-Browser opens files and folders you pick in the Files app: a custom download folder, VPN configs added from Files, and backups you import. iOS only hands a picked file or folder back to an app that is signed for it.
+- **Document Browser** gives Z-Browser the capability to browse and open documents from Files.
+- **Fix Files import (App ID)** corrects the app ID Z-Browser is signed with, which iOS checks before it hands the picked file or folder back. Without it, the file picker opens, but tapping **Open** does nothing.
+
+Without them, Z-Browser still works, but those features don't. Saving downloads to Z-Browser's own folder works either way.
+
+### Step 7: Install
+
+1. When signing finishes, tap **Install**.
+2. Accept the prompt (*"Open this page in iTunes"* or *"localhost.flarestore.vip would like to install..."*).
+3. Go to the Home Screen. Z-Browser appears there once it finishes installing.
+4. Open Z-Browser. If iOS asks you to trust the developer, do the same as in step 3.
+
+### Updating to a new version
+
+1. **Back up first.** In Z-Browser, open **Settings → Backup** and export a backup. Set a password if you want sign-ins, VPN configs, cookies and private tabs included.
+2. Download the new `.ipa` from [Releases](../../releases), then import it into FlareStore and sign it exactly as in steps 5 and 6, with **Document Browser** and **Fix Files import (App ID)** on again.
+3. Install it. With the same certificate and Bundle ID, it replaces the old version and keeps all your data.
+
+Don't delete Z-Browser before updating: deleting the app deletes its data.
+
+### Troubleshooting
+
+- **The Files picker opens but "Open" does nothing:** re-sign with **Document Browser** and **Fix Files import (App ID)** on (step 6), then install again. Your data stays.
+- **Z-Browser or FlareStore suddenly won't open:** the certificate may have expired (after one year) or been revoked by Apple. Check it with FlareStore's certificate checker. With a new certificate, re-sign and reinstall; your data stays as long as you don't delete the app.
+- **The install prompt doesn't appear:** allow `*.flarestore.vip` and `localhost.flarestore.vip` in any system-wide ad blocker, VPN or DNS filter (step 3).
+- **"Unable to install" right after signing:** check that the certificate is registered to *this* device's UDID. A certificate bought for another device won't install here.
+- **New device:** certificates can't be moved. A new iPhone or iPad needs its own certificate. iOS updates, restores and resets keep the same UDID, so they don't.
+
+### Limits of sideloading
+
+- **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen works anyway, from the ☰ menu.
+- **Certificate expiry:** your apps keep working for the certificate's whole year. After that, buy a new one and re-sign.
 
 ## Repo
 
