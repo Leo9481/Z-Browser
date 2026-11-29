@@ -25,7 +25,7 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 - **Safari-style tab overview** that you can rearrange by dragging, with live animations that follow the display's refresh rate.
 - **Add to Home Screen** as a fullscreen web app, without Apple's browser entitlement, through a Web Clip profile.
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
-- **iPhone Duo ready.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold.
+- **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. I can't test it tho, so there may be bugs.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.
 - **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser.
 - **Downloads panel**, with a default save folder you choose in Files.
