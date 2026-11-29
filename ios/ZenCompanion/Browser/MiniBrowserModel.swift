@@ -429,10 +429,32 @@ final class MiniBrowserModel {
     /// Session-only. Navigations request the desktop version of the site. On
     /// by default on iPad, as in Safari there: a large screen gets the full
     /// site, and the menu's switch turns it off for the mobile one.
-    var requestsDesktopSite = MiniBrowserModel.isPad
+    var requestsDesktopSite: Bool { desktopChoice ?? windowIsWide }
 
-    /// An iPad, whose pages start as desktop sites.
-    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    /// The menu's Desktop site switch, once the reader has used it on this
+    /// page; until then the window decides.
+    private var desktopChoice: Bool?
+
+    /// The window is wide (regular width): an iPad, or an iPhone Duo open on
+    /// its inner display. A wide window gets desktop sites by default, as
+    /// Safari does; a narrow one (a phone, Split View, the Duo's outer
+    /// display) gets mobile ones. Set by the page's view from its size class.
+    var windowIsWide = MiniBrowserModel.lastWindowIsWide {
+        didSet {
+            guard windowIsWide != oldValue else { return }
+            Self.lastWindowIsWide = windowIsWide
+            // The next load follows the new width; nothing reloads by itself.
+            if desktopChoice == nil { applyWebpagePreferences() }
+        }
+    }
+
+    /// The width class seen last, for a page created before its view.
+    static var lastWindowIsWide = false
+
+    /// The phone's desktop mode: a desktop site laid out at 980 px in a
+    /// narrow window. A wide window's own desktop mode already lays the page
+    /// out at the window's width.
+    private var usesDesktopViewport: Bool { requestsDesktopSite && !windowIsWide }
     /// 1.0 is 100%. Always inside `MiniBrowserTools` limits.
     private(set) var pageZoom: Double = MiniBrowserTools.defaultZoom
 
@@ -984,7 +1006,7 @@ final class MiniBrowserModel {
     }
 
     func toggleDesktopSite() {
-        requestsDesktopSite.toggle()
+        desktopChoice = !requestsDesktopSite
         applyWebpagePreferences()
         haptics.selectionChanged()
         if webView?.url != nil {
@@ -1388,11 +1410,11 @@ final class MiniBrowserModel {
         // differ from site to site, so a new site needs its own.
         let scriptlets = cosmeticFilteringApplies ? host.flatMap { CosmeticEngine.shared.scriptlets(forHost: $0) } : nil
         guard configuration != appliedBlocking
-            || requestsDesktopSite != appliedDesktopViewport
+            || usesDesktopViewport != appliedDesktopViewport
             || darkMode != appliedDarkMode
             || scriptlets != appliedScriptlets else { return }
         appliedBlocking = configuration
-        appliedDesktopViewport = requestsDesktopSite
+        appliedDesktopViewport = usesDesktopViewport
         appliedDarkMode = darkMode
         appliedScriptlets = scriptlets
         blocker.apply(configuration, to: controller)
@@ -1405,9 +1427,7 @@ final class MiniBrowserModel {
             forMainFrameOnly: true,
             in: BlockedResourceReport.world
         ))
-        // The 980 px layout is the phone's desktop mode. iPad's own desktop
-        // mode already lays the page out at the window's width.
-        if requestsDesktopSite, !Self.isPad {
+        if usesDesktopViewport {
             controller.addUserScript(WKUserScript(
                 source: DesktopViewportScript.source,
                 injectionTime: .atDocumentStart,

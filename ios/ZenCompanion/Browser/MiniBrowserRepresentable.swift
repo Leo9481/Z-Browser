@@ -66,6 +66,10 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     func makeCoordinator() -> EdgeSwipeCoordinator { EdgeSwipeCoordinator() }
 
     func updateUIView(_ host: PageHostView, context: Context) {
+        // The window's width class, read where SwiftUI hands it to UIKit: it
+        // changes as an iPad goes into Split View or an iPhone Duo opens.
+        let wide = context.environment.horizontalSizeClass == .regular
+        if model.windowIsWide != wide { model.windowIsWide = wide }
         context.coordinator.onSwipe = onEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
         host.show(
