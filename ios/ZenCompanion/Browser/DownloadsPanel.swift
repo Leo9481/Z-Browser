@@ -104,6 +104,19 @@ struct DownloadsPanel: View {
                     detail(task)
                 }
                 Spacer(minLength: 4)
+                if canOpen, let url = task.fileURL {
+                    Button {
+                        Self.showInFiles(url)
+                    } label: {
+                        Image(systemName: "folder")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(verbatim: "Show in Files"))
+                }
                 if task.stage == .fetching {
                     Button {
                         downloads.cancel(taskIDs: [task.id])
@@ -112,7 +125,7 @@ struct DownloadsPanel: View {
                             .font(.system(size: 22))
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
                     .accessibilityLabel(Text("browser.download.cancel"))
                 }
             }

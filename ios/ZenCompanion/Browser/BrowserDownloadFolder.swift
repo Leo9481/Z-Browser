@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import UIKit
+import UniformTypeIdentifiers
 
 /// Where downloads go: Z-Browser's own folder (On My iPhone › Z-Browser), a
 /// folder the reader picked in Files (kept as a security-scoped bookmark), or
@@ -56,6 +58,27 @@ final class BrowserDownloadFolder {
     nonisolated static var appFolderName: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Z-Browser"
     }
+
+    /// Files' folder picker (UIKit's: SwiftUI's importer shows the folder
+    /// but its Open never answers). `done` gets false when the folder
+    /// can't be kept; nothing when the reader cancels.
+    func presentPicker(done: @escaping (Bool) -> Void) {
+        guard let presenter = BrowserDownloads.topViewController() else { return }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+        picker.allowsMultipleSelection = false
+        let delegate = FolderPickerDelegate { [weak self] url in
+            guard let self else { return }
+            self.pickerDelegate = nil
+            guard let url else { return }
+            done(self.pick(url))
+        }
+        pickerDelegate = delegate
+        picker.delegate = delegate
+        presenter.present(picker, animated: true)
+    }
+
+    /// Kept while the picker is up: the picker holds its delegate weakly.
+    @ObservationIgnored private var pickerDelegate: FolderPickerDelegate?
 
     /// Takes a folder from Files' picker; false when it can't be kept.
     func pick(_ folder: URL) -> Bool {
@@ -133,5 +156,23 @@ final class BrowserDownloadFolder {
             }
         }
         return done ? destination : nil
+    }
+}
+
+/// The folder picker's answer, handed back once.
+@MainActor
+private final class FolderPickerDelegate: NSObject, UIDocumentPickerDelegate {
+    private var answer: ((URL?) -> Void)?
+
+    init(answer: @escaping (URL?) -> Void) { self.answer = answer }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        answer?(urls.first)
+        answer = nil
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        answer?(nil)
+        answer = nil
     }
 }

@@ -792,9 +792,12 @@ private struct DownloadsSettingsPage: View {
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
-            guard case .success(let url) = result else { return }
-            if !folder.pick(url) { error = "Couldn\u{2019}t keep access to that folder. Try another one." }
+        .onChange(of: picking) { _, now in
+            guard now else { return }
+            picking = false
+            folder.presentPicker { kept in
+                if !kept { error = "Couldn\u{2019}t keep access to that folder. Try another one." }
+            }
         }
     }
 
