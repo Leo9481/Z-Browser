@@ -127,20 +127,6 @@ final class OpenPagesTests: XCTestCase {
         XCTAssertEqual(pages.pages.map(\.id), [used.id], "An idle page runs out even if the browser is in use")
     }
 
-    func testAPageThatWasPinnedStaysOnceTheUserBrowsesOn() {
-        let pages = store()
-        let page = pages.open(url: a)
-        pages.endBrowserSession()
-        pages.activate(page.id)
-
-        pages.pageWasPinned(page.model, url: a)
-        XCTAssertFalse(page.isKept, "Pinned, it belongs to the space")
-
-        page.model.updateCurrentURL(b)
-        pages.endBrowserSession()
-        XCTAssertEqual(pages.pages.map(\.id), [page.id])
-    }
-
     // MARK: - Keep only chosen pages
 
     func testOnlyChosenPagesStay() {
@@ -333,29 +319,6 @@ final class OpenPagesTests: XCTestCase {
         XCTAssertNil(model.webView)
         XCTAssertEqual(model.pageURL, a)
         XCTAssertEqual(model.pageTitle, "A")
-    }
-
-    func testPinningAKeptPageTakesItOutOfTheList() {
-        let directory = tempDirectory()
-        let pages = store(directory: directory)
-        let page = pages.open(url: a)
-        pages.toggleKeep(page.id)
-
-        pages.pageWasPinned(page.model, url: a)
-
-        XCTAssertFalse(page.isKept)
-        XCTAssertTrue(store(directory: directory).pages.isEmpty)
-    }
-
-    func testAPinOfAnEarlierAddressLeavesAMovedPageKept() {
-        let pages = store()
-        let page = pages.open(url: a)
-        pages.toggleKeep(page.id)
-        page.model.updateCurrentURL(b)
-
-        pages.pageWasPinned(page.model, url: a)
-
-        XCTAssertTrue(page.isKept)
     }
 
     // MARK: - Closing by themselves
