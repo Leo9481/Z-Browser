@@ -98,7 +98,7 @@ targets:
           NSAllowsArbitraryLoadsInWebContent: true
         NSLocalNetworkUsageDescription: Z-Browser loads the icon of a synced tab from the tab's own address, which may be a device on your local network.
         # Asked only after a website in the browser wants them and the reader allows it.
-        NSCameraUsageDescription: Websites you allow in the browser can use your camera.
+        NSCameraUsageDescription: Websites you allow in the browser can use your camera, and you can scan a VPN server's QR code with it.
         NSMicrophoneUsageDescription: Websites you allow in the browser can use your microphone.
         NSLocationWhenInUseUsageDescription: Websites you allow in the browser can use your location.
         # Only with Settings → Pages & tabs → Lock private tabs on.
@@ -133,8 +133,9 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Page translation needs iOS 18; the app still starts on iOS 17.
         # zb_adblock: Brave's adblock-rust (rust/zb-adblock), built by CI.
-        OTHER_LDFLAGS: "$(inherited) -weak_framework Translation -lzb_adblock"
-        LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/ZenCompanion/Vendor/adblock"
+        # zbwg: wireguard-go (go/zbwg), built by CI; Go's runtime needs resolv.
+        OTHER_LDFLAGS: "$(inherited) -weak_framework Translation -lzb_adblock -lzbwg -lresolv -framework CoreFoundation -framework Security"
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(SRCROOT)/ZenCompanion/Vendor/adblock $(SRCROOT)/ZenCompanion/Vendor/wireguard"
         SWIFT_OBJC_BRIDGING_HEADER: ZenCompanion/Browser/ContentBlocking/ZBAdblock.h
     dependencies:
       - target: ShareExtension
