@@ -76,6 +76,17 @@ struct MiniBrowserView: View {
     @State private var gridScroll = GridScrollPosition()
     /// A new page from the deck: its address field waits until it has flown in.
     @State private var holdsNewPageSearch = false
+    /// A new page is flying in but not made yet: making its web view holds
+    /// the main thread, so it waits until the flight has covered the screen.
+    /// Until then the page host shows only the blank surface.
+    /// Its address, and the transition it flies in.
+    @State private var pendingNewPage: PendingNewPage?
+    private var newPageAwaitsOpen: Bool { pendingNewPage != nil }
+
+    private struct PendingNewPage {
+        let epoch: Int
+        let url: URL?
+    }
     /// A new deck each time the page leaves for it, with the order fresh.
     @State private var deckGeneration = 0
     /// The card growing back into its page, and how far it has got.
@@ -355,8 +366,10 @@ struct MiniBrowserView: View {
                                     incognitoNote
                                 }
                             }
+                            // The page under the flight is still the old one.
+                            .opacity(newPageAwaitsOpen ? 0 : 1)
 
-                        if let article = model.readerArticle {
+                        if let article = model.readerArticle, !newPageAwaitsOpen {
                             ReaderView(
                                 article: article,
                                 scheme: scheme,
@@ -492,6 +505,11 @@ struct MiniBrowserView: View {
                     }
                 }
                 .ignoresSafeArea()
+            }
+            .onChange(of: transitionEpoch) { _, epoch in
+                // Something else cut the flight short: the page asked for is
+                // still made, at once.
+                if let pending = pendingNewPage, pending.epoch != epoch { openPendingNewPage() }
             }
             .onChange(of: pageFloats) { _, floats in
                 guard !floats, !privateCoverHolds else { return }
@@ -633,7 +651,9 @@ struct MiniBrowserView: View {
             hiddenCardID: hiddenCardID,
             expandingCardID: expandingCardID,
             expansion: cardExpansion,
-            excludedCardID: overviewHoldsCards ? pages.activeID : nil,
+            // While a new page waits to be made, the active one is still an old
+            // page, whose card stays.
+            excludedCardID: overviewHoldsCards && !newPageAwaitsOpen ? pages.activeID : nil,
             reveal: overviewReveal,
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
@@ -1398,9 +1418,10 @@ private extension MiniBrowserView {
     /// was just pressed, so the page grows out of the button at once, without
     /// first showing up where its card would sit in the grid. Otherwise (a
     /// shortcut from a page): beside the deck, as the card after the last.
+    /// Asked before the page is made: the deck counts it already.
     private func newPageStartPose() -> PageCardPose? {
         guard screenSize.width > 0, screenSize.height > 0 else { return nil }
-        let count = pages.pages.count
+        let count = pages.pages.count + 1
         let grid = gridGeometry(count: count)
         if overviewControls, !newPageButtonFrame.isEmpty {
             let card = grid.cardSize
@@ -1422,6 +1443,8 @@ private extension MiniBrowserView {
     /// cards are covered instead of sliding or fading away under it.
     /// A new page for `url` (a bookmark), or a blank one for a search.
     private func openNewPage(url: URL? = nil) {
+        // A second + while the first page is still on its way: that one is made now.
+        openPendingNewPage()
         transitionEpoch += 1
         let epoch = transitionEpoch
         // A cover held for the page the deck faded in over is not the new page's.
@@ -1429,11 +1452,9 @@ private extension MiniBrowserView {
         pages.releaseSwitchingOrder()
         // The deck stays as it was while it goes: no card joins it on the way out.
         overviewHoldsCards = true
-        holdsNewPageSearch = !reduceMotion
-        pages.open(url: url)
         guard !reduceMotion, let start = newPageStartPose() else {
             // No flight follows: the page change starts the search as usual.
-            holdsNewPageSearch = false
+            pages.open(url: url)
             overviewControls = false
             withAnimation(.easeOut(duration: 0.2)) { overviewReveal = 0 } completion: {
                 guard epoch == transitionEpoch else { return }
@@ -1442,6 +1463,11 @@ private extension MiniBrowserView {
             }
             return
         }
+        // Only the blank surface flies: the page itself is made once it has
+        // landed. Making its web view holds the main thread, and done now it
+        // kept the small card sitting on the + before the growth could start.
+        holdsNewPageSearch = true
+        pendingNewPage = PendingNewPage(epoch: epoch, url: url)
         var placed = Transaction()
         placed.disablesAnimations = true
         withTransaction(placed) {
@@ -1457,9 +1483,14 @@ private extension MiniBrowserView {
                 pagePose = PageCardPose(x: 0, y: 0, scale: 1, corner: start.corner)
             } completion: {
                 guard epoch == transitionEpoch else { return }
+                // The search starts with the page change, as for any new page
+                // (and a bookmark's page just loads). Only now: bringing up the
+                // keyboard holds the main thread too.
+                holdsNewPageSearch = false
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
+                    openPendingNewPage()
                     pagePose = .identity
                     pageFloats = false
                     // The page covers the deck by now; it goes without a trace.
@@ -1468,14 +1499,17 @@ private extension MiniBrowserView {
                     overviewReveal = 0
                     overviewControls = false
                 }
-                // Only now: bringing up the keyboard holds the main thread,
-                // and the flight would stop dead in the middle.
-                holdsNewPageSearch = false
-                if url == nil { startNewPageSearch() }
                 withAnimation(.easeOut(duration: 0.22)) { chromeFade = 1 }
             }
             withAnimation(.easeOut(duration: 0.1)) { chromeFade = 0 }
         }
+    }
+
+    /// Makes the new page still waiting for its flight to land, if there is one.
+    private func openPendingNewPage() {
+        guard let pending = pendingNewPage else { return }
+        pendingNewPage = nil
+        pages.open(url: pending.url)
     }
 
     /// A swipe started: the neighbours wake and take their places beside the page.
