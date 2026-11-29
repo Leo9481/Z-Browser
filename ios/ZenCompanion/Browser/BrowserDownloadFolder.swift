@@ -136,8 +136,8 @@ final class BrowserDownloadFolder {
                     return Saved(url: saved, scope: folder, folderName: name, note: nil)
                 }
             }
-            note = "Couldn\u{2019}t reach \u{201C}\(name)\u{201D}, so it\u{2019}s in \(Self.appFolderName)\u{2019}s folder instead."
-            problem = "The last download couldn\u{2019}t reach \u{201C}\(name)\u{201D} and went to \(Self.appFolderName)\u{2019}s folder. Pick the folder again if it moved."
+            note = String(localized: "Couldn\u{2019}t reach \u{201C}\(name)\u{201D}, so it\u{2019}s in \(Self.appFolderName)\u{2019}s folder instead.")
+            problem = String(localized: "The last download couldn\u{2019}t reach \u{201C}\(name)\u{201D} and went to \(Self.appFolderName)\u{2019}s folder. Pick the folder again if it moved.")
         }
         let folder = Self.appFolder
         let saved = await Task.detached(priority: .userInitiated) { Self.move(file, into: folder) }.value

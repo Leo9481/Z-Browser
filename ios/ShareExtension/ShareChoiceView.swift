@@ -137,7 +137,7 @@ struct ShareChoiceView: View {
         }
         // iOS would not open the app from here: the link waits for it.
         PendingOpens.add(url)
-        phase = .done("Opens next time you open Z-Browser")
+        phase = .done(String(localized: "Opens next time you open Z-Browser"))
         finishSoon()
     }
 
@@ -258,7 +258,7 @@ struct ShareChoiceView: View {
         do {
             try await SendTabService.shared.send(url: url, title: title, to: device)
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            phase = .done("Sent to \(device.name)")
+            phase = .done(String(localized: "Sent to \(device.name)"))
             finishSoon()
         } catch {
             UINotificationFeedbackGenerator().notificationOccurred(.error)

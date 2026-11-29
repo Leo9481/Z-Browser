@@ -28,24 +28,24 @@ struct DownloadsPanel: View {
                                 row(task)
                             }
                         } footer: {
-                            Text(verbatim: "This list empties when Z-Browser quits. The files stay where they were saved.")
+                            Text("This list empties when Z-Browser quits. The files stay where they were saved.")
                         }
                     }
                 }
             }
-            .navigationTitle(Text(verbatim: "Downloads"))
+            .navigationTitle(Text("Downloads"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text(verbatim: "Done") }
+                    Button { dismiss() } label: { Text("Done") }
                 }
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { downloads.clearFinished() } label: { Text(verbatim: "Clear") }
+                    Button { downloads.clearFinished() } label: { Text("Clear") }
                         .disabled(!tasks.contains { !$0.isActive })
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                Text(verbatim: "Saving to: \(saveToText)  \u{00B7}  Change in Settings \u{203A} Downloads")
+                Text("Saving to: \(saveToText)  \u{00B7}  Change in Settings \u{203A} Downloads")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
@@ -62,9 +62,9 @@ struct DownloadsPanel: View {
 
     private var saveToText: String {
         switch folder.choice {
-        case .appFolder: "\(BrowserDownloadFolder.appFolderName)\u{2019}s folder"
+        case .appFolder: String(localized: "\(BrowserDownloadFolder.appFolderName)\u{2019}s folder")
         case .picked: folder.pickedName ?? "your folder"
-        case .ask: "ask every time"
+        case .ask: String(localized: "ask every time")
         }
     }
 
@@ -73,9 +73,9 @@ struct DownloadsPanel: View {
             Image(systemName: "arrow.down.circle")
                 .font(.system(size: 40, weight: .light))
                 .foregroundStyle(.secondary)
-            Text(verbatim: "No downloads yet")
+            Text("No downloads yet")
                 .font(.headline)
-            Text(verbatim: "Files you download show here until Z-Browser quits.")
+            Text("Files you download show here until Z-Browser quits.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -115,7 +115,7 @@ struct DownloadsPanel: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(verbatim: "Show in Files"))
+                    .accessibilityLabel(Text("Show in Files"))
                 }
                 if task.stage == .fetching {
                     Button {
@@ -135,26 +135,26 @@ struct DownloadsPanel: View {
         .buttonStyle(.plain)
         .contextMenu {
             if canOpen, let url = task.fileURL {
-                Button { preview = url } label: { Label { Text(verbatim: "Open") } icon: { Image(systemName: "eye") } }
-                SwiftUI.ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
-                Button { Self.showInFiles(url) } label: { Label { Text(verbatim: "Show in Files") } icon: { Image(systemName: "folder") } }
+                Button { preview = url } label: { Label { Text("Open") } icon: { Image(systemName: "eye") } }
+                SwiftUI.ShareLink(item: url) { Label { Text("Share") } icon: { Image(systemName: "square.and.arrow.up") } }
+                Button { Self.showInFiles(url) } label: { Label { Text("Show in Files") } icon: { Image(systemName: "folder") } }
             }
             if !task.isActive {
                 Button(role: .destructive) { downloads.removeFromList(task.id) } label: {
-                    Label { Text(verbatim: "Remove from list") } icon: { Image(systemName: "minus.circle") }
+                    Label { Text("Remove from list") } icon: { Image(systemName: "minus.circle") }
                 }
             }
         }
         .swipeActions(edge: .trailing) {
             if !task.isActive {
                 Button(role: .destructive) { downloads.removeFromList(task.id) } label: {
-                    Label { Text(verbatim: "Remove") } icon: { Image(systemName: "minus.circle") }
+                    Label { Text("Remove") } icon: { Image(systemName: "minus.circle") }
                 }
             }
         }
         .swipeActions(edge: .leading) {
             if canOpen, let url = task.fileURL {
-                SwiftUI.ShareLink(item: url) { Label { Text(verbatim: "Share") } icon: { Image(systemName: "square.and.arrow.up") } }
+                SwiftUI.ShareLink(item: url) { Label { Text("Share") } icon: { Image(systemName: "square.and.arrow.up") } }
                     .tint(.blue)
             }
         }
@@ -181,7 +181,7 @@ struct DownloadsPanel: View {
                 }
             }
         case .choosingFolder:
-            Text(verbatim: "Waiting for a folder\u{2026}")
+            Text("Waiting for a folder\u{2026}")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         case .saved:

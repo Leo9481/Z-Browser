@@ -18,20 +18,20 @@ enum ShareItemLoader {
                         }
                     }
                 }) {
-                    if let url = ShareLink.httpURL(from: loadedURL) { return url }
+                    if let url = SharedLink.httpURL(from: loadedURL) { return url }
                 }
             }
             for type in [UTType.url, UTType.fileURL] {
                 if provider.hasItemConformingToTypeIdentifier(type.identifier) {
                     if let item = try? await provider.loadItem(forTypeIdentifier: type.identifier),
-                       let url = ShareLink.httpURL(from: item) {
+                       let url = SharedLink.httpURL(from: item) {
                         return url
                     }
                 }
             }
             if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
                 if let item = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier),
-                   let url = ShareLink.httpURL(from: item) {
+                   let url = SharedLink.httpURL(from: item) {
                     return url
                 }
             }

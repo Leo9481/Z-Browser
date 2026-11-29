@@ -5,7 +5,7 @@ import Foundation
 /// name a browser would show. Only the first 64KB is kept: `<title>` is in `<head>`.
 enum PageTitleLoader {
     static func fetchTitle(for url: URL) async -> String? {
-        guard ShareLink.httpURL(from: url) != nil else { return nil }
+        guard SharedLink.httpURL(from: url) != nil else { return nil }
         guard let fetched = await PrefixFetcher().fetch(url) else { return nil }
         let html = PageTitle.htmlString(from: fetched.data, contentType: fetched.contentType)
         guard let title = PageTitle.extract(fromHTML: html, url: url) else { return nil }
@@ -63,7 +63,7 @@ private final class PrefixFetcher: NSObject, URLSessionDataDelegate, @unchecked 
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        guard let redirected = request.url, ShareLink.httpURL(from: redirected) != nil else {
+        guard let redirected = request.url, SharedLink.httpURL(from: redirected) != nil else {
             completionHandler(nil)
             return
         }
