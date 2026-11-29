@@ -47,8 +47,8 @@ struct SealedVault: Codable {
 
         var errorDescription: String? {
             switch self {
-            case .wrongPassword: "Wrong password. Nothing was changed."
-            case .unknownFormat: "This backup\u{2019}s locked part uses a format this version can\u{2019}t read."
+            case .wrongPassword: String(localized: "Wrong password. Nothing was changed.")
+            case .unknownFormat: String(localized: "This backup\u{2019}s locked part uses a format this version can\u{2019}t read.")
             }
         }
     }

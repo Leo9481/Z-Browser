@@ -37,9 +37,9 @@ enum SendTabError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notSignedIn:
-            return "Sign in with your Firefox account to send tabs."
+            return String(localized: "Sign in with your Firefox account to send tabs.")
         case .deviceKeysUnreadable:
-            return "That device's keys can't be read. Open Firefox or Zen on it once, then try again."
+            return String(localized: "That device's keys can't be read. Open Firefox or Zen on it once, then try again.")
         case .server(let message):
             return message
         }

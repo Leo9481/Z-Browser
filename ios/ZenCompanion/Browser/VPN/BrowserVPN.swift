@@ -158,7 +158,7 @@ final class BrowserVPN {
     func addServer(to profileID: UUID, name: String, config: String) -> String? {
         let text = config.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.contains("[Interface]"), text.contains("[Peer]"), text.contains("PrivateKey") else {
-            return "That isn't a WireGuard config."
+            return String(localized: "That isn't a WireGuard config.")
         }
         guard let i = index(of: profileID) else { return "That profile is gone." }
         profiles[i].servers.append(Server(name: name, config: text))
@@ -262,7 +262,7 @@ final class BrowserVPN {
         if Task.isCancelled { return }
         // None answered: off, and said so.
         let profile = activeProfile.map { " in \u{201C}\($0.name)\u{201D}" } ?? ""
-        allFailedMessage = "None of the VPN servers\(profile) answered, so the browser VPN was turned off. Pages load without it now."
+        allFailedMessage = String(localized: "None of the VPN servers\(profile) answered, so the browser VPN was turned off. Pages load without it now.")
         enabled = false
         UserDefaults.standard.set(false, forKey: Self.enabledKey)
         status = .off
