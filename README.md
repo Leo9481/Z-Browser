@@ -33,11 +33,45 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 
 ## Installing
 
-1. Open the latest successful run of **iOS unsigned IPA** in [Actions](../../actions) and download `ZenCompanion-unsigned-<sha>.ipa`.
-2. Sign and install it with a sideloading signer.
-3. If your signer offers an option like *Fix Files import (App ID)*, turn it on. Without it, iOS won't let the app open files or folders you pick in Files, so custom download folders and adding VPN configs from Files won't work.
+Z-Browser isn't on the App Store. Releases are unsigned `.ipa` files, so you sign and install them yourself with a sideloading tool (see [Sideloading](#sideloading)).
+
+1. Download `Z-Browser-<version>-unsigned.ipa` from the latest [release](../../releases/latest). Newer, untested builds are in [Actions](../../actions) under **iOS unsigned IPA**.
+2. Sign and install it as described below.
 
 The app needs iOS 17 or later. CI builds with Xcode 27.1.
+
+## Sideloading
+
+### What FlareStore is
+
+[FlareStore](https://flarestore.app) is a third-party app store and signer for iPhone and iPad. Apps from outside the App Store have to be signed with an Apple certificate before iOS will run them. FlareStore does that signing for you, on the device, with a certificate you provide or one it provides, and then installs the app. You don't need a Mac or Xcode.
+
+Other signers (SideStore, AltStore, Sideloadly, ESign and similar) work too. The two settings below exist in most of them under similar names.
+
+### Signing Z-Browser with FlareStore
+
+1. Install FlareStore by following the instructions on its website. If iOS says the developer isn't trusted, open **Settings → General → VPN & Device Management**, tap the profile and trust it.
+2. Download the Z-Browser `.ipa` on your iPhone or iPad (see [Installing](#installing)).
+3. Open the `.ipa` in FlareStore: share it to FlareStore, or import it from Files inside FlareStore.
+4. Open the app's signing screen and pick your certificate.
+5. In the **Capabilities** section, tick **Document Browser**.
+6. In the **Signing options** section, turn on **Fix Files import (App ID)**.
+7. Sign and install. When it finishes, Z-Browser appears on your Home Screen.
+
+### Why those two settings matter
+
+Z-Browser opens files and folders you pick in the Files app: a custom download folder, VPN configs added from Files, and backups you import. iOS only allows that when the app is signed correctly.
+
+- **Document Browser** gives the app the capability to browse and open documents from Files.
+- **Fix Files import (App ID)** corrects the app ID the app is signed with, which iOS checks before it hands a picked file or folder back to the app. Without it, the file picker opens, but tapping **Open** does nothing.
+
+With both on, everything that uses Files works. Without them, the app still works, but those features don't. Saving downloads to Z-Browser's own folder works either way.
+
+### Good to know
+
+- **Updating:** sign and install the new `.ipa` the same way, keeping the same settings. Using the same certificate and app ID installs the new version over the old one and keeps your data. Make a backup first (**Settings → Backup**) just in case.
+- **Revoked certificates:** Apple sometimes revokes signing certificates. If Z-Browser stops opening, sign it again with a working certificate. Your data stays on the device as long as you don't delete the app.
+- **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen still works from the ☰ menu.
 
 ## Repo
 
