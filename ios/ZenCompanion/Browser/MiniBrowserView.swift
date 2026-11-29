@@ -92,6 +92,8 @@ struct MiniBrowserView: View {
     /// The overview is on its way out for a new page and shows no changes.
     @State private var overviewHoldsCards = false
     @State private var pageFrame: CGRect = .zero
+    /// The overview's + on screen; a new page grows out of it.
+    @State private var newPageButtonFrame: CGRect = .zero
     /// The neighbours sit beside the page while the address bar is swiped.
     @State private var peeking = false
     /// The swipe heads past the last page, towards a new one. Stays set until
@@ -258,6 +260,7 @@ struct MiniBrowserView: View {
                 onOpenPages: openOverview,
                 overviewShown: overviewControls,
                 onNewPage: { openNewPage() },
+                onNewPageButtonFrame: { newPageButtonFrame = $0 },
                 onOpenHistory: openHistory,
                 onCloseAll: { confirmCloseAll = true },
                 onDone: {
@@ -1391,11 +1394,25 @@ private extension MiniBrowserView {
         }
     }
 
-    /// Where a new page starts: beside the deck, as the card after the last.
+    /// Where a new page starts. From the overview: a small card on the + that
+    /// was just pressed, so the page grows out of the button at once, without
+    /// first showing up where its card would sit in the grid. Otherwise (a
+    /// shortcut from a page): beside the deck, as the card after the last.
     private func newPageStartPose() -> PageCardPose? {
         guard screenSize.width > 0, screenSize.height > 0 else { return nil }
         let count = pages.pages.count
         let grid = gridGeometry(count: count)
+        if overviewControls, !newPageButtonFrame.isEmpty {
+            let card = grid.cardSize
+            // A card in the grid's proportions, a little wider than the button.
+            let width = min(card.width, max(newPageButtonFrame.width * 1.6, card.width * 0.45))
+            let height = width * card.height / max(card.width, 1)
+            let center = CGPoint(x: newPageButtonFrame.midX, y: newPageButtonFrame.midY)
+            let margin = PageGridGeometry.sideInset
+            let x = min(max(margin, center.x - width / 2), screenSize.width - margin - width)
+            let y = min(max(pageFrame.minY, center.y - height / 2), screenSize.height - height)
+            return pose(for: CGRect(x: x, y: y, width: width, height: height))
+        }
         // Where its card goes in the grid: after the last one.
         return pose(for: grid.frame(index: max(0, count - 1), scroll: gridScroll.offset))
     }
@@ -1432,10 +1449,11 @@ private extension MiniBrowserView {
             pageFloats = true
         }
         Task { @MainActor in
-            // On screen where it starts, before it moves.
-            try? await Task.sleep(for: .milliseconds(30))
+            // One frame where it starts, so the growth has a start to come
+            // from; then it moves straight away.
+            try? await Task.sleep(for: .milliseconds(16))
             guard epoch == transitionEpoch else { return }
-            withAnimation(.spring(duration: 0.42, bounce: 0)) {
+            withAnimation(.spring(duration: 0.38, bounce: 0)) {
                 pagePose = PageCardPose(x: 0, y: 0, scale: 1, corner: start.corner)
             } completion: {
                 guard epoch == transitionEpoch else { return }

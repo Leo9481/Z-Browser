@@ -174,10 +174,15 @@ struct EssentialsPanel: View {
             rowSquares(count: rows.count)
         }
         .padding(EssentialsLayout.padding)
-        .background(
-            RoundedRectangle(cornerRadius: EssentialsLayout.cornerRadius, style: .continuous)
-                .fill(Palette.ink(scheme).opacity(scheme == .dark ? 0.10 : 0.06))
-        )
+        // It hovers over the cards, which scroll under it: frosted, with the
+        // same tint as before on top, and a soft shadow to lift it off them.
+        .background {
+            let shape = RoundedRectangle(cornerRadius: EssentialsLayout.cornerRadius, style: .continuous)
+            shape
+                .fill(.regularMaterial)
+                .overlay(shape.fill(Palette.ink(scheme).opacity(scheme == .dark ? 0.10 : 0.06)))
+                .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.12), radius: 12, y: 4)
+        }
         .padding(.horizontal, PageGridGeometry.sideInset)
         .onChange(of: rows.count) { _, count in
             // A row that went away (an essential removed) leaves the last one up.

@@ -162,11 +162,12 @@ struct PageGridGeometry: Equatable {
     }
 
     /// The scroll that puts this card's row in the middle of the space between
-    /// the status bar and the buttons, as far as the grid allows.
+    /// the status bar (or the pinned Essentials bar under it) and the
+    /// buttons, as far as the grid allows.
     func scroll(showing index: Int) -> CGFloat {
         guard count > 0 else { return 0 }
         let card = frame(index: min(max(0, index), count - 1), scroll: 0)
-        let visibleMiddle = (topInset + (screen.height - bottomClearance)) / 2
+        let visibleMiddle = (topInset + essentialsHeight + (screen.height - bottomClearance)) / 2
         return clamped(card.midY - visibleMiddle)
     }
 
@@ -460,22 +461,23 @@ struct OpenPagesOverview: View {
                 backdrop
                     .ignoresSafeArea()
 
-                if essentialsShown {
-                    // Above the cards, and scrolling with them.
-                    EssentialsPanel(pages: pages, width: proxy.size.width, onOpen: onOpenEssential)
-                        .padding(.top, topInset + PageGridGeometry.topGap)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .offset(y: -scroll)
-                        .opacity(Double(reveal))
-                        .allowsHitTesting(reveal > 0.99)
-                }
-
                 if pages.pages.isEmpty {
                     emptyState
                         .padding(.bottom, bottomClearance)
                         .opacity(Double(reveal))
                 } else {
                     cards(grid)
+                }
+
+                if essentialsShown {
+                    // Pinned at the top, over the cards, which scroll under it.
+                    // A card growing into its page passes over the bar's
+                    // place: the bar fades out of its way.
+                    EssentialsPanel(pages: pages, width: proxy.size.width, onOpen: onOpenEssential)
+                        .padding(.top, topInset + PageGridGeometry.topGap)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .opacity(Double(reveal) * (expandingCardID == nil ? 1 : Double(max(0, 1 - expansion * 3))))
+                        .allowsHitTesting(reveal > 0.99 && expandingCardID == nil)
                 }
             }
             // A card let go of anywhere else stays where it was moved to.
@@ -598,7 +600,8 @@ struct OpenPagesOverview: View {
     private func dragHover(atY y: CGFloat, in grid: PageGridGeometry) {
         guard draggingID != nil else { return }
         let zone: CGFloat = 110
-        let top = topInset + zone
+        // Below the pinned Essentials bar, the grid's visible top.
+        let top = topInset + grid.essentialsHeight + zone
         let bottom = grid.screen.height - bottomClearance - zone
         let depth: CGFloat
         if y < top {
@@ -648,9 +651,9 @@ struct OpenPagesOverview: View {
 
     private func chooseAxis(for value: DragGesture.Value, in grid: PageGridGeometry) {
         // The Essentials bar pages its own rows: a drag that starts on it
-        // leaves the grid where it is.
+        // leaves the grid where it is. It stays put while the grid scrolls.
         if essentialsShown {
-            let top = topInset + PageGridGeometry.topGap - scroll
+            let top = topInset + PageGridGeometry.topGap
             if (top...(top + EssentialsLayout.barHeight)).contains(value.startLocation.y) {
                 dragAxis = .ignored
                 return
@@ -709,7 +712,9 @@ struct OpenPagesOverview: View {
                     screen: grid.screen,
                     count: pages.pages.filter { $0.id != excluded }.count,
                     topInset: grid.topInset,
-                    bottomClearance: grid.bottomClearance
+                    bottomClearance: grid.bottomClearance,
+                    essentialsHeight: grid.essentialsHeight,
+                    fold: grid.fold
                 )
                 return 0...now.maxScroll
             }
