@@ -6,6 +6,44 @@ Z-Browser is a private iOS browser that stays in sync with [Zen Browser](https:/
 
 There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and you sign and sideload it yourself. See [Installing](#installing).
 
+## A look around
+
+### Your Zen, on the phone
+
+This part comes from Z-Sync and works the same: Z-Browser syncs your **spaces, tabs and essentials** with Zen Browser over Firefox Sync. Sign in with your Mozilla account and your Zen spaces show up on the phone, each with its tabs, and you can open any of them in the browser.
+
+<img src=".github/assets/spaces.png" alt="Zen spaces synced to the phone" width="512">
+
+*Screenshot from Z-Sync, which shares this part. Z-Sync also has an Android app; Z-Browser is iOS only.*
+
+### Essentials and the tab overview
+
+The tab overview has Safari-size cards you can drag to rearrange, with separate Private and normal sections. Above them sits the **Essentials** bar: the browser's own pinned sites, separate from Zen's. Tap a tile to open its page, use ⟳ to put it back to its saved address, and they all reset when you quit the app. Up to 20 fit, four to a row on iPhone and more on iPad, paging row by row.
+
+<img src=".github/assets/z-browser/essentials.webp" alt="Tab overview with the Essentials bar above two tab cards" width="300">
+
+### Browser-only VPN
+
+WireGuard servers grouped into profiles, for example one per country. The servers in the profile in use are tried in order: if one stops answering, the next takes over, and if none answers the VPN turns off and tells you. Only Z-Browser's pages go through the VPN; the rest of the phone doesn't. Configs stay on the device, in the Keychain.
+
+<img src=".github/assets/z-browser/vpn.webp" alt="Browser VPN settings with two profiles of three servers each" width="300">
+
+### The page menu
+
+The ☰ button in the address bar opens everything for the current page:
+- **Translate page**, **Dark mode for websites** (with a per-site switch), **Copy Link**, **Reader**, **Request Desktop Site** and **Page Zoom**.
+- **Browsing History**, **Downloads** and **Add to Home Screen**.
+- **Site Settings** for this site's blocking switches, and the **VPN** profile switch.
+- The row at the bottom: **Find** on the page, **Share**, **Open** in another browser, **Send** to your computer, and **Pin** to Essentials.
+
+<img src=".github/assets/z-browser/menu.webp" alt="The page menu open over a web page" width="300">
+
+### Share from any app
+
+This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In Z-Browser, sharing a link from another app gives you two choices: **Open in Z-Browser**, or **Send to device** to send it to Firefox or Zen on your computer.
+
+<img src=".github/assets/z-browser/share.webp" alt="Share sheet with Open in Z-Browser and Send to device" width="300">
+
 ## What it does that most browsers don't
 
 **Privacy and blocking**
@@ -18,14 +56,14 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 **Your Zen, on the phone**
 - **Firefox Sync** for Zen spaces, tabs and essentials, inherited from Z-Sync.
 - **Send to Device.** Send a page to Firefox or Zen on your computer, and receive tabs sent from them.
-- **Share into Z-Browser** from any app.
+- **Share from any app:** open a link in Z-Browser, or send it to your computer.
 
 **Browsing**
 - **Essentials:** the browser's own pinned sites, in a bar at the top of the tab overview. A tile opens its page, ⟳ puts it back to its saved address, and they reset when the app quits. Up to 20, paging row by row.
 - **Safari-style tab overview** that you can rearrange by dragging, with live animations that follow the display's refresh rate.
 - **Add to Home Screen** as a fullscreen web app, without Apple's browser entitlement, through a Web Clip profile.
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
-- **iPhone Duo ready.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold.
+- **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. This is built from Apple's iOS 27.1 layout APIs but hasn't been tried on a real iPhone Duo: there was no device to test it on, so how it behaves around the fold is untested. The rest of the app runs the same on any iPhone.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.
 - **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser.
 - **Downloads panel**, with a default save folder you choose in Files.
@@ -33,11 +71,138 @@ There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and
 
 ## Installing
 
-1. Open the latest successful run of **iOS unsigned IPA** in [Actions](../../actions) and download `ZenCompanion-unsigned-<sha>.ipa`.
-2. Sign and install it with a sideloading signer.
-3. If your signer offers an option like *Fix Files import (App ID)*, turn it on. Without it, iOS won't let the app open files or folders you pick in Files, so custom download folders and adding VPN configs from Files won't work.
+Z-Browser isn't on the App Store. Releases are unsigned `.ipa` files, so you sign and install them yourself with a sideloading tool (see [Sideloading](#sideloading)).
+
+1. Download `Z-Browser-<version>-unsigned.ipa` from the latest [release](../../releases/latest). Newer, untested builds are in [Actions](../../actions) under **iOS unsigned IPA**.
+2. Sign and install it with a sideloading tool. [Sideloading](#sideloading) walks through every step with FlareStore, from getting a certificate to updating.
 
 The app needs iOS 17 or later. CI builds with Xcode 27.1.
+
+## Sideloading
+
+This is a complete walkthrough for installing Z-Browser with **FlareStore**, starting from nothing. It takes about 15 minutes the first time. Updates later take a minute.
+
+### What sideloading is
+
+iOS only runs apps that are signed with an Apple certificate. App Store apps are signed by Apple. Apps from anywhere else, like Z-Browser, have to be signed by you with a **certificate** that Apple issued for your device. That's sideloading. It doesn't need a jailbreak and doesn't change anything on your device.
+
+A certificate has two files, plus usually a password:
+- **`.p12`**: the signing identity. It tells iOS who signed the app.
+- **`.mobileprovision`**: the provisioning profile. It lists which devices (by **UDID**) may run apps signed with that certificate, and which capabilities those apps may use.
+
+### What FlareStore is
+
+[FlareStore](https://flarestore.app) is a sideloading service with three parts:
+- **A certificate store** ([flarestore.vip](https://flarestore.vip)), where you buy a certificate registered to your device.
+- **A web signer** ([flarestore.app/signer](https://flarestore.app/signer/)), which signs an `.ipa` in the browser.
+- **The FlareStore app**, an on-device app store and signer. Once it's installed, you import, sign and install apps directly on your iPhone or iPad, with no computer.
+
+Other signers (SideStore, AltStore, Sideloadly, ESign and similar) also work, with the same two settings under similar names (see [step 6](#step-6-sign-z-browser-with-the-two-required-settings)).
+
+### Step 1: Get your device's UDID
+
+The UDID (Unique Device Identifier) is the ID Apple uses to register your device to a certificate. You need it before buying, and you only do this once per device.
+
+1. On the iPhone or iPad you'll install Z-Browser on, open **Safari** and go to [flarestore.app/udid](https://flarestore.app/udid/) (the FlareStore **UDID Grabber**).
+2. Tap **iPhone • iPad • iPod**.
+3. Tap **Tap to Install Profile**, and allow the download when Safari asks.
+4. Open **Settings → General → VPN & Device Management**.
+5. Tap the **FlareStore UDID Grabber** profile, then tap **Install** in the top right and **Install** again to confirm. Enter your passcode if asked.
+6. Safari opens again and shows your UDID. Copy it and keep it somewhere safe.
+
+The profile is only used to read the UDID. It doesn't change any settings.
+
+### Step 2: Buy a certificate
+
+1. Go to [flarestore.vip](https://flarestore.vip).
+2. Choose a plan. Each plan is a one-time payment that covers **one device for one year**, with no subscription. At the time of writing (November 2026) the plans are:
+
+   | Plan | Certificate | Choose it if |
+   | --- | --- | --- |
+   | Basic | PPQ Distribution | You want the cheapest option. It's enough for Z-Browser. |
+   | Standard | PPQ JIT / Development | You also want emulators, which need JIT. |
+   | Pro | PPQLess Distribution | You want the most private and most stable option. |
+   | Premium | PPQLess + PPQ JIT | You want both. |
+
+   Z-Browser doesn't need JIT, so **Basic** or **Pro** is enough. *PPQLess* means the certificate doesn't report to Apple which apps you install and open, which FlareStore says also makes it less likely to be revoked.
+3. Pay at checkout. You'll get a receipt email from Stripe, and the page sends you to the **redemption page**.
+4. Paste the **UDID from step 1** and confirm. **Double-check it: registering a UDID can't be undone, and a certificate can't be moved to another device later.** If you're buying for someone else, use the UDID of *their* device.
+5. Download your certificate files: the **`.p12`**, the **`.mobileprovision`** and the **p12 password**. Save them in the Files app (for example in **On My iPhone**), and keep a copy somewhere safe.
+
+If you closed the page before redeeming, go back to [flarestore.vip](https://flarestore.vip) and use **Claim With Receipt** with the receipt number from the email. To download your files again later, use **Check Existing Order** with your UDID.
+
+You can check a certificate's status and expiry date at any time with FlareStore's certificate checker.
+
+### Step 3: Install the FlareStore app
+
+The FlareStore app has to be signed with your certificate too.
+
+1. On your iPhone or iPad, open [flarestore.app/app](https://flarestore.app/app/) in Safari.
+2. Choose **iPhone & iPad (iOS / iPadOS)**.
+3. Upload your **`.p12`** and **`.mobileprovision`**, enter the **p12 password**, and sign.
+4. When Safari asks something like *"localhost.flarestore.vip would like to install FlareStore"*, tap **Install**. Go to the Home Screen and wait for FlareStore to finish installing.
+5. Open FlareStore.
+   - If iOS says **Untrusted Developer**, go to **Settings → General → VPN & Device Management**, tap the certificate's profile and trust it.
+   - If iOS says **Developer Mode is required** (this happens with JIT / Development certificates), turn it on in **Settings → Privacy & Security → Developer Mode**. The device restarts; confirm **Turn On** afterwards.
+
+If the install prompt never appears or you get a domain lookup error, an ad blocker, VPN or DNS filter is probably blocking `*.flarestore.vip` or `localhost.flarestore.vip`. Allow those domains, or switch the system-wide blocker off while installing. Z-Browser's own VPN and blocker only affect pages inside Z-Browser, so they never get in the way.
+
+### Step 4: Add your certificate to FlareStore
+
+If you installed FlareStore with the web signer in step 3, it usually imports the certificate by itself. Check under **Settings → Certificates** in FlareStore. If it's missing:
+
+1. In FlareStore, go to **Settings → Certificates → Add Certificate**.
+2. Pick your **`.p12`** and **`.mobileprovision`** from Files.
+3. Enter the **p12 password**.
+
+### Step 5: Download Z-Browser and import it
+
+1. On your iPhone or iPad, open the [latest release](../../releases/latest) and download **`Z-Browser-<version>-unsigned.ipa`**. Safari saves it to **Downloads** in Files.
+2. In FlareStore, go to the home page, tap **+ Import**, and choose the `.ipa`. You can also open the `.ipa` in Files and share it to FlareStore.
+3. Z-Browser appears in FlareStore's **Library** tab.
+
+### Step 6: Sign Z-Browser with the two required settings
+
+1. In **Library**, tap Z-Browser.
+2. Tap **Edit** before signing, so you can change the signing settings.
+3. In the **Capabilities** section, tick **Document Browser**.
+4. In the **Signing options** section, turn on **Fix Files import (App ID)**.
+5. Leave the Bundle ID, name and the rest as they are. Keeping the same Bundle ID is what lets future updates install over the old version and keep your data.
+6. Make sure your certificate is selected, then tap **Sign**.
+
+**Why these two settings matter.** Z-Browser opens files and folders you pick in the Files app: a custom download folder, VPN configs added from Files, and backups you import. iOS only hands a picked file or folder back to an app that is signed for it.
+- **Document Browser** gives Z-Browser the capability to browse and open documents from Files.
+- **Fix Files import (App ID)** corrects the app ID Z-Browser is signed with, which iOS checks before it hands the picked file or folder back. Without it, the file picker opens, but tapping **Open** does nothing.
+
+Without them, Z-Browser still works, but those features don't. Saving downloads to Z-Browser's own folder works either way.
+
+### Step 7: Install
+
+1. When signing finishes, tap **Install**.
+2. Accept the prompt (*"Open this page in iTunes"* or *"localhost.flarestore.vip would like to install..."*).
+3. Go to the Home Screen. Z-Browser appears there once it finishes installing.
+4. Open Z-Browser. If iOS asks you to trust the developer, do the same as in step 3.
+
+### Updating to a new version
+
+1. **Back up first.** In Z-Browser, open **Settings → Backup** and export a backup. Set a password if you want sign-ins, VPN configs, cookies and private tabs included.
+2. Download the new `.ipa` from [Releases](../../releases), then import it into FlareStore and sign it exactly as in steps 5 and 6, with **Document Browser** and **Fix Files import (App ID)** on again.
+3. Install it. With the same certificate and Bundle ID, it replaces the old version and keeps all your data.
+
+Don't delete Z-Browser before updating: deleting the app deletes its data.
+
+### Troubleshooting
+
+- **The Files picker opens but "Open" does nothing:** re-sign with **Document Browser** and **Fix Files import (App ID)** on (step 6), then install again. Your data stays.
+- **Z-Browser or FlareStore suddenly won't open:** the certificate may have expired (after one year) or been revoked by Apple. Check it with FlareStore's certificate checker. With a new certificate, re-sign and reinstall; your data stays as long as you don't delete the app.
+- **The install prompt doesn't appear:** allow `*.flarestore.vip` and `localhost.flarestore.vip` in any system-wide ad blocker, VPN or DNS filter (step 3).
+- **"Unable to install" right after signing:** check that the certificate is registered to *this* device's UDID. A certificate bought for another device won't install here.
+- **New device:** certificates can't be moved. A new iPhone or iPad needs its own certificate. iOS updates, restores and resets keep the same UDID, so they don't.
+
+### Limits of sideloading
+
+- **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen works anyway, from the ☰ menu.
+- **Certificate expiry:** your apps keep working for the certificate's whole year. After that, buy a new one and re-sign.
 
 ## Repo
 
