@@ -746,7 +746,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .font(.system(size: 16, weight: .semibold))
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "Translate page")
+                Text("Translate page")
                     .zenFont(16, weight: .medium, design: .rounded)
                 if let note = translationNote {
                     Text(verbatim: note)
@@ -777,7 +777,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
     private var translationNote: String? {
         switch model.translation {
-        case .sameLanguage: return "This page is already in your language."
+        case .sameLanguage: return String(localized: "This page is already in your language.")
         case .failed(let message): return message
         default: return nil
         }
@@ -793,7 +793,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
             Image(systemName: "moon")
                 .font(.system(size: 16, weight: .semibold))
                 .frame(width: 24)
-            Text(verbatim: "Dark mode for websites")
+            Text("Dark mode for websites")
                 .zenFont(16, weight: .medium, design: .rounded)
                 .lineLimit(2)
             Spacer(minLength: 8)
@@ -820,7 +820,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 Image(systemName: "globe")
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 24)
-                Text(verbatim: "On for \(MiniBrowserTopBar.domain(of: model.effectiveURL))")
+                Text("On for \(MiniBrowserTopBar.domain(of: model.effectiveURL))")
                     .zenFont(16, weight: .medium, design: .rounded)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -876,7 +876,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 24)
                     .foregroundStyle(Color.primary)
-                Text(verbatim: "Downloads")
+                Text("Downloads")
                     .zenFont(16, weight: .medium, design: .rounded)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 0)
@@ -1078,7 +1078,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 if current == nil {
                     Label("Off", systemImage: "checkmark")
                 } else {
-                    Text(verbatim: "Off")
+                    Text("Off")
                 }
             }
             ForEach(vpn.usableProfiles) { profile in
@@ -1098,7 +1098,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     .font(.system(size: 16, weight: .semibold))
                     .frame(width: 24)
                     .foregroundStyle(Color.primary)
-                Text(verbatim: "VPN")
+                Text("VPN")
                     .zenFont(16, weight: .medium, design: .rounded)
                     .foregroundStyle(Color.primary)
                 Spacer(minLength: 8)

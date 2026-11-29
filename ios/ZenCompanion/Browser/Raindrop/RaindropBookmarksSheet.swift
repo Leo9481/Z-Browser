@@ -18,9 +18,9 @@ struct RaindropBookmarksSheet: View {
                         Image(systemName: "cloud")
                             .font(.system(size: 34, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Text(verbatim: "Raindrop isn't connected")
+                        Text("Raindrop isn't connected")
                             .font(.headline)
-                        Text(verbatim: "Add your Raindrop test token in Settings → Raindrop.")
+                        Text("Add your Raindrop test token in Settings → Raindrop.")
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.secondary)
                     }
@@ -86,7 +86,7 @@ private struct RaindropFolderList: View {
                     } else if let error {
                         Text(verbatim: error).foregroundStyle(.red)
                     } else if finished && items.isEmpty {
-                        Text(verbatim: "No bookmarks here").foregroundStyle(.secondary)
+                        Text("No bookmarks here").foregroundStyle(.secondary)
                     }
                 }
             }

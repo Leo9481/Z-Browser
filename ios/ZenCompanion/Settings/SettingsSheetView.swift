@@ -816,7 +816,7 @@ private struct BackupSettingsPage: View {
                         SettingsHairline(scheme: scheme)
                         Button {
                             backup.setPassword(nil)
-                            message = "Password removed. Backups from now on leave out the locked data."
+                            message = String(localized: "Password removed. Backups from now on leave out the locked data.")
                         } label: {
                             SettingsRow(title: "Remove password", systemImage: "lock.slash", scheme: scheme, color: .red) { EmptyView() }
                         }
@@ -891,13 +891,13 @@ private struct BackupSettingsPage: View {
                     .foregroundStyle(.orange)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if let last = backup.lastBackup {
-                Text(verbatim: "Last backup: \(last.formatted(date: .abbreviated, time: .shortened))")
+                Text("Last backup: \(last.formatted(date: .abbreviated, time: .shortened))")
                     .zenFont(14, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.7))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text(verbatim: "A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
+            Text("A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -908,7 +908,7 @@ private struct BackupSettingsPage: View {
             Button("Save") { savePassword() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: "At least 8 characters. Keep it somewhere safe: without it, the locked part of a backup can\u{2019}t be opened.")
+            Text("At least 8 characters. Keep it somewhere safe: without it, the locked part of a backup can\u{2019}t be opened.")
         }
         .alert(
             "Restore this backup?",
@@ -933,21 +933,21 @@ private struct BackupSettingsPage: View {
                 exit(0)
             }
         } message: {
-            Text(verbatim: "Z-Browser closes now so everything starts with the restored settings. Open it again from the Home Screen.")
+            Text("Z-Browser closes now so everything starts with the restored settings. Open it again from the Home Screen.")
         }
     }
 
     private func savePassword() {
         guard newPassword.count >= 8 else {
-            message = "The password needs at least 8 characters. Nothing was changed."
+            message = String(localized: "The password needs at least 8 characters. Nothing was changed.")
             return
         }
         guard newPassword == confirmPassword else {
-            message = "The two passwords don\u{2019}t match. Nothing was changed."
+            message = String(localized: "The two passwords don\u{2019}t match. Nothing was changed.")
             return
         }
         backup.setPassword(newPassword)
-        message = "Password set. Backups from now on include the locked data."
+        message = String(localized: "Password set. Backups from now on include the locked data.")
     }
 
     private func restore(_ file: BackupFile, password: String?) {
@@ -977,7 +977,7 @@ private struct BackupSettingsPage: View {
         let locked = file.vault == nil
             ? ""
             : "\n\nIt has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too."
-        return "From \(date): \(settings) settings\(permissions) and \(tabs).\(locked)\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again."
+        return String(localized: "From \(date): \(settings) settings\(permissions) and \(tabs).\(locked)\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again.")
     }
 }
 
@@ -1042,7 +1042,7 @@ private struct DownloadsSettingsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text(verbatim: "If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.\n\nIf Files\u{2019} Open button does nothing when you choose a folder, iOS doesn\u{2019}t trust how this copy of the app was signed. This happens with sideloaded apps. Re-sign it with your signer\u{2019}s fix for Files access (in FlareStore: \u{201C}Fix Files import (App ID)\u{201D}), then install it again. Until then, Ask every time works: the save screen opens in the folder you used last, so it\u{2019}s one tap on Save.")
+            Text("If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.\n\nIf Files\u{2019} Open button does nothing when you choose a folder, iOS doesn\u{2019}t trust how this copy of the app was signed. This happens with sideloaded apps. Re-sign it with your signer\u{2019}s fix for Files access (in FlareStore: \u{201C}Fix Files import (App ID)\u{201D}), then install it again. Until then, Ask every time works: the save screen opens in the folder you used last, so it\u{2019}s one tap on Save.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1051,7 +1051,7 @@ private struct DownloadsSettingsPage: View {
             guard now else { return }
             picking = false
             folder.presentPicker { kept in
-                if !kept { error = "Couldn\u{2019}t keep access to that folder. Try another one." }
+                if !kept { error = String(localized: "Couldn\u{2019}t keep access to that folder. Try another one.") }
             }
         }
     }
@@ -1134,7 +1134,7 @@ private struct BrowserVPNSettingsPage: View {
                 .liftCard(scheme)
             }
 
-            Text(verbatim: "A profile is a set of servers for one purpose, like \u{201C}Fast\u{201D} with nearby servers for low latency, or one for each country you want to browse from. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser\u{2019}s menu.\n\nOnly Z-Browser\u{2019}s pages go through the VPN; the rest of the phone doesn\u{2019}t. The configs stay on this phone, in the Keychain.")
+            Text("A profile is a set of servers for one purpose, like \u{201C}Fast\u{201D} with nearby servers for low latency, or one for each country you want to browse from. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser\u{2019}s menu.\n\nOnly Z-Browser\u{2019}s pages go through the VPN; the rest of the phone doesn\u{2019}t. The configs stay on this phone, in the Keychain.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1144,7 +1144,7 @@ private struct BrowserVPNSettingsPage: View {
             Button("Add") { vpn.addProfile(name: newName) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: "Add its servers next: tap the profile.")
+            Text("Add its servers next: tap the profile.")
         }
     }
 
@@ -1153,8 +1153,8 @@ private struct BrowserVPNSettingsPage: View {
         if profile.servers.isEmpty { return "Add servers to \u{201C}\(profile.name)\u{201D} first" }
         switch vpn.status {
         case .off: return vpn.isEnabled ? "Starting\u{2026}" : "Off"
-        case .connecting(let name): return "\(profile.name): connecting to \(name)\u{2026}"
-        case .connected(let name): return "\(profile.name): connected via \(name)"
+        case .connecting(let name): return String(localized: "\(profile.name): connecting to \(name)\u{2026}")
+        case .connected(let name): return String(localized: "\(profile.name): connected via \(name)")
         }
     }
 
@@ -1172,7 +1172,7 @@ private struct BrowserVPNSettingsPage: View {
             }
             .buttonStyle(.plain)
             .disabled(profile.servers.isEmpty)
-            .accessibilityLabel(Text(verbatim: "Use \(profile.name)"))
+            .accessibilityLabel(Text("Use \(profile.name)"))
 
             NavigationLink {
                 BrowserVPNProfilePage(profileID: profile.id, scheme: scheme)
@@ -1249,7 +1249,7 @@ private struct BrowserVPNProfilePage: View {
                     add(config, source: "QR code")
                 }
                 .ignoresSafeArea()
-                .navigationTitle(Text(verbatim: "Scan the config\u{2019}s QR code"))
+                .navigationTitle(Text("Scan the config\u{2019}s QR code"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -1297,7 +1297,7 @@ private struct BrowserVPNProfilePage: View {
                     serverRow(server, index: index, count: profile.servers.count)
                 }
                 if profile.servers.isEmpty {
-                    Text(verbatim: "No servers yet. Add Proton VPN\u{2019}s WireGuard configs (.conf files from account.protonvpn.com \u{2192} Downloads \u{2192} WireGuard). Add two or three, so one can take over when another stops answering.")
+                    Text("No servers yet. Add Proton VPN\u{2019}s WireGuard configs (.conf files from account.protonvpn.com \u{2192} Downloads \u{2192} WireGuard). Add two or three, so one can take over when another stops answering.")
                         .zenFont(14, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.65))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1416,7 +1416,7 @@ private struct BrowserVPNProfilePage: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-                error = "Couldn\u{2019}t read \(url.lastPathComponent)."
+                error = String(localized: "Couldn\u{2019}t read \(url.lastPathComponent).")
                 continue
             }
             if let problem = vpn.addServer(to: profileID, name: url.deletingPathExtension().lastPathComponent, config: text) {
@@ -1429,7 +1429,7 @@ private struct BrowserVPNProfilePage: View {
         error = nil
         notice = nil
         guard let text = UIPasteboard.general.string else {
-            error = "The clipboard is empty."
+            error = String(localized: "The clipboard is empty.")
             return
         }
         add(text, source: "clipboard")
@@ -1444,7 +1444,7 @@ private struct BrowserVPNProfilePage: View {
         if let problem = vpn.addServer(to: profileID, name: name, config: config) {
             error = problem
         } else {
-            notice = "Added \u{201C}\(name)\u{201D} from the \(source). Rename it from its \u{22EF} menu if you like."
+            notice = String(localized: "Added \u{201C}\(name)\u{201D} from the \(source). Rename it from its \u{22EF} menu if you like.")
         }
     }
 
@@ -1452,11 +1452,11 @@ private struct BrowserVPNProfilePage: View {
         error = nil
         notice = nil
         guard let data = try? await item.loadTransferable(type: Data.self) else {
-            error = "Couldn\u{2019}t open that picture."
+            error = String(localized: "Couldn\u{2019}t open that picture.")
             return
         }
         guard let config = VPNConfigQR.config(inImage: data) else {
-            error = "No WireGuard QR code in that picture."
+            error = String(localized: "No WireGuard QR code in that picture.")
             return
         }
         add(config, source: "screenshot")
@@ -1513,11 +1513,11 @@ private struct RaindropSettingsPage: View {
                 .task { await raindrop.refreshCollections() }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(verbatim: "Paste a test token from your own Raindrop app. It stays on this phone, in the Keychain.")
+                    Text("Paste a test token from your own Raindrop app. It stays on this phone, in the Keychain.")
                         .zenFont(15, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.75))
                     SecureField(text: $token) {
-                        Text(verbatim: "Test token")
+                        Text("Test token")
                     }
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -1535,7 +1535,7 @@ private struct RaindropSettingsPage: View {
                             if checking {
                                 ProgressView().tint(Palette.paper(scheme))
                             } else {
-                                Text(verbatim: "Connect")
+                                Text("Connect")
                                     .zenFont(17, weight: .semibold, design: .rounded)
                             }
                         }
@@ -1641,7 +1641,7 @@ private struct TranslationSettingsPage: View {
                     .liftCard(scheme)
                 }
             } else {
-                Text(verbatim: "Translation needs iOS 18 or later.")
+                Text("Translation needs iOS 18 or later.")
                     .zenFont(15, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                     .frame(maxWidth: .infinity, alignment: .leading)
