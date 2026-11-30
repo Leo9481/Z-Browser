@@ -54,7 +54,8 @@ final class DesktopViewportTests: XCTestCase {
         """, baseURL: site)
 
         var width: Int?
-        for _ in 0..<50 where width != DesktopViewportScript.width {
+        // Up to 15 seconds, as below: it stops as soon as the width is right.
+        for _ in 0..<150 where width != DesktopViewportScript.width {
             try await Task.sleep(for: .milliseconds(100))
             guard !webView.isLoading else { continue }
             width = try? await webView.evaluateJavaScript("window.innerWidth") as? Int
@@ -89,7 +90,9 @@ final class DesktopViewportTests: XCTestCase {
         """, baseURL: site)
 
         var contents: String?
-        for _ in 0..<50 where contents != "width=980" {
+        // Up to 15 seconds: a busy CI machine can take that long to start a
+        // web view. It stops as soon as the tag is rewritten.
+        for _ in 0..<150 where contents != "width=980" {
             try await Task.sleep(for: .milliseconds(100))
             guard !webView.isLoading else { continue }
             contents = try? await webView.evaluateJavaScript(

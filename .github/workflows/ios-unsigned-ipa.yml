@@ -14,10 +14,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The unit tests run on every push to main and on every pull request,
+  # except one that changes only text and images (README, docs,
+  # screenshots): no code changed, so they would test the same thing.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.check.outputs.app }}
+    steps:
+      - name: Check whether the app changed
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          app=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate -q '.[].filename')
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '\.md$|^\.github/assets/|^LICENSE$'; then
+              app=false
+            fi
+          fi
+          echo "Tests run: $app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+  # Two machines side by side: one builds the .ipa, the other runs the unit
+  # tests. One after the other, the tests took two thirds of the time, and
+  # booting their simulator early slowed every other step down instead.
   build:
+    needs: changes
+    name: ${{ matrix.role == 'ipa' && 'build' || 'tests' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        role: ${{ fromJSON(needs.changes.outputs.app == 'true' && '["ipa","tests"]' || '["ipa"]') }}
     # The Xcode 27 image: the iOS 27.1 SDK has the iPhone Duo layout APIs.
     runs-on: xcode-27
     timeout-minutes: 45
+    env:
+      # ipa: the device's engines and the .ipa. tests: the simulator's
+      # engines and the unit tests.
+      ROLE: ${{ matrix.role }}
     defaults:
       run:
         working-directory: ios
@@ -62,16 +100,18 @@ jobs:
           IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         run: |
           set -euo pipefail
-          rustup toolchain install stable --profile minimal --target aarch64-apple-ios --target aarch64-apple-ios-sim
+          # The device's copy for the .ipa, the simulator's for the tests.
+          if [ "$ROLE" = "ipa" ]; then
+            TARGET=aarch64-apple-ios; OUT=adblock
+          else
+            TARGET=aarch64-apple-ios-sim; OUT=adblock-sim
+          fi
+          rustup toolchain install stable --profile minimal --target "$TARGET"
           rustup default stable
-          cargo build --release --target aarch64-apple-ios
-          mkdir -p ../../ios/ZenCompanion/Vendor/adblock
-          cp target/aarch64-apple-ios/release/libzb_adblock.a ../../ios/ZenCompanion/Vendor/adblock/
-          # The simulator's copy, for the unit tests.
-          cargo build --release --target aarch64-apple-ios-sim
-          mkdir -p ../../ios/ZenCompanion/Vendor/adblock-sim
-          cp target/aarch64-apple-ios-sim/release/libzb_adblock.a ../../ios/ZenCompanion/Vendor/adblock-sim/
-          ls -lh ../../ios/ZenCompanion/Vendor/adblock ../../ios/ZenCompanion/Vendor/adblock-sim
+          cargo build --release --target "$TARGET"
+          mkdir -p "../../ios/ZenCompanion/Vendor/$OUT"
+          cp "target/$TARGET/release/libzb_adblock.a" "../../ios/ZenCompanion/Vendor/$OUT/"
+          ls -lh "../../ios/ZenCompanion/Vendor/$OUT"
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -85,23 +125,25 @@ jobs:
           set -euo pipefail
           # go.sum from the pinned versions in go.mod.
           go mod tidy
-          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           export CGO_ENABLED=1 GOOS=ios GOARCH=arm64
-          export CC="$(xcrun --sdk iphoneos -f clang)"
-          export CGO_CFLAGS="-isysroot $SDK -arch arm64 -miphoneos-version-min=17.0"
-          export CGO_LDFLAGS="$CGO_CFLAGS"
-          go build -trimpath -ldflags=-w -buildmode=c-archive -o libzbwg.a .
-          # The simulator's copy, for the unit tests.
-          SIM_SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-          CC="$(xcrun --sdk iphonesimulator -f clang)" \
-          CGO_CFLAGS="-isysroot $SIM_SDK -target arm64-apple-ios17.0-simulator" \
-          CGO_LDFLAGS="-isysroot $SIM_SDK -target arm64-apple-ios17.0-simulator" \
-            go build -trimpath -ldflags=-w -buildmode=c-archive -o sim/libzbwg.a .
-          mkdir -p ../../ios/ZenCompanion/Vendor/wireguard-sim
-          cp sim/libzbwg.a ../../ios/ZenCompanion/Vendor/wireguard-sim/
-          mkdir -p ../../ios/ZenCompanion/Vendor/wireguard
-          cp libzbwg.a ../../ios/ZenCompanion/Vendor/wireguard/
-          ls -lh ../../ios/ZenCompanion/Vendor/wireguard
+          if [ "$ROLE" = "ipa" ]; then
+            SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+            export CC="$(xcrun --sdk iphoneos -f clang)"
+            export CGO_CFLAGS="-isysroot $SDK -arch arm64 -miphoneos-version-min=17.0"
+            export CGO_LDFLAGS="$CGO_CFLAGS"
+            OUT=wireguard
+          else
+            # The simulator's copy, for the unit tests.
+            SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+            export CC="$(xcrun --sdk iphonesimulator -f clang)"
+            export CGO_CFLAGS="-isysroot $SDK -target arm64-apple-ios17.0-simulator"
+            export CGO_LDFLAGS="$CGO_CFLAGS"
+            OUT=wireguard-sim
+          fi
+          go build -trimpath -ldflags=-w -buildmode=c-archive -o "$OUT/libzbwg.a" .
+          mkdir -p "../../ios/ZenCompanion/Vendor/$OUT"
+          cp "$OUT/libzbwg.a" "../../ios/ZenCompanion/Vendor/$OUT/"
+          ls -lh "../../ios/ZenCompanion/Vendor/$OUT"
 
       - name: Build uBlock Origin scriptlets (GPLv3)
         # From a pinned uBO release. A failure leaves scriptlets out of this
@@ -150,6 +192,7 @@ jobs:
         run: xcodegen generate
 
       - name: Build (unsigned, Release, device)
+        if: matrix.role == 'ipa'
         run: |
           set -o pipefail
           xcodebuild build \
@@ -166,6 +209,7 @@ jobs:
           grep -q "\*\* BUILD SUCCEEDED \*\*" "$RUNNER_TEMP/xcodebuild.log"
 
       - name: Package .ipa
+        if: matrix.role == 'ipa'
         run: |
           APP="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/ZenCompanion.app"
           test -d "$APP" || { echo "App bundle not found at $APP"; exit 1; }
@@ -179,6 +223,7 @@ jobs:
           ls -lh "$GITHUB_WORKSPACE"/*.ipa
 
       - name: Upload .ipa artifact
+        if: matrix.role == 'ipa'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.IPA_NAME }}
@@ -186,8 +231,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Last, so a failing test never costs the .ipa: it is already uploaded.
       - name: Run unit tests (iOS Simulator)
+        id: tests
+        if: matrix.role == 'tests'
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -208,8 +254,18 @@ jobs:
             | tee "$RUNNER_TEMP/xcodetest.log" | grep -E "error:|failed|Executed|\*\* TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodetest.log"
 
+      - name: Slowest tests
+        if: always() && matrix.role == 'tests'
+        run: |
+          LOG="$RUNNER_TEMP/xcodetest.log"
+          test -f "$LOG" || exit 0
+          # XCTest: "Test Case '-[Suite test]' passed (1.234 seconds)."
+          grep -E "Test Case '.*' (passed|failed) \([0-9.]+ seconds\)" "$LOG" \
+            | sed -E "s/.*Test Case '-?\[?([^]']*)\]?' (passed|failed) \(([0-9.]+) seconds\).*/\3s \1/" \
+            | sort -rn | head -25 || true
+
       - name: Upload test log on failure
-        if: failure()
+        if: failure() && matrix.role == 'tests'
         uses: actions/upload-artifact@v4
         with:
           name: xcodetest-log
@@ -217,7 +273,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload build log on failure
-        if: failure()
+        if: failure() && matrix.role == 'ipa'
         uses: actions/upload-artifact@v4
         with:
           name: xcodebuild-log
