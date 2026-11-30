@@ -414,6 +414,15 @@ final class MiniBrowserModel {
     /// The system find bar is up. It brings its own field and buttons, so the
     /// browser's bar and dock step aside until it is gone.
     private(set) var findBarShown = false
+    /// The page's video player fills the screen in the browser's own
+    /// fullscreen (YouTube's, see `YouTubeFullscreen`).
+    var videoFullscreen = false
+
+    /// Takes the page's player out of the browser's fullscreen.
+    func exitVideoFullscreen() {
+        guard videoFullscreen else { return }
+        webView?.evaluateJavaScript(YouTubeFullscreen.exitScript, in: nil, in: .page, completionHandler: nil)
+    }
     /// Reading view: the article lifted out of the page, or nil for the page
     /// itself. The script below finds it; a page without an article returns nil.
     private(set) var readerArticle: ReaderArticle?
