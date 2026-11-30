@@ -81,6 +81,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
     var overviewShown = false
     /// Whether a page is open behind the overview, so there is a browser to leave.
     var onNewPage: () -> Void = {}
+    /// Where the overview's + sits on screen: a new page grows out of it.
+    var onNewPageButtonFrame: (CGRect) -> Void = { _ in }
     /// Opens the browser's own history from the overview.
     var onOpenHistory: () -> Void = {}
     var onCloseAll: () -> Void = {}
@@ -399,6 +401,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
             onNewPage()
         }
         .floatingGlassCapsule()
+        // In the same space as the page's own frame, which is the screen's.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { onNewPageButtonFrame($0) }
         .accessibilityLabel(Text("kept.new_page"))
     }
 

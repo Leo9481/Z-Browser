@@ -76,6 +76,20 @@ struct MiniBrowserView: View {
     @State private var gridScroll = GridScrollPosition()
     /// A new page from the deck: its address field waits until it has flown in.
     @State private var holdsNewPageSearch = false
+    /// A new page is flying in but not made yet: making its web view holds
+    /// the main thread, so it waits until the flight has covered the screen.
+    /// Until then the page host shows only the blank surface.
+    /// Its address, and the transition it flies in.
+    @State private var pendingNewPage: PendingNewPage?
+    private var newPageAwaitsOpen: Bool { pendingNewPage != nil }
+    /// The new page's surface is on its way, from this rect (on screen).
+    @State private var newPageFlying = false
+    @State private var newPageFlightStart: CGRect = .zero
+
+    private struct PendingNewPage {
+        let epoch: Int
+        let url: URL?
+    }
     /// A new deck each time the page leaves for it, with the order fresh.
     @State private var deckGeneration = 0
     /// The card growing back into its page, and how far it has got.
@@ -92,6 +106,8 @@ struct MiniBrowserView: View {
     /// The overview is on its way out for a new page and shows no changes.
     @State private var overviewHoldsCards = false
     @State private var pageFrame: CGRect = .zero
+    /// The overview's + on screen; a new page grows out of it.
+    @State private var newPageButtonFrame: CGRect = .zero
     /// The neighbours sit beside the page while the address bar is swiped.
     @State private var peeking = false
     /// The swipe heads past the last page, towards a new one. Stays set until
@@ -258,6 +274,7 @@ struct MiniBrowserView: View {
                 onOpenPages: openOverview,
                 overviewShown: overviewControls,
                 onNewPage: { openNewPage() },
+                onNewPageButtonFrame: { newPageButtonFrame = $0 },
                 onOpenHistory: openHistory,
                 onCloseAll: { confirmCloseAll = true },
                 onDone: {
@@ -352,8 +369,10 @@ struct MiniBrowserView: View {
                                     incognitoNote
                                 }
                             }
+                            // The page under the flight is still the old one.
+                            .opacity(newPageAwaitsOpen ? 0 : 1)
 
-                        if let article = model.readerArticle {
+                        if let article = model.readerArticle, !newPageAwaitsOpen {
                             ReaderView(
                                 article: article,
                                 scheme: scheme,
@@ -456,6 +475,9 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                newPageFlightLayer
+                    .zIndex(5.5)
+
                 chrome
                     // Private pages wear the dark chrome, with the system's
                     // own white for its glyphs; the overview keeps the app's look.
@@ -489,6 +511,16 @@ struct MiniBrowserView: View {
                     }
                 }
                 .ignoresSafeArea()
+            }
+            .onChange(of: transitionEpoch) { _, epoch in
+                // Something else cut the flight short: the page asked for is
+                // still made, at once.
+                if let pending = pendingNewPage, pending.epoch != epoch {
+                    openPendingNewPage()
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { newPageFlying = false }
+                }
             }
             .onChange(of: pageFloats) { _, floats in
                 guard !floats, !privateCoverHolds else { return }
@@ -630,7 +662,9 @@ struct MiniBrowserView: View {
             hiddenCardID: hiddenCardID,
             expandingCardID: expandingCardID,
             expansion: cardExpansion,
-            excludedCardID: overviewHoldsCards ? pages.activeID : nil,
+            // While a new page waits to be made, the active one is still an old
+            // page, whose card stays.
+            excludedCardID: overviewHoldsCards && !newPageAwaitsOpen ? pages.activeID : nil,
             reveal: overviewReveal,
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
@@ -1391,13 +1425,18 @@ private extension MiniBrowserView {
         }
     }
 
-    /// Where a new page starts: beside the deck, as the card after the last.
-    private func newPageStartPose() -> PageCardPose? {
+    /// Where a new page starts, on screen. From the overview: the + itself,
+    /// so the page grows out of the button the moment it is pressed.
+    /// Otherwise (a shortcut from a page): where its card would go in the
+    /// grid, after the last one (asked before the page is made, so the deck
+    /// counts it already).
+    private func newPageStartRect() -> CGRect? {
         guard screenSize.width > 0, screenSize.height > 0 else { return nil }
-        let count = pages.pages.count
-        let grid = gridGeometry(count: count)
-        // Where its card goes in the grid: after the last one.
-        return pose(for: grid.frame(index: max(0, count - 1), scroll: gridScroll.offset))
+        if overviewControls, !newPageButtonFrame.isEmpty {
+            return newPageButtonFrame
+        }
+        let count = pages.pages.count + 1
+        return gridGeometry(count: count).frame(index: count - 1, scroll: gridScroll.offset)
     }
 
     /// A blank sheet comes in from the right and grows to the whole screen.
@@ -1405,6 +1444,8 @@ private extension MiniBrowserView {
     /// cards are covered instead of sliding or fading away under it.
     /// A new page for `url` (a bookmark), or a blank one for a search.
     private func openNewPage(url: URL? = nil) {
+        // A second + while the first page is still on its way: that one is made now.
+        openPendingNewPage()
         transitionEpoch += 1
         let epoch = transitionEpoch
         // A cover held for the page the deck faded in over is not the new page's.
@@ -1412,11 +1453,9 @@ private extension MiniBrowserView {
         pages.releaseSwitchingOrder()
         // The deck stays as it was while it goes: no card joins it on the way out.
         overviewHoldsCards = true
-        holdsNewPageSearch = !reduceMotion
-        pages.open(url: url)
-        guard !reduceMotion, let start = newPageStartPose() else {
+        guard !reduceMotion, let start = newPageStartRect() else {
             // No flight follows: the page change starts the search as usual.
-            holdsNewPageSearch = false
+            pages.open(url: url)
             overviewControls = false
             withAnimation(.easeOut(duration: 0.2)) { overviewReveal = 0 } completion: {
                 guard epoch == transitionEpoch else { return }
@@ -1425,39 +1464,66 @@ private extension MiniBrowserView {
             }
             return
         }
-        var placed = Transaction()
-        placed.disablesAnimations = true
-        withTransaction(placed) {
-            pagePose = start
-            pageFloats = true
-        }
-        Task { @MainActor in
-            // On screen where it starts, before it moves.
-            try? await Task.sleep(for: .milliseconds(30))
+        // Only a blank surface flies, in a layer of its own: the page host
+        // stays where it is. Lifting the page host over the deck, and making
+        // the page's web view, both held the main thread, which kept a grey
+        // card sitting on the + before anything moved. The page is made
+        // once the surface covers the screen.
+        holdsNewPageSearch = true
+        pendingNewPage = PendingNewPage(epoch: epoch, url: url)
+        newPageFlightStart = start
+        // Inserted inside the animation: the surface's transition grows it
+        // from the + in this same frame, with no step in between.
+        withAnimation(.spring(duration: 0.38, bounce: 0)) {
+            newPageFlying = true
+        } completion: {
             guard epoch == transitionEpoch else { return }
-            withAnimation(.spring(duration: 0.42, bounce: 0)) {
-                pagePose = PageCardPose(x: 0, y: 0, scale: 1, corner: start.corner)
-            } completion: {
-                guard epoch == transitionEpoch else { return }
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    pagePose = .identity
-                    pageFloats = false
-                    // The page covers the deck by now; it goes without a trace.
-                    showOverview = false
-                    overviewHoldsCards = false
-                    overviewReveal = 0
-                    overviewControls = false
-                }
-                // Only now: bringing up the keyboard holds the main thread,
-                // and the flight would stop dead in the middle.
-                holdsNewPageSearch = false
-                if url == nil { startNewPageSearch() }
-                withAnimation(.easeOut(duration: 0.22)) { chromeFade = 1 }
+            // The search starts with the page change, as for any new page
+            // (and a bookmark's page just loads). Only now: bringing up the
+            // keyboard holds the main thread too.
+            holdsNewPageSearch = false
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                openPendingNewPage()
+                newPageFlying = false
+                // The surface covers the deck by now; it goes without a trace.
+                showOverview = false
+                overviewHoldsCards = false
+                overviewReveal = 0
+                overviewControls = false
             }
-            withAnimation(.easeOut(duration: 0.1)) { chromeFade = 0 }
+            withAnimation(.easeOut(duration: 0.22)) { chromeFade = 1 }
         }
+        withAnimation(.easeOut(duration: 0.1)) { chromeFade = 0 }
+    }
+
+    /// The new page's surface on its way from the + to the whole screen.
+    private var newPageFlightLayer: some View {
+        GeometryReader { proxy in
+            let origin = proxy.frame(in: .global).origin
+            let start = newPageFlightStart.offsetBy(dx: -origin.x, dy: -origin.y)
+            let end = CGRect(origin: .zero, size: proxy.size)
+            if newPageFlying {
+                ZStack {
+                    defaultBackground
+                    Palette.lift(scheme)
+                }
+                .transition(.modifier(
+                    active: NewPageFlightFrame(rect: start, corner: min(start.width, start.height) / 2),
+                    identity: NewPageFlightFrame(rect: end, corner: DisplayCorners.radius)
+                ))
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+    }
+
+    /// Makes the new page still waiting for its flight to land, if there is one.
+    private func openPendingNewPage() {
+        guard let pending = pendingNewPage else { return }
+        pendingNewPage = nil
+        pages.open(url: pending.url)
     }
 
     /// A swipe started: the neighbours wake and take their places beside the page.
@@ -2046,5 +2112,28 @@ private struct DownloadCapsuleView: View {
                 ? String(localized: "browser.download.failed_name \(capsule.fileName)")
                 : String(localized: "browser.download.failed_many \(capsule.count)")
         }
+    }
+}
+
+/// The new page's surface at one point of its flight: where it is on screen
+/// and how round its corners are. Animatable, so the transition between the
+/// + and the whole screen moves both together.
+private struct NewPageFlightFrame: ViewModifier, Animatable {
+    var rect: CGRect
+    var corner: CGFloat
+
+    var animatableData: AnimatablePair<CGRect.AnimatableData, CGFloat> {
+        get { AnimatablePair(rect.animatableData, corner) }
+        set {
+            rect.animatableData = newValue.first
+            corner = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: max(0, rect.width), height: max(0, rect.height))
+            .clipShape(RoundedRectangle(cornerRadius: max(0, corner), style: .continuous))
+            .position(x: rect.midX, y: rect.midY)
     }
 }
