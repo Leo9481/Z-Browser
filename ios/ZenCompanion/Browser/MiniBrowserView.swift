@@ -205,12 +205,18 @@ struct MiniBrowserView: View {
     /// Out of sight: scrolled away, or the find bar stands in for it, which
     /// would otherwise stack on top of the browser's own bar.
     private var chromeHidden: Bool {
-        barCollapsed || (model.findBarShown && !showOverview) || fullscreenShown
+        barCollapsed || (model.findBarShown && !showOverview) || fullscreenShown || videoFullscreenShown
     }
 
     /// Fullscreen applies to a page on screen, not to the overview.
     private var fullscreenShown: Bool {
         fullscreen && !showOverview && pages.active != nil
+    }
+
+    /// A page's video player in the browser's own fullscreen: no chrome and
+    /// no exit button, the player's own button leaves it.
+    private var videoFullscreenShown: Bool {
+        model.videoFullscreen && !showOverview && pages.active != nil
     }
 
     private var privateChrome: Bool { model.isPrivate && !overviewControls }
@@ -602,8 +608,13 @@ struct MiniBrowserView: View {
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.pinNotice != nil)
             .animation(.spring(response: 0.38, dampingFraction: 0.86), value: downloads.hasCapsuleTasks)
             .animation(barMotion, value: fullscreen)
-            .statusBarHidden(fullscreenShown)
-            .persistentSystemOverlays(fullscreenShown ? .hidden : .automatic)
+            .animation(barMotion, value: videoFullscreenShown)
+            .statusBarHidden(fullscreenShown || videoFullscreenShown)
+            .persistentSystemOverlays(fullscreenShown || videoFullscreenShown ? .hidden : .automatic)
+            // A video in fullscreen may turn the iPhone sideways.
+            .onChange(of: videoFullscreenShown) { _, shown in
+                PageFullscreenOrientation.shared.fullscreenChanged(shown)
+            }
             .animation(.easeInOut(duration: 0.25), value: model.themeColor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -694,7 +705,8 @@ struct MiniBrowserView: View {
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
             essentialsHeight: EssentialsLayout.height(
-                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty
+                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty,
+                topInset: pageFrame.minY
             ),
             // The overview's fold, so the page lands where the card really is.
             fold: gridScroll.fold

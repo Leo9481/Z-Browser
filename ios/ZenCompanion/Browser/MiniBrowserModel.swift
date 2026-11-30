@@ -414,6 +414,9 @@ final class MiniBrowserModel {
     /// The system find bar is up. It brings its own field and buttons, so the
     /// browser's bar and dock step aside until it is gone.
     private(set) var findBarShown = false
+    /// The page's video player fills the screen in the browser's own
+    /// fullscreen (YouTube's, see `YouTubeFullscreen`): no chrome around it.
+    var videoFullscreen = false
     /// Reading view: the article lifted out of the page, or nil for the page
     /// itself. The script below finds it; a page without an article returns nil.
     private(set) var readerArticle: ReaderArticle?
