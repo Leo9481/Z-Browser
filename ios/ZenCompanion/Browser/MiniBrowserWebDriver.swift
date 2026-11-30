@@ -72,6 +72,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var forwardObservation: NSKeyValueObservation?
     private var themeColorObservation: NSKeyValueObservation?
     private var scrollObservation: NSKeyValueObservation?
+    private var fullscreenObservation: NSKeyValueObservation?
     /// For re-basing the scroll origin after the chrome's clearance moves.
     private weak var webView: WKWebView?
     /// Last vertical offset, to read the scroll direction.
@@ -149,6 +150,13 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: BrowserPageShow.handlerName
         )
         BrowserPageShow.addScript(to: configuration.userContentController)
+        // YouTube's own player in fullscreen, not the system's.
+        configuration.userContentController.add(
+            YouTubeFullscreen.Handler(),
+            contentWorld: .page,
+            name: YouTubeFullscreen.handlerName
+        )
+        YouTubeFullscreen.addScript(to: configuration.userContentController)
 
         let webView = MiniBrowserWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = driver
@@ -569,6 +577,15 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
                 DispatchQueue.main.async {
                     self?.readPageColor()
                 }
+            }
+        }
+
+        // A page in fullscreen may turn sideways on an iPhone (see
+        // `PageFullscreenOrientation`).
+        fullscreenObservation = webView.observe(\.fullscreenState, options: [.new]) { webView, _ in
+            let state = webView.fullscreenState
+            DispatchQueue.main.async {
+                PageFullscreenOrientation.shared.fullscreenChanged(state == .enteringFullscreen || state == .inFullscreen)
             }
         }
 
