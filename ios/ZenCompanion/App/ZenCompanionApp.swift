@@ -3,6 +3,9 @@ import UIKit
 
 @main
 struct ZenCompanionApp: App {
+    /// Only for which way the app may turn: a fullscreen page turns sideways.
+    @UIApplicationDelegateAdaptor(ZenAppDelegate.self) private var appDelegate
+
     init() {
         // Before any screen writes preferences: tells an update from a fresh
         // install, so only returning readers get release notes.

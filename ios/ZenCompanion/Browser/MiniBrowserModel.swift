@@ -1413,6 +1413,7 @@ final class MiniBrowserModel {
         // `apply` clears every user script, this one included.
         BrowserGeolocation.addScript(to: controller)
         BrowserPageShow.addScript(to: controller)
+        YouTubeFullscreen.addScript(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,
             injectionTime: .atDocumentStart,
