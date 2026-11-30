@@ -147,17 +147,23 @@ struct EssentialsPanel: View {
 
     var body: some View {
         let rows = rows
-        let tileSize = CGSize(width: EssentialsLayout.tileWidth(width: width), height: EssentialsLayout.tileHeight)
+        let perRow = EssentialsLayout.perRow(width: width)
         HStack(spacing: EssentialsLayout.gap) {
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         HStack(spacing: EssentialsLayout.gap) {
                             ForEach(row.items) { item in
-                                tile(item, size: tileSize)
+                                tile(item)
+                                    // Sized from the scroll itself, so a row is
+                                    // never wider than what shows: a row even a
+                                    // little wider let the paging scroll rest a
+                                    // few points sideways, cutting off the first tile.
+                                    .containerRelativeFrame(.horizontal, count: perRow, spacing: EssentialsLayout.gap)
                             }
                             Spacer(minLength: 0)
                         }
+                        .containerRelativeFrame(.horizontal, alignment: .leading)
                         .frame(height: EssentialsLayout.tileHeight)
                         .id(row.id)
                     }
@@ -214,13 +220,12 @@ struct EssentialsPanel: View {
         .animation(.easeOut(duration: 0.15), value: shownRow)
     }
 
-    private func tile(_ item: BrowserEssential, size: CGSize) -> some View {
+    private func tile(_ item: BrowserEssential) -> some View {
         let page = pages.essentialPage(item.id)
         return EssentialTile(
             item: item,
             page: page,
             isActive: page?.id == pages.activeID,
-            size: size,
             scheme: scheme,
             onOpen: { onOpen(item) },
             onReset: { pages.resetEssential(item.id) },
@@ -239,7 +244,6 @@ private struct EssentialTile: View {
     let item: BrowserEssential
     let page: OpenPage?
     let isActive: Bool
-    let size: CGSize
     let scheme: ColorScheme
     let onOpen: () -> Void
     let onReset: () -> Void
@@ -257,7 +261,9 @@ private struct EssentialTile: View {
                 shape.fill(Palette.lift(scheme))
                 Favicon(urlString: item.url.absoluteString, size: 26)
             }
-            .frame(width: size.width, height: size.height)
+            // As wide as the row gives it; the row sets the width.
+            .frame(maxWidth: .infinity)
+            .frame(height: EssentialsLayout.tileHeight)
             .overlay {
                 // The one open now: the overview's own accent, a ring.
                 if isActive {
