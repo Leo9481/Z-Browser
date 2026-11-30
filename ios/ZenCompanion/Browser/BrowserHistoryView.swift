@@ -1,11 +1,15 @@
 import SwiftUI
+import UIKit
 
 /// The pages opened in this browser, newest first and grouped by day. One card
 /// per day, app colours only, and the list's own swipe to delete an entry.
 struct BrowserHistoryView: View {
     /// Opens the picked page: in the page behind the sheet, or in a new one
-    /// when the overview came up without a page.
-    var onOpen: (BrowserVisit) -> Void
+    /// when the overview came up without a page. Nil in Settings, where there
+    /// is no page to open it in: a row then offers its link instead.
+    var onOpen: ((BrowserVisit) -> Void)?
+    /// Pushed inside another navigation stack (Settings), not a sheet of its own.
+    var embedded = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
@@ -20,24 +24,32 @@ struct BrowserHistoryView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            content
-                .background(Palette.background(scheme).ignoresSafeArea())
-                .navigationTitle(Text("history.title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .searchable(
-                    text: $query,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: Text("history.search")
-                )
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        ToolbarIconButton(systemName: "xmark", accessibilityKey: "common.done") {
-                            dismiss()
+        if embedded {
+            page
+        } else {
+            NavigationStack {
+                page
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            ToolbarIconButton(systemName: "xmark", accessibilityKey: "common.done") {
+                                dismiss()
+                            }
                         }
                     }
-                }
+            }
         }
+    }
+
+    private var page: some View {
+        content
+            .background(Palette.background(scheme).ignoresSafeArea())
+            .navigationTitle(Text("history.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .automatic),
+                prompt: Text("history.search")
+            )
     }
 
     @ViewBuilder
@@ -74,30 +86,34 @@ struct BrowserHistoryView: View {
     }
 
     private func row(_ visit: BrowserVisit) -> some View {
-        Button {
-            onOpen(visit)
-            dismiss()
-        } label: {
-            HStack(spacing: 12) {
-                Favicon(urlString: visit.url, size: 26)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: visit.title.isEmpty ? visit.host : visit.title)
-                        .zenFont(15.5, weight: .medium, design: .rounded)
-                        .foregroundStyle(Palette.ink(scheme))
-                        .lineLimit(1)
-                    Text(verbatim: secondaryText(visit))
-                        .zenFont(12, design: .rounded)
-                        .foregroundStyle(Palette.ink(scheme).opacity(0.4))
-                        .lineLimit(1)
+        Group {
+            if let onOpen {
+                Button {
+                    onOpen(visit)
+                    dismiss()
+                } label: {
+                    rowLabel(visit)
                 }
-                Spacer(minLength: 0)
+                .buttonStyle(PressedButtonStyle())
+            } else {
+                // Nothing to open it in (Settings): a plain row, whose link
+                // the context menu copies.
+                rowLabel(visit)
             }
-            .padding(.vertical, 3)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressedButtonStyle())
         .listRowBackground(Palette.lift(scheme))
         .listRowSeparatorTint(Palette.ink(scheme).opacity(0.12))
+        .contextMenu {
+            Button {
+                UIPasteboard.general.string = visit.url
+            } label: {
+                Label {
+                    Text("browser.copy_link")
+                } icon: {
+                    Image(systemName: "link")
+                }
+            }
+        }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             Button(role: .destructive) {
                 store.remove(visit)
@@ -110,6 +126,25 @@ struct BrowserHistoryView: View {
             }
         }
         .accessibilityHint(Text(verbatim: visit.url))
+    }
+
+    private func rowLabel(_ visit: BrowserVisit) -> some View {
+        HStack(spacing: 12) {
+            Favicon(urlString: visit.url, size: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: visit.title.isEmpty ? visit.host : visit.title)
+                    .zenFont(15.5, weight: .medium, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme))
+                    .lineLimit(1)
+                Text(verbatim: secondaryText(visit))
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.4))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
     }
 
     private func secondaryText(_ visit: BrowserVisit) -> String {

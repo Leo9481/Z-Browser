@@ -461,6 +461,8 @@ struct MiniBrowserView: View {
                         })
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                         .ignoresSafeArea()
+                        // The exit button itself stays reachable to VoiceOver.
+                        .accessibilityHidden(true)
                         .zIndex(6.9)
                 }
 

@@ -1594,6 +1594,28 @@ final class MiniBrowserModel {
         }
     }
 
+    /// The site on screen and its subdomains, as "Forget this site" sees it.
+    var forgettableSite: String? { BrowsingData.site(of: blockingHost) }
+
+    /// Asks with a notice, then removes everything the browser keeps of the
+    /// site on screen (see `BrowsingData.forget`) and reloads the page, now
+    /// signed out.
+    func offerToForgetSite() {
+        guard let site = forgettableSite else { return }
+        showNotice(
+            String(localized: "Remove everything \(site) stored?"),
+            symbol: "trash",
+            actionTitle: String(localized: "Forget")
+        ) { [weak self] in
+            guard let self, let store = webView?.configuration.websiteDataStore else { return }
+            Task { @MainActor in
+                await BrowsingData.forget(site: site, in: store)
+                self.webView?.reload()
+                self.showNotice(String(localized: "Forgot \(site)"), symbol: "checkmark")
+            }
+        }
+    }
+
     /// Bottom toast for the browser itself, same language as the pin notice.
     func showNotice(_ text: String, symbol: String = "exclamationmark.circle") {
         showPinNotice(text, symbol: symbol)

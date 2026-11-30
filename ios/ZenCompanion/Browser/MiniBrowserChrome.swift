@@ -135,10 +135,21 @@ struct MiniBrowserChrome<NavBar: View>: View {
     var body: some View {
         VStack(spacing: MiniBrowserChromeMetrics.rowSpacing) {
             if menuOpen {
-                menuPanel
+                // Its full height when the screen has room; otherwise it
+                // stops short of the status bar and scrolls.
+                ViewThatFits(in: .vertical) {
+                    menuPanel
+                    ScrollView {
+                        menuPanel
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDismissesKeyboard(.immediately)
+                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+                }
                     .frame(maxWidth: .infinity)
-                    .fixedSize(horizontal: false, vertical: true)
                     .floatingGlassPanel(cornerRadius: 26)
+                    .padding(.top, 12)
                     // Grows out of the bar it sits on: quick, and with enough
                     // travel to read as a card unfolding rather than a fade.
                     .transition(
@@ -518,6 +529,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 rowDivider
                 historyRow
                 rowDivider
+                forgetSiteRow
+                rowDivider
                 downloadsRow
                 rowDivider
                 homeScreenRow
@@ -839,6 +852,30 @@ struct MiniBrowserChrome<NavBar: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
+    }
+
+    /// Everything the browser keeps of this site and its subdomains: asks
+    /// first, in a notice, as the menu closes.
+    private var forgetSiteRow: some View {
+        Button {
+            withAnimation(motion) { model.collapseMenu() }
+            model.offerToForgetSite()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "trash")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 24)
+                    .foregroundStyle(Color.primary)
+                Text("Forget this site")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+        .disabled(model.forgettableSite == nil || model.pageError != nil)
     }
 
     /// Add to Home Screen: a Web Clip for the page, installed through Settings
