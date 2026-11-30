@@ -5,12 +5,12 @@ import WebKit
 ///
 /// On an iPhone, YouTube's fullscreen button hands the video to the system
 /// player (`webkitEnterFullscreen`), which has none of YouTube's controls:
-/// captions, quality, audio track, autoplay. WebKit's element fullscreen
-/// isn't there for it on an iPhone either, so the browser makes its own:
-/// the player is laid over the whole page, the chrome and status bar go,
-/// the phone may turn sideways, and YouTube is told its player is in
-/// fullscreen, so it shows its own fullscreen controls. Its own button
-/// leaves it. On YouTube itself only: an embedded player keeps the system's.
+/// captions, quality, audio track, autoplay. The web view supports element
+/// fullscreen, which YouTube uses everywhere else, so this script sends that
+/// request there: YouTube's page goes fullscreen and its own player lays
+/// itself out for it. WebKit's fullscreen has its own way out, so a page
+/// can't get stuck in it. If WebKit refuses, the system player opens as
+/// before.
 enum YouTubeFullscreen {
     static let handlerName = "zbVideoFullscreen"
 
@@ -18,8 +18,8 @@ enum YouTubeFullscreen {
         controller.addUserScript(WKUserScript(
             source: script,
             injectionTime: .atDocumentStart,
-            // A player in a frame can't cover the screen from inside it.
-            forMainFrameOnly: true,
+            // Embedded players live in frames of their own.
+            forMainFrameOnly: false,
             in: .page
         ))
     }
@@ -28,123 +28,60 @@ enum YouTubeFullscreen {
     (function () {
       if (window.__zbYouTubeFullscreen) return;
       window.__zbYouTubeFullscreen = true;
-      if (!/(^|\\.)youtube\\.com$/.test(location.hostname)) return;
+      if (!/(^|\\.)(youtube\\.com|youtube-nocookie\\.com)$/.test(location.hostname)) return;
       var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
-      if (!proto || !(proto.webkitEnterFullscreen || proto.webkitEnterFullScreen)) return;
+      var original = proto && (proto.webkitEnterFullscreen || proto.webkitEnterFullScreen);
+      if (!original) return;
 
-      var CLASS = 'zb-video-fullscreen';
-      var current = null;
+      // What YouTube itself makes fullscreen where it uses the Fullscreen API:
+      // the whole app, so its menus (the ⚙ sheet) still show; in an embed,
+      // the player.
+      function target(video) {
+        return document.querySelector('ytm-app')
+          || document.querySelector('ytd-app')
+          || video.closest('#movie_player, .html5-video-player')
+          || video.parentElement;
+      }
 
-      function post(on, landscape) {
+      function enter() {
+        var video = this;
+        var args = arguments;
+        function fallback() { return original.apply(video, args); }
+        var element = target(video);
+        var request = element && (element.requestFullscreen || element.webkitRequestFullscreen);
+        var enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+        if (!request || !enabled) return fallback();
         try {
-          window.webkit.messageHandlers.\(handlerName).postMessage({ fullscreen: on, landscape: landscape });
-        } catch (e) {}
-      }
-
-      function addStyle() {
-        if (document.getElementById(CLASS + '-style')) return;
-        var style = document.createElement('style');
-        style.id = CLASS + '-style';
-        style.textContent =
-          '.' + CLASS + '{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;' +
-          'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
-          'margin:0!important;padding:0!important;transform:none!important;z-index:2147483000!important;background:#000!important}' +
-          '.' + CLASS + ' video{width:100%!important;height:100%!important;object-fit:contain!important}' +
-          'html.' + CLASS + '-on,html.' + CLASS + '-on body{overflow:hidden!important}' +
-          // YouTube's menus (the gear's sheet, dialogs) stay above the player.
-          'html.' + CLASS + '-on :is(bottom-sheet-container,ytm-bottom-sheet-renderer,.bottom-sheet-container,' +
-          'ytm-menu-popup-renderer,tp-yt-paper-dialog,[role=dialog]){z-index:2147483600!important}';
-        (document.head || document.documentElement).appendChild(style);
-      }
-
-      function playerOf(video) {
-        return video.closest('#player-container-id, #movie_player, .html5-video-player') || video.parentElement || video;
-      }
-
-      function announce() {
-        [document, current || document.documentElement].forEach(function (target) {
-          ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (name) {
-            try { target.dispatchEvent(new Event(name, { bubbles: true })); } catch (e) {}
-          });
-        });
-        window.dispatchEvent(new Event('resize'));
-      }
-
-      // YouTube reads these to know it is in fullscreen.
-      function shim(name, value) {
-        try {
-          var native = Object.getOwnPropertyDescriptor(Document.prototype, name);
-          Object.defineProperty(document, name, {
-            configurable: true,
-            get: function () {
-              if (current) return value();
-              return native && native.get ? native.get.call(document) : undefined;
-            }
+          window.webkit.messageHandlers.\(handlerName).postMessage({
+            landscape: !video.videoHeight || video.videoWidth >= video.videoHeight
           });
         } catch (e) {}
-      }
-      shim('fullscreenElement', function () { return current; });
-      shim('webkitFullscreenElement', function () { return current; });
-      shim('webkitCurrentFullScreenElement', function () { return current; });
-      shim('webkitIsFullScreen', function () { return true; });
-      shim('fullscreen', function () { return true; });
-
-      function enter(video) {
-        if (current) return;
-        addStyle();
-        current = playerOf(video);
-        current.classList.add(CLASS);
-        document.documentElement.classList.add(CLASS + '-on');
-        post(true, !video.videoHeight || video.videoWidth >= video.videoHeight);
-        announce();
+        // Asked at once, inside the tap: WebKit grants fullscreen only to a
+        // request the user's tap started. No timer after it: on an iPhone
+        // the move into fullscreen can take longer than a second, and an
+        // earlier timer opened the system player over it. Only a refusal
+        // falls back.
+        try {
+          var result = request.call(element);
+          if (result && typeof result.catch === 'function') {
+            result.catch(function () { fallback(); });
+          }
+        } catch (e) {
+          return fallback();
+        }
       }
 
-      function exit() {
-        if (!current) return false;
-        current.classList.remove(CLASS);
-        document.documentElement.classList.remove(CLASS + '-on');
-        var was = current;
-        current = null;
-        post(false, true);
-        announce();
-        return was;
-      }
-
-      proto.webkitEnterFullscreen = proto.webkitEnterFullScreen = function () { enter(this); };
-
-      var nativeVideoExit = proto.webkitExitFullscreen;
-      proto.webkitExitFullscreen = proto.webkitExitFullScreen = function () {
-        if (!exit() && nativeVideoExit) return nativeVideoExit.apply(this, arguments);
-      };
-
-      ['exitFullscreen', 'webkitExitFullscreen', 'webkitCancelFullScreen'].forEach(function (name) {
-        var native = document[name];
-        document[name] = function () {
-          if (exit()) return Promise.resolve();
-          return native ? native.apply(document, arguments) : Promise.resolve();
-        };
-      });
-
-      // Leaving the page leaves fullscreen with it.
-      window.addEventListener('pagehide', function () { exit(); });
+      proto.webkitEnterFullscreen = enter;
+      proto.webkitEnterFullScreen = enter;
     })();
     """
 
-    /// The page's player went into or out of the browser's fullscreen.
+    /// The page's word on the video it is about to show fullscreen.
     final class Handler: NSObject, WKScriptMessageHandler {
-        private weak var model: MiniBrowserModel?
-
-        init(model: MiniBrowserModel) {
-            self.model = model
-        }
-
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any] else { return }
-            let on = body["fullscreen"] as? Bool ?? false
-            let landscape = body["landscape"] as? Bool ?? true
+            let landscape = (message.body as? [String: Any])?["landscape"] as? Bool ?? true
             MainActor.assumeIsolated {
-                if on { PageFullscreenOrientation.shared.videoIsLandscape = landscape }
-                model?.videoFullscreen = on
+                PageFullscreenOrientation.shared.videoIsLandscape = landscape
             }
         }
     }
