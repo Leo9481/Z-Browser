@@ -55,8 +55,11 @@ enum YouTubeFullscreen {
           'html.' + ON + ' .' + PLAYER + '{position:fixed!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;' +
             'width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;' +
             'margin:0!important;padding:0!important;transform:none!important;z-index:2147483000!important;background:#000!important}',
-          'html.' + ON + ' .' + PLAYER + ' .html5-video-container{position:absolute!important;top:0!important;left:0!important;' +
-            'width:100%!important;height:100%!important}',
+          // The player and its controls fill the box.
+          'html.' + ON + ' .' + PLAYER + ' :is(#player,#movie_player,.html5-video-player,.html5-video-container,' +
+            '#player-control-container,ytm-custom-control,.player-controls-content){position:absolute!important;' +
+            'top:0!important;left:0!important;width:100%!important;height:100%!important;max-width:none!important;' +
+            'max-height:none!important;margin:0!important;padding:0!important}',
           'html.' + ON + ' .' + PLAYER + ' video{position:absolute!important;top:0!important;left:0!important;' +
             'width:100%!important;height:100%!important;object-fit:contain!important}',
           // The site's own bars, which would sit over the player.
@@ -71,7 +74,11 @@ enum YouTubeFullscreen {
         (document.head || document.documentElement).appendChild(style);
       }
 
+      // On m.youtube the controls sit beside the player, not inside it: the
+      // box that holds both goes fullscreen.
       function playerOf(video) {
+        var holder = document.getElementById('player-container-id');
+        if (holder && holder.contains(video)) return holder;
         return video.closest('#movie_player, .html5-video-player') || video.parentElement || video;
       }
 
@@ -89,8 +96,25 @@ enum YouTubeFullscreen {
         }
         current.classList.add(PLAYER);
         document.documentElement.classList.add(ON);
-        post(true, !video.videoHeight || video.videoWidth >= video.videoHeight);
+        landscapeVideo = !video.videoHeight || video.videoWidth >= video.videoHeight;
+        wentSideways = false;
+        post(true, landscapeVideo);
         resized();
+      }
+
+      // A sideways video turned back upright leaves fullscreen, as in the
+      // YouTube app.
+      var landscapeVideo = true;
+      var wentSideways = false;
+      var portrait = window.matchMedia && window.matchMedia('(orientation: portrait)');
+      function orientationChanged() {
+        if (!current) return;
+        if (!portrait.matches) { wentSideways = true; return; }
+        if (landscapeVideo && wentSideways) exit();
+      }
+      if (portrait) {
+        if (portrait.addEventListener) portrait.addEventListener('change', orientationChanged);
+        else if (portrait.addListener) portrait.addListener(orientationChanged);
       }
 
       function exit() {
