@@ -191,6 +191,16 @@ Without them, Z-Browser still works, but those features don't. Saving downloads 
 
 Don't delete Z-Browser before updating: deleting the app deletes its data.
 
+#### Or add the Z-Browser source
+
+Instead of downloading each `.ipa` by hand, add this address as a source (repo) in FlareStore, or in any sideloading app that reads AltStore-style sources:
+
+```
+https://github.com/Leo9481/Z-Browser/releases/latest/download/source.json
+```
+
+Z-Browser then shows up in the app's list of sources, and each new release appears there as an update. Sign it with the same two settings as in step 6, and back up first as above.
+
 ### Troubleshooting
 
 - **The Files picker opens but "Open" does nothing:** re-sign with **Document Browser** and **Fix Files import (App ID)** on (step 6), then install again. Your data stays.
