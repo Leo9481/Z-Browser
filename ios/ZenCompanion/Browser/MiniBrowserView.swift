@@ -518,6 +518,18 @@ struct MiniBrowserView: View {
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
             }
+            .onChange(of: showOverview) { _, shown in
+                if shown { model.exitVideoFullscreen() }
+            }
+            // A video's fullscreen is the browser's own, with its exit
+            // button; it may turn the iPhone sideways.
+            .onChange(of: model.videoFullscreen) { _, on in
+                if fullscreen != on { withAnimation(barMotion) { fullscreen = on } }
+                PageFullscreenOrientation.shared.fullscreenChanged(on)
+            }
+            .onChange(of: fullscreen) { _, on in
+                if !on { model.exitVideoFullscreen() }
+            }
             .background {
                 ZStack {
                     sheetBackground
