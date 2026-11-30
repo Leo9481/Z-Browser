@@ -1974,7 +1974,10 @@ private struct FullscreenExitButton: View {
                 .floatingGlassCapsule()
         }
         .buttonStyle(.plain)
+        // Sideways, the edge's safe area is wider than the button's travel:
+        // it fades out as well, so no half of it stays behind.
         .offset(x: shown ? 0 : 90)
+        .opacity(shown ? 1 : 0)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: shown)
         .allowsHitTesting(shown)
         .accessibilityLabel(Text("Exit fullscreen"))

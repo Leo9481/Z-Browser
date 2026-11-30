@@ -117,8 +117,75 @@ enum YouTubeFullscreen {
         else if (portrait.addListener) portrait.addListener(orientationChanged);
       }
 
+      // Two fingers zoom and move the picture alone; YouTube's controls stay
+      // as they are, and one finger still reaches them.
+      var zoom = { scale: 1, x: 0, y: 0 };
+      var pinch = null;
+      function videoIn() { return current && current.querySelector('video'); }
+      function applyZoom() {
+        var video = videoIn();
+        if (!video) return;
+        if (zoom.scale <= 1.001) {
+          video.style.removeProperty('transform');
+          video.style.removeProperty('transform-origin');
+          return;
+        }
+        video.style.setProperty('transform-origin', '0 0', 'important');
+        video.style.setProperty('transform',
+          'translate(' + zoom.x + 'px,' + zoom.y + 'px) scale(' + zoom.scale + ')', 'important');
+      }
+      function resetZoom() {
+        zoom = { scale: 1, x: 0, y: 0 };
+        pinch = null;
+        applyZoom();
+      }
+      function distance(t) {
+        return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+      }
+      function middle(t) {
+        return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 };
+      }
+      document.addEventListener('touchstart', function (event) {
+        if (!current || event.touches.length !== 2) return;
+        pinch = { d: distance(event.touches), m: middle(event.touches), scale: zoom.scale, x: zoom.x, y: zoom.y };
+        event.preventDefault();
+        event.stopPropagation();
+      }, { passive: false, capture: true });
+      document.addEventListener('touchmove', function (event) {
+        if (!current || !pinch || event.touches.length !== 2) return;
+        event.preventDefault();
+        event.stopPropagation();
+        var video = videoIn();
+        if (!video) return;
+        var scale = Math.min(5, Math.max(1, pinch.scale * distance(event.touches) / pinch.d));
+        var m = middle(event.touches);
+        // The point under the fingers stays under them.
+        var x = m.x - (pinch.m.x - pinch.x) / pinch.scale * scale;
+        var y = m.y - (pinch.m.y - pinch.y) / pinch.scale * scale;
+        var w = video.clientWidth, h = video.clientHeight;
+        zoom = {
+          scale: scale,
+          x: Math.min(0, Math.max(w - w * scale, x)),
+          y: Math.min(0, Math.max(h - h * scale, y))
+        };
+        applyZoom();
+      }, { passive: false, capture: true });
+      document.addEventListener('touchend', function (event) {
+        if (!pinch || event.touches.length >= 2) return;
+        pinch = null;
+        if (zoom.scale < 1.03) resetZoom();
+      }, { capture: true });
+      // WebKit's own pinch would zoom the whole page, controls and all.
+      ['gesturestart', 'gesturechange'].forEach(function (name) {
+        document.addEventListener(name, function (event) {
+          if (current) event.preventDefault();
+        }, { passive: false, capture: true });
+      });
+      window.addEventListener('resize', function () { if (current && !pinch) resetZoom(); });
+
       function exit() {
         if (!current) return;
+        resetZoom();
         current.classList.remove(PLAYER);
         path.forEach(function (node) { node.classList.remove(PATH); });
         path = [];
