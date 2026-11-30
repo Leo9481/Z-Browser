@@ -140,6 +140,16 @@ final class BrowserHistoryStore {
         scheduleSave()
     }
 
+    /// Written at once, so a clear holds even if the app ends right after.
+    func removeVisits(where shouldRemove: (BrowserVisit) -> Bool) {
+        let before = visits.count
+        visits.removeAll(where: shouldRemove)
+        guard visits.count != before else { return }
+        saveTask?.cancel()
+        saveTask = nil
+        write(visits)
+    }
+
     func removeAll() {
         visits = []
         saveTask?.cancel()

@@ -310,6 +310,21 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    BrowsingDataSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Browsing data",
+                        systemImage: "clock.arrow.circlepath",
+                        scheme: scheme
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     TranslationSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
@@ -738,6 +753,138 @@ private struct PrivacySettingsPage: View {
         } message: {
             Text("settings.clear_website_data.message")
         }
+    }
+}
+
+/// Browsing data: the history, and clearing what the browser keeps, by time
+/// range and by kind, as in Firefox.
+private struct BrowsingDataSettingsPage: View {
+    let scheme: ColorScheme
+
+    @State private var range: BrowsingDataRange = .lastHour
+    @State private var kinds: BrowsingDataKinds = .standard
+    @State private var isConfirming = false
+    @State private var isClearing = false
+    @State private var cleared = false
+    private var history: BrowserHistoryStore { .shared }
+
+    var body: some View {
+        SettingsSubpage(title: "Browsing data", scheme: scheme) {
+            SettingsSection(title: "history.title", scheme: scheme) {
+                NavigationLink {
+                    BrowserHistoryView(onOpen: nil, embedded: true)
+                } label: {
+                    SettingsRow(
+                        title: "history.title",
+                        systemImage: "clock.arrow.circlepath",
+                        scheme: scheme
+                    ) {
+                        HStack(spacing: 8) {
+                            Text(verbatim: history.visits.count.formatted())
+                                .zenFont(15, design: .rounded)
+                                .foregroundStyle(Palette.ink(scheme).opacity(0.45))
+                            SettingsChevron(scheme: scheme)
+                        }
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+                .liftCard(scheme)
+            }
+
+            SettingsSection(title: "Clear browsing data", scheme: scheme) {
+                VStack(spacing: 0) {
+                    SettingsRow(title: "Time range", systemImage: "calendar", scheme: scheme) {
+                        Menu {
+                            ForEach(BrowsingDataRange.allCases) { option in
+                                Button {
+                                    range = option
+                                } label: {
+                                    if range == option {
+                                        Label(option.title, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.title)
+                                    }
+                                }
+                            }
+                        } label: {
+                            SettingsMenuValue(text: range.title, scheme: scheme)
+                        }
+                    }
+                    SettingsHairline(scheme: scheme)
+                    kindToggle(.history, title: "history.title", systemImage: "clock", subtitle: "Pages you visited")
+                    SettingsHairline(scheme: scheme)
+                    kindToggle(.siteData, title: "Cookies and site data", systemImage: "person.badge.key",
+                               subtitle: "Signs you out of most sites")
+                    SettingsHairline(scheme: scheme)
+                    kindToggle(.cache, title: "Cached files", systemImage: "internaldrive",
+                               subtitle: "Pages and images kept to load faster")
+                    SettingsHairline(scheme: scheme)
+                    kindToggle(.permissions, title: "Site permissions", systemImage: "hand.raised",
+                               subtitle: "Camera, microphone, location answers; all of them")
+                }
+                .liftCard(scheme)
+
+                Button {
+                    isConfirming = true
+                } label: {
+                    SettingsRow(
+                        title: cleared ? "Cleared" : "Clear data",
+                        systemImage: cleared ? "checkmark" : "trash",
+                        scheme: scheme,
+                        color: cleared ? nil : .red
+                    ) {
+                        if isClearing { ProgressView().controlSize(.small) }
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+                .disabled(kinds.isEmpty || isClearing)
+                .liftCard(scheme)
+
+                Text("Saved passwords live in the iOS Passwords app, where you can remove them. Private tabs keep nothing once they close.")
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.5))
+                    .padding(.horizontal, 4)
+            }
+        }
+        .onChange(of: range) { _, _ in cleared = false }
+        .onChange(of: kinds) { _, _ in cleared = false }
+        .confirmationDialog(
+            Text(verbatim: String(localized: "Clear browsing data") + ": " + range.title),
+            isPresented: $isConfirming,
+            titleVisibility: .visible
+        ) {
+            Button("Clear data", role: .destructive) {
+                isClearing = true
+                Task {
+                    await BrowsingData.clear(kinds, range: range)
+                    isClearing = false
+                    cleared = true
+                }
+            }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("This can't be undone.")
+        }
+    }
+
+    private func kindToggle(
+        _ kind: BrowsingDataKinds,
+        title: LocalizedStringKey,
+        systemImage: String,
+        subtitle: LocalizedStringKey
+    ) -> some View {
+        SettingsToggleRow(
+            title: title,
+            systemImage: systemImage,
+            scheme: scheme,
+            subtitle: subtitle,
+            isOn: Binding(
+                get: { kinds.contains(kind) },
+                set: { on in
+                    if on { kinds.insert(kind) } else { kinds.remove(kind) }
+                }
+            )
+        )
     }
 }
 

@@ -129,6 +129,16 @@ final class SitePermissionStore {
         explainedSystemAccess.insert(Self.foldedHost(host)).inserted
     }
 
+    /// Forgets the answers for every host `matches` picks.
+    func removeHosts(where matches: (String) -> Bool) {
+        func hostOf(_ key: String) -> String { String(key.split(separator: "|", maxSplits: 1).first ?? "") }
+        let before = choices.count
+        choices = choices.filter { !matches(hostOf($0.key)) }
+        unanswered = unanswered.filter { !matches(hostOf($0)) }
+        explainedSystemAccess = explainedSystemAccess.filter { !matches(hostOf($0)) }
+        if choices.count != before { save() }
+    }
+
     func removeAll() {
         choices = [:]
         unanswered = []
