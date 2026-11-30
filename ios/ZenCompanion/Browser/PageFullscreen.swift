@@ -28,7 +28,7 @@ enum YouTubeFullscreen {
     (function () {
       if (window.__zbYouTubeFullscreen) return;
       window.__zbYouTubeFullscreen = true;
-      if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
+      if (!/(^|\\.)youtube\\.com$/.test(location.hostname)) return;
       var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
       if (!proto || !(proto.webkitEnterFullscreen || proto.webkitEnterFullScreen)) return;
 
