@@ -162,11 +162,22 @@ enum YouTubeFullscreen {
         // The point under the fingers stays under them.
         var x = m.x - (pinch.m.x - pinch.x) / pinch.scale * scale;
         var y = m.y - (pinch.m.y - pinch.y) / pinch.scale * scale;
+        // The picture inside the element, without its black bars: once it is
+        // larger than the screen it is kept against the edges, so the bars
+        // leave; while smaller it stays centred.
         var w = video.clientWidth, h = video.clientHeight;
+        var vw = video.videoWidth || w, vh = video.videoHeight || h;
+        var fit = Math.min(w / vw, h / vh);
+        var pw = vw * fit, ph = vh * fit;
+        var px = (w - pw) / 2, py = (h - ph) / 2;
+        function clampAxis(t, size, start, length) {
+          if (length * scale >= size) return Math.min(-start * scale, Math.max(size - (start + length) * scale, t));
+          return (size - length * scale) / 2 - start * scale;
+        }
         zoom = {
           scale: scale,
-          x: Math.min(0, Math.max(w - w * scale, x)),
-          y: Math.min(0, Math.max(h - h * scale, y))
+          x: clampAxis(x, w, px, pw),
+          y: clampAxis(y, h, py, ph)
         };
         applyZoom();
       }, { passive: false, capture: true });

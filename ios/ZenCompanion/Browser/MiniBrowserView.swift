@@ -448,6 +448,22 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                if fullscreenShown, model.videoFullscreen {
+                    // Sideways the page stops short of the screen's edge,
+                    // where its own edge swipe can't start: this strip, at
+                    // the very edge, brings the exit button back instead.
+                    Color.clear
+                        .frame(width: 24)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 12).onEnded { value in
+                            if value.translation.width < -20 { exitButtonReveals += 1 }
+                        })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .ignoresSafeArea()
+                        .zIndex(6.9)
+                }
+
                 if fullscreenShown {
                     // A third of the way down the right edge: in reach of the
                     // thumb that swipes it back, and clear of the sheet's top
