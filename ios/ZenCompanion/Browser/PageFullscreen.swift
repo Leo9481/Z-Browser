@@ -86,8 +86,27 @@ enum YouTubeFullscreen {
         try { window.dispatchEvent(new Event('resize')); } catch (e) {}
       }
 
+      // The page reaches under the screen's rounded corners and the island
+      // too, as the system player does; put back on the way out.
+      var viewportMeta = null, viewportBefore = null;
+      function coverViewport(on) {
+        if (on) {
+          viewportMeta = document.querySelector('meta[name=viewport]');
+          if (!viewportMeta) return;
+          viewportBefore = viewportMeta.getAttribute('content') || '';
+          if (!/viewport-fit/.test(viewportBefore)) {
+            viewportMeta.setAttribute('content', viewportBefore + (viewportBefore ? ',' : '') + 'viewport-fit=cover');
+          }
+        } else if (viewportMeta && viewportBefore !== null) {
+          viewportMeta.setAttribute('content', viewportBefore);
+          viewportMeta = null;
+          viewportBefore = null;
+        }
+      }
+
       function enter(video) {
         addStyle();
+        coverViewport(true);
         current = playerOf(video);
         path = [];
         for (var node = current.parentElement; node && node !== document.documentElement; node = node.parentElement) {
@@ -197,6 +216,7 @@ enum YouTubeFullscreen {
       function exit() {
         if (!current) return;
         resetZoom();
+        coverViewport(false);
         current.classList.remove(PLAYER);
         path.forEach(function (node) { node.classList.remove(PATH); });
         path = [];

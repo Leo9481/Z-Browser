@@ -544,7 +544,9 @@ struct MiniBrowserView: View {
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { privateCoverFade = 0 }
             }
-            .ignoresSafeArea(edges: .bottom)
+            // A video in fullscreen reaches every edge: sideways, the safe
+            // areas left and right were black bars beside the picture.
+            .ignoresSafeArea(edges: model.videoFullscreen ? .all : .bottom)
             .ignoresSafeArea(.keyboard)
             .presentationBackground(pages.active == nil ? Palette.background(scheme) : barBackground)
             .modifier(BrowserDialogPresenter(model: model))
