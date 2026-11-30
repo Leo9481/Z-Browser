@@ -32,6 +32,44 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # The unit tests run on every push to main and on every pull request,
+      # except one that changes only text and images (README, docs,
+      # screenshots): no code changed, so they would test the same thing.
+      - name: Check whether the app changed
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          app=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate -q '.[].filename')
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '\.md$|^\.github/assets/|^LICENSE$'; then
+              app=false
+            fi
+          fi
+          echo "Tests run: $app"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      # Booted now, so it is up by the time the tests start, instead of the
+      # test step waiting minutes for it.
+      - name: Start the test simulator
+        if: steps.changes.outputs.app == 'true'
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
+          for runtime in runtimes:
+              for device in data[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      print(device["udid"]); sys.exit()
+          ')
+          echo "Simulator: $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -188,25 +226,30 @@ jobs:
 
       # Last, so a failing test never costs the .ipa: it is already uploaded.
       - name: Run unit tests (iOS Simulator)
+        id: tests
+        if: steps.changes.outputs.app == 'true'
         run: |
           set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
-          runtimes = sorted((r for r in data if "iOS" in r), reverse=True)
-          for runtime in runtimes:
-              for device in data[runtime]:
-                  if device["name"].startswith("iPhone"):
-                      print(device["udid"]); sys.exit()
-          ')
-          echo "Simulator: $UDID"
+          echo "Simulator: $SIM_UDID"
+          # Up already, most likely; this waits only if it is still booting.
+          xcrun simctl bootstatus "$SIM_UDID" -b
           xcodebuild test \
             -project ZenCompanion.xcodeproj \
             -scheme ZenCompanion \
-            -destination "id=$UDID" \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/DerivedDataTests" \
             | tee "$RUNNER_TEMP/xcodetest.log" | grep -E "error:|failed|Executed|\*\* TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" "$RUNNER_TEMP/xcodetest.log"
+
+      - name: Slowest tests
+        if: always() && steps.tests.outcome != 'skipped'
+        run: |
+          LOG="$RUNNER_TEMP/xcodetest.log"
+          test -f "$LOG" || exit 0
+          # XCTest: "Test Case '-[Suite test]' passed (1.234 seconds)."
+          grep -E "Test Case '.*' (passed|failed) \([0-9.]+ seconds\)" "$LOG" \
+            | sed -E "s/.*Test Case '-?\[?([^]']*)\]?' (passed|failed) \(([0-9.]+) seconds\).*/\3s \1/" \
+            | sort -rn | head -25 || true
 
       - name: Upload test log on failure
         if: failure()
