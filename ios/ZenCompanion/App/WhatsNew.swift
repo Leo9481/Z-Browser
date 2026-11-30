@@ -25,22 +25,19 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "2.0",
-        title: "Meet Z-Browser",
-        subtitle: "A private, ad-free browser that stays in sync with Zen.",
+        version: "2.1",
+        title: "Z-Browser 2.1",
+        subtitle: "YouTube in fullscreen, and a say in what sites keep.",
         heroImage: "WhatsNewHero",
         heroAccessibilityLabel: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions",
         featuresHeading: "NEW IN THIS VERSION",
         items: [
-            WhatsNewItem(id: "essentials", title: "Essentials"),
-            WhatsNewItem(id: "vpn", title: "Browser VPN"),
-            WhatsNewItem(id: "ad-blocking", title: "Stronger ad blocking"),
-            WhatsNewItem(id: "downloads", title: "Downloads panel"),
-            WhatsNewItem(id: "backup", title: "Backup"),
-            WhatsNewItem(id: "send", title: "Send to device"),
-            WhatsNewItem(id: "home-screen", title: "Add to Home Screen"),
-            WhatsNewItem(id: "fullscreen", title: "Fullscreen"),
-            WhatsNewItem(id: "ipad", title: "iPad"),
+            WhatsNewItem(id: "youtube-fullscreen", title: "YouTube fullscreen"),
+            WhatsNewItem(id: "video-zoom", title: "Zoom into videos"),
+            WhatsNewItem(id: "browsing-data", title: "Browsing data"),
+            WhatsNewItem(id: "forget-site", title: "Forget this site"),
+            WhatsNewItem(id: "essentials-bar", title: "Essentials stay on top"),
+            WhatsNewItem(id: "new-tab", title: "Faster new tabs"),
             WhatsNewItem(id: "more", title: "and more")
         ]
     )
