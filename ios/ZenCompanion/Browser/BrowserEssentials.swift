@@ -112,9 +112,23 @@ enum EssentialsLayout {
 
     static var barHeight: CGFloat { tileHeight + padding * 2 }
 
+    /// How much higher the bar sits than a full gap under the status bar.
+    /// On a phone with a Dynamic Island the safe area already ends about 11
+    /// points below the island, so a full gap on top of that looked twice
+    /// the one between the bar and the cards.
+    static func lift(topInset: CGFloat) -> CGFloat {
+        PageGridGeometry.isPhone && topInset >= 59 ? 11 : 0
+    }
+
+    /// Where the bar's top edge is, on screen.
+    static func top(topInset: CGFloat) -> CGFloat {
+        topInset + PageGridGeometry.topGap - lift(topInset: topInset)
+    }
+
     /// The room the bar takes above the grid; none when it isn't shown.
-    static func height(shown: Bool) -> CGFloat {
-        shown ? barHeight + PageGridGeometry.topGap : 0
+    /// Less its lift, so the cards keep the same gap under it.
+    static func height(shown: Bool, topInset: CGFloat) -> CGFloat {
+        shown ? barHeight + PageGridGeometry.topGap - lift(topInset: topInset) : 0
     }
 }
 

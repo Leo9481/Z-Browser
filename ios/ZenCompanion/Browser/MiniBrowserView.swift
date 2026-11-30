@@ -448,6 +448,22 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                if fullscreenShown, model.videoFullscreen {
+                    // Sideways the page stops short of the screen's edge,
+                    // where its own edge swipe can't start: this strip, at
+                    // the very edge, brings the exit button back instead.
+                    Color.clear
+                        .frame(width: 24)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 12).onEnded { value in
+                            if value.translation.width < -20 { exitButtonReveals += 1 }
+                        })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .ignoresSafeArea()
+                        .zIndex(6.9)
+                }
+
                 if fullscreenShown {
                     // A third of the way down the right edge: in reach of the
                     // thumb that swipes it back, and clear of the sheet's top
@@ -502,6 +518,18 @@ struct MiniBrowserView: View {
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
             }
+            .onChange(of: showOverview) { _, shown in
+                if shown { model.exitVideoFullscreen() }
+            }
+            // A video's fullscreen is the browser's own, with its exit
+            // button; it may turn the iPhone sideways.
+            .onChange(of: model.videoFullscreen) { _, on in
+                if fullscreen != on { withAnimation(barMotion) { fullscreen = on } }
+                PageFullscreenOrientation.shared.fullscreenChanged(on)
+            }
+            .onChange(of: fullscreen) { _, on in
+                if !on { model.exitVideoFullscreen() }
+            }
             .background {
                 ZStack {
                     sheetBackground
@@ -528,7 +556,9 @@ struct MiniBrowserView: View {
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { privateCoverFade = 0 }
             }
-            .ignoresSafeArea(edges: .bottom)
+            // A video in fullscreen reaches every edge: sideways, the safe
+            // areas left and right were black bars beside the picture.
+            .ignoresSafeArea(edges: model.videoFullscreen ? .all : .bottom)
             .ignoresSafeArea(.keyboard)
             .presentationBackground(pages.active == nil ? Palette.background(scheme) : barBackground)
             .modifier(BrowserDialogPresenter(model: model))
@@ -694,7 +724,8 @@ struct MiniBrowserView: View {
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
             essentialsHeight: EssentialsLayout.height(
-                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty
+                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty,
+                topInset: pageFrame.minY
             ),
             // The overview's fold, so the page lands where the card really is.
             fold: gridScroll.fold
@@ -1973,7 +2004,10 @@ private struct FullscreenExitButton: View {
                 .floatingGlassCapsule()
         }
         .buttonStyle(.plain)
+        // Sideways, the edge's safe area is wider than the button's travel:
+        // it fades out as well, so no half of it stays behind.
         .offset(x: shown ? 0 : 90)
+        .opacity(shown ? 1 : 0)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: shown)
         .allowsHitTesting(shown)
         .accessibilityLabel(Text("Exit fullscreen"))

@@ -152,7 +152,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         BrowserPageShow.addScript(to: configuration.userContentController)
         // YouTube's own player in fullscreen, not the system's.
         configuration.userContentController.add(
-            YouTubeFullscreen.Handler(),
+            YouTubeFullscreen.Handler(model: model),
             contentWorld: .page,
             name: YouTubeFullscreen.handlerName
         )
@@ -842,6 +842,10 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         // any other. A blank window it opened with doesn't count.
         if let scheme = webView.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             MainActor.assumeIsolated { model?.popupOpenerHost = nil }
+        }
+        // A new document has no player in fullscreen.
+        MainActor.assumeIsolated {
+            if model?.videoFullscreen == true { model?.videoFullscreen = false }
         }
         // A committed document is on screen: the chrome starts over for it,
         // even when it is the previous page coming back. Every commit counts

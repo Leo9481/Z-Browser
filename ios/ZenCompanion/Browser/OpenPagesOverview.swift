@@ -474,7 +474,7 @@ struct OpenPagesOverview: View {
                     // A card growing into its page passes over the bar's
                     // place: the bar fades out of its way.
                     EssentialsPanel(pages: pages, width: proxy.size.width, onOpen: onOpenEssential)
-                        .padding(.top, topInset + PageGridGeometry.topGap)
+                        .padding(.top, EssentialsLayout.top(topInset: topInset))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .opacity(Double(reveal) * (expandingCardID == nil ? 1 : Double(max(0, 1 - expansion * 3))))
                         .allowsHitTesting(reveal > 0.99 && expandingCardID == nil)
@@ -531,7 +531,7 @@ struct OpenPagesOverview: View {
             count: visiblePages.count,
             topInset: topInset,
             bottomClearance: bottomClearance,
-            essentialsHeight: EssentialsLayout.height(shown: essentialsShown),
+            essentialsHeight: EssentialsLayout.height(shown: essentialsShown, topInset: topInset),
             fold: position.fold
         )
     }
@@ -653,7 +653,7 @@ struct OpenPagesOverview: View {
         // The Essentials bar pages its own rows: a drag that starts on it
         // leaves the grid where it is. It stays put while the grid scrolls.
         if essentialsShown {
-            let top = topInset + PageGridGeometry.topGap
+            let top = EssentialsLayout.top(topInset: topInset)
             if (top...(top + EssentialsLayout.barHeight)).contains(value.startLocation.y) {
                 dragAxis = .ignored
                 return
