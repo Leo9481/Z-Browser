@@ -496,10 +496,11 @@ struct MiniBrowserView: View {
                 // Over the page, under every control.
                 RingLightOverlay(hidden: showOverview)
                     .zIndex(4)
-                RingLightPill(hidden: showOverview)
+                // Both pills step aside while the menu is open over them.
+                RingLightPill(hidden: showOverview || model.menuExpanded)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
-                BackFlashPill(model: pages.active?.model, hidden: showOverview)
+                BackFlashPill(model: pages.active?.model, hidden: showOverview || model.menuExpanded)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
 
@@ -532,10 +533,11 @@ struct MiniBrowserView: View {
                 if phase != .active { RingLight.shared.turnOff() }
                 if phase == .background { HistoryAutoDelete.clean(keepingOpen: pages.allPages.map(\.url)) }
             }
-            // The ring is for the page on screen only.
+            // The ring and the flash button are for the page on screen only.
             .onChange(of: showOverview) { _, shown in
                 if shown {
                     RingLight.shared.turnOff()
+                    BackFlash.shared.showsPill = false
                     model.exitVideoFullscreen()
                 }
             }
@@ -615,6 +617,7 @@ struct MiniBrowserView: View {
             })
             .onChange(of: pages.activeID) { _, id in
                 RingLight.shared.turnOff()
+                BackFlash.shared.showsPill = false
                 guard id != nil else {
                     // The overview stays up empty, like Safari's. Anywhere
                     // else the browser is the app's main screen, so the last
@@ -626,6 +629,7 @@ struct MiniBrowserView: View {
             }
             .onDisappear {
                 RingLight.shared.turnOff()
+                BackFlash.shared.showsPill = false
                 // The browser steps aside for the sidebar: every page stays
                 // open and the active one stays active for the way back.
                 pages.suspend()

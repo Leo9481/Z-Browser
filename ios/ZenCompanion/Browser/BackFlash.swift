@@ -311,7 +311,10 @@ struct BackFlashPill: View {
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 3)
         .contentShape(Capsule())
-        .gesture(
+        // Ahead of the button, once the finger moves: otherwise the button
+        // keeps the touch and the pill only jumps when it's let go. A tap
+        // still reaches the button.
+        .highPriorityGesture(
             DragGesture(minimumDistance: 8, coordinateSpace: .global)
                 .onChanged { drag = $0.translation }
                 .onEnded { value in
