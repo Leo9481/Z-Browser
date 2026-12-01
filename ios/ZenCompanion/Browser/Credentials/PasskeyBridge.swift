@@ -31,8 +31,6 @@ enum PasskeyBridge {
       var handler = window.webkit.messageHandlers.zbPasskey;
       if (!handler) return;
       var post = handler.postMessage.bind(handler);
-      // TEMPORARY: names what a site checks, shown as a notice while testing.
-      function note(what) { try { post({ op: 'note', what: what }); } catch (e) {} }
 
       function bytes(source) {
         if (source instanceof ArrayBuffer) return new Uint8Array(source);
@@ -82,14 +80,13 @@ enum PasskeyBridge {
       // get the browser's own copy). Answers always go through this page's
       // handler, so a frame of another origin, which can't be reached from
       // here, is never answered as this page.
-      function install(win, label) {
+      function install(win) {
         try {
           if (win.__zbPasskeys) return;
           Object.defineProperty(win, '__zbPasskeys', { value: true });
         } catch (e) {
           return;
         }
-        if (label) note('blank frame');
         disguiseToString(win);
         var nav = win.navigator;
 
@@ -206,7 +203,6 @@ enum PasskeyBridge {
 
         container.create = native(function create(options) {
           if (!options || !options.publicKey) return nativeCreate.apply(this, arguments);
-          note('create');
           var key = options.publicKey;
           return abortable(options.signal, function () {
             var selection = key.authenticatorSelection || {};
@@ -232,7 +228,6 @@ enum PasskeyBridge {
           // A conditional request waits until the reader picks a passkey
           // from the keyboard bar, as Safari offers it in the QuickType bar.
           var conditional = options.mediation === 'conditional';
-          note(conditional ? 'autofill sign-in' : 'get');
           return abortable(options.signal, function () {
             return ask({
               op: 'get',
@@ -266,15 +261,12 @@ enum PasskeyBridge {
             return options;
           },
           isUserVerifyingPlatformAuthenticatorAvailable: function () {
-            note('platform check');
             return win.Promise.resolve(true);
           },
           isConditionalMediationAvailable: function () {
-            note('autofill check');
             return win.Promise.resolve(true);
           },
           getClientCapabilities: function () {
-            note('capabilities');
             return win.Promise.resolve({
               conditionalCreate: false, conditionalGet: true, hybridTransport: false,
               passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true,
@@ -309,7 +301,7 @@ enum PasskeyBridge {
                 var value = getter.call(this);
                 try {
                   var child = property === 'contentWindow' ? value : value && value.defaultView;
-                  if (child && child !== win) install(child, true);
+                  if (child && child !== win) install(child);
                 } catch (e) {}
                 return value;
               }, 'get ' + property)
@@ -318,25 +310,9 @@ enum PasskeyBridge {
         });
       }
 
-      install(window, false);
+      install(window);
     })();
     """#
-
-    // TEMPORARY, for testing: what a site checked, gathered for a moment
-    // and shown as one notice.
-    @MainActor private static var notes: [String] = []
-    @MainActor private static var noteTask: Task<Void, Never>?
-
-    @MainActor static func note(_ what: String, model: MiniBrowserModel?) {
-        if !notes.contains(what) { notes.append(what) }
-        noteTask?.cancel()
-        noteTask = Task { @MainActor [weak model] in
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            model?.showNotice("Passkey test: " + notes.joined(separator: ", "), symbol: "ladybug")
-            notes = []
-        }
-    }
 
     /// The reply for a refused request: a DOMException name and its message.
     static func failure(_ name: String, _ message: String = "") -> [String: Any] {
@@ -363,12 +339,6 @@ enum PasskeyBridge {
                 // Answered exactly once, even if the tab goes away first.
                 let answer = DialogAnswer<[String: Any]>(fallback: PasskeyBridge.failure("NotAllowedError")) { reply in
                     replyHandler(reply, nil)
-                }
-                if body["op"] as? String == "note" {
-                    let what = String((body["what"] as? String ?? "").prefix(40))
-                    PasskeyBridge.note(isMainFrame ? what : "\(what) (\(origin.host))", model: model)
-                    answer.send([:])
-                    return
                 }
                 guard let model, CredentialSettings.shared.passkeysEnabled else {
                     answer.send(PasskeyBridge.failure("NotAllowedError"))
