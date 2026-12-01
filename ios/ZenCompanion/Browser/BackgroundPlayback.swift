@@ -1,3 +1,4 @@
+import AVFoundation
 import WebKit
 
 /// Videos and streams keep playing with the app closed or the phone locked,
@@ -90,4 +91,74 @@ enum BackgroundPlayback {
       }, true);
     })();
     """
+}
+
+/// Keeps the app running for a while after it leaves the screen, so the open
+/// page stays as it was: iOS otherwise freezes the browser at once and may
+/// end the page for memory, and coming back means loading it again.
+///
+/// It plays silence, mixed with other audio, which keeps the app awake under
+/// its audio background mode. After 20 minutes it stops and iOS takes over.
+@MainActor
+final class BackgroundKeepAlive {
+    static let shared = BackgroundKeepAlive()
+    static let duration: Duration = .seconds(20 * 60)
+
+    private var player: AVAudioPlayer?
+    private var stopTask: Task<Void, Never>?
+
+    private init() {}
+
+    func start() {
+        guard player == nil else { return }
+        let session = AVAudioSession.sharedInstance()
+        // Mixed: music from another app keeps playing, and the browser
+        // doesn't take over the lock screen. A page already playing has set
+        // its own.
+        if session.category != .playback {
+            try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        }
+        try? session.setActive(true)
+        guard let player = try? AVAudioPlayer(data: Self.silence) else { return }
+        player.numberOfLoops = -1
+        player.volume = 0.01
+        guard player.play() else { return }
+        self.player = player
+        stopTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.duration)
+            guard !Task.isCancelled else { return }
+            self?.stop()
+        }
+    }
+
+    /// Back in the app, or the time is up. The audio session stays as it is:
+    /// a video playing in the background must not stop with it.
+    func stop() {
+        stopTask?.cancel()
+        stopTask = nil
+        player?.stop()
+        player = nil
+    }
+
+    /// One second of silence, 8 kHz 16-bit mono WAV.
+    private static let silence: Data = {
+        let rate: UInt32 = 8_000
+        let samples = Data(count: Int(rate) * 2)
+        var data = Data()
+        func append<T>(_ value: T) { withUnsafeBytes(of: value) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8))
+        append(UInt32(36 + samples.count).littleEndian)
+        data.append(contentsOf: Array("WAVEfmt ".utf8))
+        append(UInt32(16).littleEndian)
+        append(UInt16(1).littleEndian)
+        append(UInt16(1).littleEndian)
+        append(rate.littleEndian)
+        append((rate * 2).littleEndian)
+        append(UInt16(2).littleEndian)
+        append(UInt16(16).littleEndian)
+        data.append(contentsOf: Array("data".utf8))
+        append(UInt32(samples.count).littleEndian)
+        data.append(samples)
+        return data
+    }()
 }
