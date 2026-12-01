@@ -98,11 +98,21 @@ enum BackgroundPlayback {
 /// end the page for memory, and coming back means loading it again.
 ///
 /// It plays silence, mixed with other audio, which keeps the app awake under
-/// its audio background mode. After 20 minutes it stops and iOS takes over.
+/// its audio background mode. After the time chosen in Settings (20 minutes
+/// unless changed) it stops and iOS takes over.
 @MainActor
 final class BackgroundKeepAlive {
     static let shared = BackgroundKeepAlive()
-    static let duration: Duration = .seconds(20 * 60)
+    static let minutesKey = "browser.keepPagesOpenMinutes"
+    static let defaultMinutes = 20
+    /// The choices in Settings; 0 is off.
+    static let choices = [0, 5, 10, 20, 30, 60]
+
+    static var minutes: Int {
+        UserDefaults.standard.object(forKey: minutesKey) == nil
+            ? defaultMinutes
+            : max(0, UserDefaults.standard.integer(forKey: minutesKey))
+    }
 
     private var player: AVAudioPlayer?
     private var stopTask: Task<Void, Never>?
@@ -110,7 +120,8 @@ final class BackgroundKeepAlive {
     private init() {}
 
     func start() {
-        guard player == nil else { return }
+        let minutes = Self.minutes
+        guard player == nil, minutes > 0 else { return }
         let session = AVAudioSession.sharedInstance()
         // Mixed: music from another app keeps playing, and the browser
         // doesn't take over the lock screen. A page already playing has set
@@ -125,7 +136,7 @@ final class BackgroundKeepAlive {
         guard player.play() else { return }
         self.player = player
         stopTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.duration)
+            try? await Task.sleep(for: .seconds(minutes * 60))
             guard !Task.isCancelled else { return }
             self?.stop()
         }

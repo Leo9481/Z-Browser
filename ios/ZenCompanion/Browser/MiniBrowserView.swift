@@ -493,7 +493,14 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
-                BackFlashPill(model: pages.active?.model, hidden: showOverview)
+                // Over the page, under every control.
+                RingLightOverlay(hidden: showOverview)
+                    .zIndex(4)
+                // Both pills step aside while the menu is open over them.
+                RingLightPill(hidden: showOverview || model.menuExpanded)
+                    .environment(\.colorScheme, barScheme)
+                    .zIndex(6.5)
+                BackFlashPill(model: pages.active?.model, hidden: showOverview || model.menuExpanded)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
 
@@ -523,9 +530,16 @@ struct MiniBrowserView: View {
             .onChange(of: scenePhase) { _, phase in
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
+                if phase != .active { RingLight.shared.turnOff() }
+                if phase == .background { HistoryAutoDelete.clean(keepingOpen: pages.allPages.map(\.url)) }
             }
+            // The ring and the flash button are for the page on screen only.
             .onChange(of: showOverview) { _, shown in
-                if shown { model.exitVideoFullscreen() }
+                if shown {
+                    RingLight.shared.turnOff()
+                    BackFlash.shared.showsPill = false
+                    model.exitVideoFullscreen()
+                }
             }
             // A video's fullscreen is the browser's own, with its exit
             // button; it may turn the iPhone sideways.
@@ -602,6 +616,8 @@ struct MiniBrowserView: View {
                 if offset < 0, pages.neighbours.next == nil, !revealingNewPage { revealingNewPage = true }
             })
             .onChange(of: pages.activeID) { _, id in
+                RingLight.shared.turnOff()
+                BackFlash.shared.showsPill = false
                 guard id != nil else {
                     // The overview stays up empty, like Safari's. Anywhere
                     // else the browser is the app's main screen, so the last
@@ -612,6 +628,8 @@ struct MiniBrowserView: View {
                 activePageChanged()
             }
             .onDisappear {
+                RingLight.shared.turnOff()
+                BackFlash.shared.showsPill = false
                 // The browser steps aside for the sidebar: every page stays
                 // open and the active one stays active for the way back.
                 pages.suspend()

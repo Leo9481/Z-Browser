@@ -26,6 +26,8 @@ struct ZenCompanionApp: App {
                 // An automatic backup, when one is due.
                 .task { BrowserBackup.shared.start() }
                 // Dark Reader is large: read it while the first page loads.
+                // Sites chosen to be forgotten, left by an app ended from the switcher.
+                .task { HistoryAutoDelete.clean() }
                 .task { await Task.detached(priority: .utility) { WebsiteDarkMode.preload() }.value }
         }
     }
