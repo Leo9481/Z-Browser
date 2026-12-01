@@ -241,6 +241,10 @@ Apple grants the entitlement by hand, to one app on one paid developer account, 
 ### What Z-Browser does instead
 
 - **Its own passkeys.** Z-Browser answers a site's passkey request itself, the way the browser extensions of password managers do on computers. Sites see an ordinary passkey (ES256, attestation "none"), which every major site accepts. Your passkeys in Apple Passwords or Proton Pass can't be used here, because iOS won't give them to any app without the entitlement. Sign in once another way, then add a Z-Browser passkey in the account's security settings; your other passkeys keep working everywhere else.
+- **No borrowing from another device.** Safari, Chrome and Android can use a passkey that lives on another device: they show a QR code, and you approve on the phone that holds it. Z-Browser can't, because iOS doesn't let apps send the Bluetooth signal that this needs. It only ever uses the passkeys it saved itself. That matters once, for the first Z-Browser passkey on an account that already has passkeys elsewhere:
+  - Some sites, Google among them, want one of the account's existing passkeys before they add a new one, and may offer no other way. Z-Browser then says it has no passkey for the site, and the site asks again.
+  - On Google, turn off **Skip password when possible** (Security & sign-in) from a device that can sign in, or turn on 2-Step Verification. Then the password is enough to add the Z-Browser passkey, and you can switch the setting back afterwards. Nothing needs to be removed.
+  - From then on Z-Browser answers with its own passkey, and every device keeps its own.
 - **Where the key lives is your choice** (Settings > Autofill):
   - **Secure Enclave:** the key is made inside the iPhone's security chip and can never leave it, not to Z-Browser, a backup or another phone. The chip asks for Face ID or the passcode on every use. A new phone needs new passkeys.
   - **Keychain:** the key is encrypted by iOS on the phone and read only after Face ID or the passcode. It can go into a password-protected backup made by hand.

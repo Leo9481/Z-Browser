@@ -25,19 +25,20 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "2.1",
-        title: "Z-Browser 2.1",
-        subtitle: "YouTube in fullscreen, and a say in what sites keep.",
+        version: "2.2",
+        title: "Z-Browser 2.2",
+        subtitle: "Your own passkeys, and pages that keep going.",
         heroImage: "WhatsNewHero",
         heroAccessibilityLabel: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions",
         featuresHeading: "NEW IN THIS VERSION",
         items: [
-            WhatsNewItem(id: "youtube-fullscreen", title: "YouTube fullscreen"),
-            WhatsNewItem(id: "video-zoom", title: "Zoom into videos"),
-            WhatsNewItem(id: "browsing-data", title: "Browsing data"),
-            WhatsNewItem(id: "forget-site", title: "Forget this site"),
-            WhatsNewItem(id: "essentials-bar", title: "Essentials stay on top"),
-            WhatsNewItem(id: "new-tab", title: "Faster new tabs"),
+            WhatsNewItem(id: "passkeys", title: "Passkeys and passwords"),
+            WhatsNewItem(id: "private-sign-ins", title: "Stay signed in"),
+            WhatsNewItem(id: "background-playback", title: "Background playback"),
+            WhatsNewItem(id: "keep-pages-open", title: "Pages stay open"),
+            WhatsNewItem(id: "ring-light", title: "Ring light"),
+            WhatsNewItem(id: "back-flash", title: "Back flash"),
+            WhatsNewItem(id: "forget-in-history", title: "Forget in history"),
             WhatsNewItem(id: "more", title: "and more")
         ]
     )
