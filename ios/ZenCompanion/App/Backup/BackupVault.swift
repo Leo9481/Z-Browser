@@ -125,7 +125,9 @@ enum BackupSecrets {
     /// Passkeys go in only by their own switch, after Face ID: never in the
     /// general sweep.
     static func isSweptAlong(_ service: String) -> Bool {
+        // Private sign-ins stay on this iPhone, like the private tabs.
         service != passwordService && !service.hasPrefix(PasskeyStore.recordService)
+            && service != PrivateSignIns.service
     }
 
     /// Every password item the app keeps, but the backup password and the

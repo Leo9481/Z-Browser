@@ -511,6 +511,20 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .liftCard(scheme)
             }
 
+            // The camera's flash, and a private page's kept sign-in.
+            VStack(spacing: 0) {
+                BackFlashMenuRow(model: model, ink: ink) {
+                    withAnimation(motion) { model.collapseMenu() }
+                    BackFlash.shared.showsPill = true
+                }
+                if model.isPrivate {
+                    rowDivider
+                    PrivateSignInRow(model: model, ink: ink)
+                }
+            }
+            .padding(.horizontal, 14)
+            .liftCard(scheme)
+
             // The page tools, grouped into one card. The rows keep their
             // dividers inside it, so the card reads as a list rather than
             // four chips.

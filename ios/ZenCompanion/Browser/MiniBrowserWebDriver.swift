@@ -13,6 +13,7 @@ import WebKit
 @MainActor
 enum PrivateBrowsing {
     private static var stores: [UUID: WKWebsiteDataStore] = [:]
+    private static var cookieWatchers: [UUID: PrivateCookieWatcher] = [:]
     private static var leftoversChecked = false
 
     static func dataStore(_ id: UUID) -> WKWebsiteDataStore {
@@ -21,6 +22,12 @@ enum PrivateBrowsing {
         // Through the browser VPN too, when it's on.
         BrowserVPN.shared.configure(fresh)
         stores[id] = fresh
+        // Sites kept signed in: their cookies go in before the first page,
+        // and changes to them are kept.
+        let watcher = PrivateCookieWatcher(store: fresh)
+        cookieWatchers[id] = watcher
+        fresh.httpCookieStore.add(watcher)
+        MainActor.assumeIsolated { PrivateSignIns.shared.prepare(fresh) }
         return fresh
     }
 
@@ -48,7 +55,12 @@ enum PrivateBrowsing {
     /// No open page uses the store any more: everything in it goes.
     static func discard(_ id: UUID) {
         guard let store = stores.removeValue(forKey: id) else { return }
-        store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        if let watcher = cookieWatchers.removeValue(forKey: id) { store.httpCookieStore.remove(watcher) }
+        // A last copy of the kept sign-ins first.
+        Task { @MainActor in
+            await PrivateSignIns.shared.storeWillClose(store)
+            store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
+        }
     }
 }
 
@@ -73,6 +85,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var themeColorObservation: NSKeyValueObservation?
     private var scrollObservation: NSKeyValueObservation?
     private var fullscreenObservation: NSKeyValueObservation?
+    private var cameraObservation: NSKeyValueObservation?
     /// For re-basing the scroll origin after the chrome's clearance moves.
     private weak var webView: WKWebView?
     /// Last vertical offset, to read the scroll direction.
@@ -150,6 +163,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: BrowserPageShow.handlerName
         )
         BrowserPageShow.addScript(to: configuration.userContentController)
+        BackFlash.addScript(to: configuration.userContentController)
         // YouTube's own player in fullscreen, not the system's.
         configuration.userContentController.add(
             YouTubeFullscreen.Handler(model: model),
@@ -470,6 +484,21 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void
     ) {
         preferences.preferredContentMode = (model?.requestsDesktopSite ?? false) ? .desktop : .mobile
+        // A private page waits for its kept sign-ins, so it loads signed in.
+        let store = webView.configuration.websiteDataStore
+        if navigationAction.targetFrame?.isMainFrame ?? true,
+           !store.isPersistent,
+           !MainActor.assumeIsolated({ PrivateSignIns.shared.isReady(store) }) {
+            Task { @MainActor [weak self] in
+                await PrivateSignIns.shared.waitUntilReady(store)
+                guard let self else {
+                    decisionHandler(.allow, preferences)
+                    return
+                }
+                self.webView(webView, decidePolicyFor: navigationAction, preferences: preferences, decisionHandler: decisionHandler)
+            }
+            return
+        }
         // `<a download>`, `blob:` files included.
         if navigationAction.shouldPerformDownload {
             decisionHandler(.download, preferences)
@@ -589,6 +618,14 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
                 DispatchQueue.main.async {
                     self?.readPageColor()
                 }
+            }
+        }
+
+        // The camera in use, for the back flash.
+        cameraObservation = webView.observe(\.cameraCaptureState, options: [.new]) { [weak self] wv, _ in
+            let active = wv.cameraCaptureState == .active
+            DispatchQueue.main.async {
+                self?.model?.isUsingCamera = active
             }
         }
 

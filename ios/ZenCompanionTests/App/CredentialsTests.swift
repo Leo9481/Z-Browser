@@ -192,6 +192,7 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertFalse(BackupSecrets.isSweptAlong(PasskeyStore.recordService))
         XCTAssertFalse(BackupSecrets.isSweptAlong(PasskeyStore.keyService))
         XCTAssertFalse(BackupSecrets.isSweptAlong(BackupSecrets.passwordService))
+        XCTAssertFalse(BackupSecrets.isSweptAlong(PrivateSignIns.service))
         XCTAssertTrue(BackupSecrets.isSweptAlong(ContactInfoStore.service))
         XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
     }
@@ -224,5 +225,23 @@ final class HybridLoginTests: XCTestCase {
         let b = SavedUsername(host: "accounts.google.com", username: "you")
         XCTAssertNotEqual(a.id, b.id)
         XCTAssertEqual(a.site, "google.com")
+    }
+}
+
+/// "Stay signed in" for private tabs keeps a site's own cookies, no one else's.
+final class PrivateSignInsTests: XCTestCase {
+    private func cookie(_ domain: String) -> HTTPCookie {
+        HTTPCookie(properties: [.domain: domain, .path: "/", .name: "sid", .value: "1"])!
+    }
+
+    func testKeepsTheSiteAndItsSubdomains() {
+        XCTAssertTrue(PrivateSignIns.cookie(cookie(".google.com"), isFor: "google.com"))
+        XCTAssertTrue(PrivateSignIns.cookie(cookie("accounts.google.com"), isFor: "google.com"))
+        XCTAssertTrue(PrivateSignIns.cookie(cookie("google.com"), isFor: "google.com"))
+    }
+
+    func testLeavesOtherSitesOut() {
+        XCTAssertFalse(PrivateSignIns.cookie(cookie(".notgoogle.com"), isFor: "google.com"))
+        XCTAssertFalse(PrivateSignIns.cookie(cookie(".youtube.com"), isFor: "google.com"))
     }
 }

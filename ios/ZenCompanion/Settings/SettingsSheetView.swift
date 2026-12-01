@@ -784,7 +784,9 @@ private struct BrowsingDataSettingsPage: View {
     @State private var isConfirming = false
     @State private var isClearing = false
     @State private var cleared = false
+    @State private var isForgettingSignIns = false
     private var history: BrowserHistoryStore { .shared }
+    private var privateSignIns: PrivateSignIns { .shared }
 
     var body: some View {
         SettingsSubpage(title: "Browsing data", scheme: scheme) {
@@ -858,7 +860,32 @@ private struct BrowsingDataSettingsPage: View {
                 .disabled(kinds.isEmpty || isClearing)
                 .liftCard(scheme)
 
-                Text("Passkeys and passwords saved in Z-Browser are under Autofill; others live in the iOS Passwords app. Private tabs keep nothing once they close.")
+                Text("Passkeys and passwords saved in Z-Browser are under Autofill; others live in the iOS Passwords app. Private tabs keep nothing once they close, but the sign-ins you choose to keep.")
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.5))
+                    .padding(.horizontal, 4)
+            }
+
+            SettingsSection(title: "Private tabs", scheme: scheme) {
+                Button {
+                    isForgettingSignIns = true
+                } label: {
+                    SettingsRow(
+                        title: "Forget private sign-ins",
+                        systemImage: "person.badge.key",
+                        scheme: scheme,
+                        color: privateSignIns.sites.isEmpty ? nil : .red
+                    ) {
+                        Text(verbatim: privateSignIns.sites.count.formatted())
+                            .zenFont(15, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.45))
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+                .disabled(privateSignIns.sites.isEmpty)
+                .liftCard(scheme)
+
+                Text("Sites where you turned on Stay signed in, from a private tab's menu. Their sign-ins stay on this iPhone only, never in a backup.")
                     .zenFont(12, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.5))
                     .padding(.horizontal, 4)
@@ -882,6 +909,18 @@ private struct BrowsingDataSettingsPage: View {
             Button("common.cancel", role: .cancel) {}
         } message: {
             Text("This can't be undone.")
+        }
+        .confirmationDialog(
+            Text("Forget private sign-ins"),
+            isPresented: $isForgettingSignIns,
+            titleVisibility: .visible
+        ) {
+            Button("Forget", role: .destructive) {
+                privateSignIns.forgetAll()
+            }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("Private tabs open signed out again. Tabs open now stay signed in until they close.")
         }
     }
 
