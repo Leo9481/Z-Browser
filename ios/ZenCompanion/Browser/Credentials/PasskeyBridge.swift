@@ -229,15 +229,14 @@ enum PasskeyBridge {
         container.get = native(function get(options) {
           if (!options || !options.publicKey) return nativeGet.apply(this, arguments);
           var key = options.publicKey;
-          // No passkey list in the keyboard: a conditional request just waits,
-          // as it does in a browser where nothing is picked.
-          if (options.mediation === 'conditional') {
-            return abortable(options.signal, function () { return new win.Promise(function () {}); });
-          }
-          note('get');
+          // A conditional request waits until the reader picks a passkey
+          // from the keyboard bar, as Safari offers it in the QuickType bar.
+          var conditional = options.mediation === 'conditional';
+          note(conditional ? 'autofill sign-in' : 'get');
           return abortable(options.signal, function () {
             return ask({
               op: 'get',
+              conditional: conditional,
               rpId: key.rpId ? String(key.rpId) : null,
               challenge: toB64(key.challenge),
               allow: ids(key.allowCredentials)
@@ -272,12 +271,12 @@ enum PasskeyBridge {
           },
           isConditionalMediationAvailable: function () {
             note('autofill check');
-            return win.Promise.resolve(false);
+            return win.Promise.resolve(true);
           },
           getClientCapabilities: function () {
             note('capabilities');
             return win.Promise.resolve({
-              conditionalCreate: false, conditionalGet: false, hybridTransport: false,
+              conditionalCreate: false, conditionalGet: true, hybridTransport: false,
               passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true,
               relatedOrigins: false, signalAllAcceptedCredentials: false,
               signalCurrentUserDetails: false, signalUnknownCredential: false
@@ -465,6 +464,10 @@ final class PasskeyAuthenticator {
             answer.send(PasskeyBridge.failure("TypeError", "Missing challenge."))
             return
         }
+        if request.op == "get", request.body["conditional"] as? Bool == true {
+            waitForPick(request, challenge: challenge, model: model, answer: answer)
+            return
+        }
         guard !busy else {
             answer.send(PasskeyBridge.failure("NotAllowedError", "Another passkey request is open."))
             return
@@ -596,6 +599,49 @@ final class PasskeyAuthenticator {
             }
         }
         model.present(.passkeyAccount(host: rpID, accounts: ordered.map(\.accountName), choice))
+    }
+
+    // MARK: Signing in from the keyboard bar
+
+    /// A page's request to sign in with a passkey once the reader picks one
+    /// in the keyboard bar ("conditional mediation"). One per tab: a newer
+    /// one replaces it.
+    private struct Waiting {
+        let request: PasskeyRequest
+        let challenge: Data
+        let candidates: [Passkey]
+        let answer: DialogAnswer<[String: Any]>
+    }
+
+    private var waiting: [ObjectIdentifier: Waiting] = [:]
+
+    private func waitForPick(_ request: PasskeyRequest, challenge: Data, model: MiniBrowserModel, answer: DialogAnswer<[String: Any]>) {
+        let allowed = request.ids("allow")
+        let candidates = store.passkeys(for: request.rpID)
+            .filter { allowed.isEmpty || allowed.contains($0.credentialID) }
+            .sorted { ($0.lastUsedAt ?? $0.createdAt) > ($1.lastUsedAt ?? $1.createdAt) }
+        let key = ObjectIdentifier(model)
+        // The page that asked before is gone or asked again: its old request
+        // ends unanswered, as it would in Safari.
+        waiting[key]?.answer.send(PasskeyBridge.failure("AbortError", "The operation was aborted."))
+        waiting[key] = Waiting(request: request, challenge: challenge, candidates: candidates, answer: answer)
+    }
+
+    /// The passkeys a page of [host] is waiting for in this tab.
+    func waitingPasskeys(model: MiniBrowserModel, host: String) -> [Passkey] {
+        guard let entry = waiting[ObjectIdentifier(model)],
+              entry.request.host.lowercased() == host.lowercased() else { return [] }
+        return entry.candidates
+    }
+
+    /// Signs in with [passkey], picked from the keyboard bar.
+    func pick(_ passkey: Passkey, model: MiniBrowserModel, host: String) async {
+        let key = ObjectIdentifier(model)
+        guard let entry = waiting[key], entry.request.host.lowercased() == host.lowercased(),
+              entry.candidates.contains(passkey), !busy else { return }
+        waiting[key] = nil
+        busy = true
+        await finishGet(entry.request, challenge: entry.challenge, passkey: passkey, model: model, answer: entry.answer)
     }
 
     private func finishGet(

@@ -288,6 +288,33 @@ final class PageAutofill {
     }
 
     private func suggestion(login: String?, contact: String?, host: String) -> FillSuggestion? {
+        guard let login else { return otherSuggestion(login: nil, contact: contact, host: host) }
+        let other = otherSuggestion(login: login, contact: contact, host: host)
+        guard let model, CredentialSettings.shared.passkeysEnabled else { return other }
+        // A page waiting for a passkey: its accounts come first.
+        let passkeys = PasskeyAuthenticator.shared.waitingPasskeys(model: model, host: host)
+        guard !passkeys.isEmpty else { return other }
+        let options = passkeys.map { passkey in
+            FillSuggestion.Option(title: String(localized: "Passkey: \(passkey.accountName)")) { [weak self] in
+                Task { await self?.signIn(with: passkey, host: host) }
+            }
+        }
+        return FillSuggestion(
+            title: passkeys.count == 1
+                ? String(localized: "Passkey: \(passkeys[0].accountName)")
+                : String(localized: "Sign in with a passkey"),
+            systemImage: "person.badge.key.fill",
+            options: options + (other?.options ?? [])
+        )
+    }
+
+    private func signIn(with passkey: Passkey, host: String) async {
+        guard let model, currentHost == host.lowercased() else { return }
+        webView?.fillSuggestion = nil
+        await PasskeyAuthenticator.shared.pick(passkey, model: model, host: host)
+    }
+
+    private func otherSuggestion(login: String?, contact: String?, host: String) -> FillSuggestion? {
         let settings = CredentialSettings.shared
         if let login, settings.loginMode == .hybrid {
             return hybridSuggestion(field: login, host: host)
