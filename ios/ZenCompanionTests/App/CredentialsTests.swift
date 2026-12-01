@@ -89,6 +89,23 @@ final class WebAuthnTests: XCTestCase {
         XCTAssertEqual(object["crossOrigin"] as? Bool, false)
     }
 
+    func testAFrameOfAnotherOriginIsMarkedCrossOrigin() throws {
+        let json = WebAuthn.clientDataJSON(type: "webauthn.create", challenge: Data([1]), origin: "https://accounts.google.com", topOrigin: "https://myaccount.google.com")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        XCTAssertEqual(object["crossOrigin"] as? Bool, true)
+        XCTAssertEqual(object["topOrigin"] as? String, "https://myaccount.google.com")
+        let same = WebAuthn.clientDataJSON(type: "webauthn.get", challenge: Data([1]), origin: "https://a.com", topOrigin: "https://a.com")
+        let sameObject = try XCTUnwrap(JSONSerialization.jsonObject(with: same) as? [String: Any])
+        XCTAssertEqual(sameObject["crossOrigin"] as? Bool, false)
+        XCTAssertNil(sameObject["topOrigin"])
+    }
+
+    func testOnlyAFrameOfThePagesSiteMayAsk() {
+        XCTAssertTrue(PasskeyRequest.isSameSite(frameHost: "accounts.google.com", topHost: "myaccount.google.com"))
+        XCTAssertFalse(PasskeyRequest.isSameSite(frameHost: "evil.com", topHost: "example.com"))
+        XCTAssertFalse(PasskeyRequest.isSameSite(frameHost: "a.github.io", topHost: "b.github.io"))
+    }
+
     func testOriginLeavesOutTheDefaultPort() {
         XCTAssertEqual(WebAuthn.origin(scheme: "https", host: "Example.com", port: 0), "https://example.com")
         XCTAssertEqual(WebAuthn.origin(scheme: "https", host: "example.com", port: 443), "https://example.com")

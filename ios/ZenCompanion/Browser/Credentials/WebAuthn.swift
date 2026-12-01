@@ -78,9 +78,16 @@ enum WebAuthn {
     /// The JSON the site checks: what was asked, its challenge, and the
     /// origin, which comes from the address the browser loaded and never
     /// from the page.
-    static func clientDataJSON(type: String, challenge: Data, origin: String) -> Data {
-        let json = "{\"type\":\"\(type)\",\"challenge\":\"\(challenge.base64URLNoPad)\","
-            + "\"origin\":\"\(jsonEscaped(origin))\",\"crossOrigin\":false}"
+    /// [topOrigin] is the page's origin for a request from a frame inside it;
+    /// a frame of another origin is marked cross-origin, as browsers do.
+    static func clientDataJSON(type: String, challenge: Data, origin: String, topOrigin: String? = nil) -> Data {
+        var json = "{\"type\":\"\(type)\",\"challenge\":\"\(challenge.base64URLNoPad)\","
+            + "\"origin\":\"\(jsonEscaped(origin))\","
+        if let topOrigin, topOrigin != origin {
+            json += "\"crossOrigin\":true,\"topOrigin\":\"\(jsonEscaped(topOrigin))\"}"
+        } else {
+            json += "\"crossOrigin\":false}"
+        }
         return Data(json.utf8)
     }
 

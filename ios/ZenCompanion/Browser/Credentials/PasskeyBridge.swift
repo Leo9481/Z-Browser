@@ -9,6 +9,10 @@ import WebKit
 /// browser decides everything that matters from what it loaded itself: the
 /// page's origin comes from WebKit's frame info, never from the page, so a
 /// page can only ever reach its own site's passkeys.
+///
+/// It runs in frames too: sites such as Google ask for passkeys from a frame
+/// of their own inside the page. A frame is answered only when it belongs to
+/// the same site as the page around it; any other frame gets a refusal.
 enum PasskeyBridge {
     static let handlerName = "zbPasskey"
 
@@ -16,7 +20,7 @@ enum PasskeyBridge {
         controller.addUserScript(WKUserScript(
             source: script,
             injectionTime: .atDocumentStart,
-            forMainFrameOnly: true,
+            forMainFrameOnly: false,
             in: .page
         ))
     }
@@ -213,19 +217,31 @@ enum PasskeyBridge {
             let body = message.body as? [String: Any] ?? [:]
             let isMainFrame = message.frameInfo.isMainFrame
             MainActor.assumeIsolated {
+                let top = message.webView?.url
                 // Answered exactly once, even if the tab goes away first.
                 let answer = DialogAnswer<[String: Any]>(fallback: PasskeyBridge.failure("NotAllowedError")) { reply in
                     replyHandler(reply, nil)
                 }
-                guard let model, isMainFrame, CredentialSettings.shared.passkeysEnabled else {
+                guard let model, CredentialSettings.shared.passkeysEnabled else {
                     answer.send(PasskeyBridge.failure("NotAllowedError"))
                     return
+                }
+                var topOrigin: String?
+                if !isMainFrame {
+                    // A frame of another site never gets an answer.
+                    guard let top, let topHost = top.host,
+                          PasskeyRequest.isSameSite(frameHost: origin.host, topHost: topHost) else {
+                        answer.send(PasskeyBridge.failure("NotAllowedError"))
+                        return
+                    }
+                    topOrigin = WebAuthn.origin(scheme: top.scheme ?? "https", host: topHost, port: top.port ?? 0)
                 }
                 let request = PasskeyRequest(
                     body: body,
                     scheme: origin.protocol,
                     host: origin.host,
-                    port: origin.port
+                    port: origin.port,
+                    topOrigin: topOrigin
                 )
                 PasskeyAuthenticator.shared.handle(request, model: model, answer: answer)
             }
@@ -239,9 +255,19 @@ struct PasskeyRequest {
     let scheme: String
     let host: String
     let port: Int
+    /// The page's origin, when the request comes from a frame inside it.
+    var topOrigin: String?
 
     var op: String { body["op"] as? String ?? "" }
     var origin: String { WebAuthn.origin(scheme: scheme, host: host, port: port) }
+
+    /// A frame may ask only when it's of the same site as the page:
+    /// accounts.google.com inside myaccount.google.com, not another site.
+    nonisolated static func isSameSite(frameHost: String, topHost: String) -> Bool {
+        guard let frame = WebAuthn.registrableDomain(of: frameHost),
+              let top = WebAuthn.registrableDomain(of: topHost) else { return false }
+        return frame == top
+    }
 
     /// The site's relying party: the one named, or the page's own host.
     var rpID: String {
@@ -370,7 +396,7 @@ final class PasskeyAuthenticator {
             let authData = WebAuthn.authenticatorData(
                 rpID: rpID, flags: flags, credentialID: passkey.credentialID, publicKey: publicKey
             )
-            let clientData = WebAuthn.clientDataJSON(type: "webauthn.create", challenge: challenge, origin: request.origin)
+            let clientData = WebAuthn.clientDataJSON(type: "webauthn.create", challenge: challenge, origin: request.origin, topOrigin: request.topOrigin)
             var reply: [String: Any] = [
                 "id": passkey.id,
                 "clientDataJSON": clientData.base64URLNoPad,
@@ -431,7 +457,7 @@ final class PasskeyAuthenticator {
         var flags = WebAuthn.Flag.userPresent | WebAuthn.Flag.userVerified
         if passkey.storage == .keychain { flags |= WebAuthn.Flag.backupEligible }
         let authData = WebAuthn.authenticatorData(rpID: passkey.rpID, flags: flags)
-        let clientData = WebAuthn.clientDataJSON(type: "webauthn.get", challenge: challenge, origin: request.origin)
+        let clientData = WebAuthn.clientDataJSON(type: "webauthn.get", challenge: challenge, origin: request.origin, topOrigin: request.topOrigin)
         let message = authData + Data(SHA256.hash(data: clientData))
         do {
             let signature = try await store.sign(
