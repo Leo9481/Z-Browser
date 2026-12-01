@@ -30,47 +30,16 @@ enum PasskeyBridge {
       if (window.__zbPasskeys || !window.isSecureContext || !window.webkit) return;
       var handler = window.webkit.messageHandlers.zbPasskey;
       if (!handler) return;
-      window.__zbPasskeys = true;
       var post = handler.postMessage.bind(handler);
-
-      // Without the browser entitlement WebKit may leave the passkey API out
-      // altogether; then sites conclude the device has no passkeys. The
-      // missing pieces are added here, shaped like the real ones.
-      function illegal() { throw new TypeError('Illegal constructor'); }
-      function addClass(name, parent) {
-        if (typeof window[name] === 'function') return window[name];
-        var made = function () { illegal(); };
-        if (parent) made.prototype = Object.create(parent.prototype, { constructor: { value: made, writable: true, configurable: true } });
-        try { Object.defineProperty(made, 'name', { value: name }); } catch (e) {}
-        Object.defineProperty(window, name, { value: made, writable: true, configurable: true });
-        return made;
-      }
-      function unsupported() {
-        return Promise.reject(new DOMException('The operation is not supported.', 'NotSupportedError'));
-      }
-      var Container = addClass('CredentialsContainer');
-      var container = Container.prototype;
-      if (!navigator.credentials) {
-        if (!container.store) container.store = unsupported;
-        if (!container.preventSilentAccess) container.preventSilentAccess = function () { return Promise.resolve(); };
-        var credentials = Object.create(container);
-        try {
-          Object.defineProperty(Navigator.prototype, 'credentials', { get: function () { return credentials; }, configurable: true });
-        } catch (e) {
-          try { Object.defineProperty(navigator, 'credentials', { value: credentials, configurable: true }); } catch (e2) {}
-        }
-      }
-      var nativeCreate = container.create || unsupported;
-      var nativeGet = container.get || unsupported;
-      var Credential = addClass('Credential');
-      addClass('PublicKeyCredential', Credential);
-      var Response = addClass('AuthenticatorResponse');
-      addClass('AuthenticatorAttestationResponse', Response);
-      addClass('AuthenticatorAssertionResponse', Response);
+      // TEMPORARY: names what a site checks, shown as a notice while testing.
+      function note(what) { try { post({ op: 'note', what: what }); } catch (e) {} }
 
       function bytes(source) {
         if (source instanceof ArrayBuffer) return new Uint8Array(source);
         if (ArrayBuffer.isView(source)) return new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+        if (source && typeof source.byteLength === 'number') {
+          try { return new Uint8Array(source.buffer || source, source.byteOffset || 0, source.byteLength); } catch (e) {}
+        }
         return new Uint8Array(0);
       }
       function toB64(source) {
@@ -85,128 +54,197 @@ enum PasskeyBridge {
         for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
         return out.buffer;
       }
-      function error(name, message) {
-        return new DOMException(message || 'The operation either timed out or was not allowed.', name || 'NotAllowedError');
-      }
       function ids(list) {
         return (list || []).map(function (entry) { return toB64(entry.id); });
       }
-      function abortable(signal, work) {
-        if (signal && signal.aborted) return Promise.reject(error('AbortError', 'The operation was aborted.'));
-        return new Promise(function (resolve, reject) {
-          if (signal) signal.addEventListener('abort', function () {
-            reject(error('AbortError', 'The operation was aborted.'));
-          }, { once: true });
-          work().then(resolve, reject);
-        });
-      }
-      function proto(object, type) {
-        try { if (window[type]) Object.setPrototypeOf(object, window[type].prototype); } catch (e) {}
-        return object;
-      }
 
-      function credential(reply, created) {
-        var response;
-        var json;
-        if (created) {
-          response = {
-            clientDataJSON: fromB64(reply.clientDataJSON),
-            attestationObject: fromB64(reply.attestationObject),
-            getTransports: function () { return ['internal']; },
-            getAuthenticatorData: function () { return fromB64(reply.authenticatorData); },
-            getPublicKey: function () { return fromB64(reply.publicKey); },
-            getPublicKeyAlgorithm: function () { return -7; }
-          };
-          json = {
-            clientDataJSON: reply.clientDataJSON,
-            attestationObject: reply.attestationObject,
-            authenticatorData: reply.authenticatorData,
-            transports: ['internal'],
-            publicKey: reply.publicKey,
-            publicKeyAlgorithm: -7
-          };
-          proto(response, 'AuthenticatorAttestationResponse');
-        } else {
-          response = {
-            clientDataJSON: fromB64(reply.clientDataJSON),
-            authenticatorData: fromB64(reply.authenticatorData),
-            signature: fromB64(reply.signature),
-            userHandle: reply.userHandle ? fromB64(reply.userHandle) : null
-          };
-          json = {
-            clientDataJSON: reply.clientDataJSON,
-            authenticatorData: reply.authenticatorData,
-            signature: reply.signature,
-            userHandle: reply.userHandle || undefined
-          };
-          proto(response, 'AuthenticatorAssertionResponse');
-        }
-        var extensions = reply.extensions || {};
-        var result = {
-          id: reply.id,
-          rawId: fromB64(reply.id),
-          type: 'public-key',
-          authenticatorAttachment: 'platform',
-          response: response,
-          getClientExtensionResults: function () { return extensions; },
-          toJSON: function () {
-            return {
-              id: reply.id, rawId: reply.id, type: 'public-key', authenticatorAttachment: 'platform',
-              clientExtensionResults: extensions, response: json
-            };
-          }
+      // Sites that check whether these are the browser's own functions see
+      // them as such.
+      var disguised = new WeakMap();
+      function native(fn, name) {
+        disguised.set(fn, 'function ' + name + '() {\n    [native code]\n}');
+        return fn;
+      }
+      function disguiseToString(win) {
+        var proto = win.Function && win.Function.prototype;
+        if (!proto || proto.toString.__zb) return;
+        var original = proto.toString;
+        var replaced = function toString() {
+          return disguised.has(this) ? disguised.get(this) : original.call(this);
         };
-        return proto(result, 'PublicKeyCredential');
+        Object.defineProperty(replaced, '__zb', { value: true });
+        disguised.set(replaced, 'function toString() {\n    [native code]\n}');
+        try { Object.defineProperty(proto, 'toString', { value: replaced, writable: true, configurable: true }); } catch (e) {}
       }
 
-      function ask(message, created) {
-        return post(message).then(function (reply) {
-          if (!reply || reply.error) throw error(reply && reply.error, reply && reply.message);
-          return credential(reply, created);
-        });
-      }
-
-      container.create = function (options) {
-        if (!options || !options.publicKey) return nativeCreate.apply(this, arguments);
-        var key = options.publicKey;
-        return abortable(options.signal, function () {
-          var selection = key.authenticatorSelection || {};
-          return ask({
-            op: 'create',
-            rpId: key.rp && key.rp.id ? String(key.rp.id) : null,
-            rpName: key.rp && key.rp.name ? String(key.rp.name) : '',
-            userId: toB64(key.user && key.user.id),
-            userName: key.user && key.user.name ? String(key.user.name) : '',
-            userDisplayName: key.user && key.user.displayName ? String(key.user.displayName) : '',
-            challenge: toB64(key.challenge),
-            algorithms: (key.pubKeyCredParams || []).map(function (p) { return Number(p.alg); }),
-            exclude: ids(key.excludeCredentials),
-            attachment: selection.authenticatorAttachment || null,
-            credProps: !!(key.extensions && key.extensions.credProps)
-          }, true);
-        });
-      };
-
-      container.get = function (options) {
-        if (!options || !options.publicKey) return nativeGet.apply(this, arguments);
-        var key = options.publicKey;
-        // No passkey list in the keyboard: a conditional request just waits,
-        // as it does in a browser where nothing is picked.
-        if (options.mediation === 'conditional') {
-          return abortable(options.signal, function () { return new Promise(function () {}); });
+      // Puts the passkey API into [win]: this page, or a blank frame of the
+      // same origin that the page made (some sites read the API from one, to
+      // get the browser's own copy). Answers always go through this page's
+      // handler, so a frame of another origin, which can't be reached from
+      // here, is never answered as this page.
+      function install(win, label) {
+        try {
+          if (win.__zbPasskeys) return;
+          Object.defineProperty(win, '__zbPasskeys', { value: true });
+        } catch (e) {
+          return;
         }
-        return abortable(options.signal, function () {
-          return ask({
-            op: 'get',
-            rpId: key.rpId ? String(key.rpId) : null,
-            challenge: toB64(key.challenge),
-            allow: ids(key.allowCredentials)
-          }, false);
-        });
-      };
+        if (label) note('blank frame');
+        disguiseToString(win);
+        var nav = win.navigator;
 
-      var PKC = window.PublicKeyCredential;
-      if (PKC) {
+        function error(name, message) {
+          return new win.DOMException(message || 'The operation either timed out or was not allowed.', name || 'NotAllowedError');
+        }
+        function unsupported() {
+          return win.Promise.reject(error('NotSupportedError', 'The operation is not supported.'));
+        }
+        // Without the browser entitlement WebKit may leave the passkey API
+        // out altogether; then sites conclude the device has no passkeys.
+        // The missing pieces are added here, shaped like the real ones.
+        function addClass(name, parent) {
+          if (typeof win[name] === 'function') return win[name];
+          var made = native(function () { throw new win.TypeError('Illegal constructor'); }, name);
+          if (parent) made.prototype = Object.create(parent.prototype, { constructor: { value: made, writable: true, configurable: true } });
+          try { Object.defineProperty(made, 'name', { value: name }); } catch (e) {}
+          Object.defineProperty(win, name, { value: made, writable: true, configurable: true });
+          return made;
+        }
+        var container = addClass('CredentialsContainer').prototype;
+        if (!nav.credentials) {
+          if (!container.store) container.store = native(unsupported, 'store');
+          if (!container.preventSilentAccess) container.preventSilentAccess = native(function () { return win.Promise.resolve(); }, 'preventSilentAccess');
+          var credentials = Object.create(container);
+          try {
+            Object.defineProperty(win.Navigator.prototype, 'credentials', { get: native(function () { return credentials; }, 'get credentials'), configurable: true, enumerable: true });
+          } catch (e) {
+            try { Object.defineProperty(nav, 'credentials', { value: credentials, configurable: true }); } catch (e2) {}
+          }
+        }
+        var nativeCreate = container.create || unsupported;
+        var nativeGet = container.get || unsupported;
+        var Credential = addClass('Credential');
+        var PKC = addClass('PublicKeyCredential', Credential);
+        var Response = addClass('AuthenticatorResponse');
+        addClass('AuthenticatorAttestationResponse', Response);
+        addClass('AuthenticatorAssertionResponse', Response);
+
+        function abortable(signal, work) {
+          if (signal && signal.aborted) return win.Promise.reject(error('AbortError', 'The operation was aborted.'));
+          return new win.Promise(function (resolve, reject) {
+            if (signal) signal.addEventListener('abort', function () {
+              reject(error('AbortError', 'The operation was aborted.'));
+            }, { once: true });
+            work().then(resolve, reject);
+          });
+        }
+        function proto(object, type) {
+          try { if (win[type]) Object.setPrototypeOf(object, win[type].prototype); } catch (e) {}
+          return object;
+        }
+
+        function credential(reply, created) {
+          var response;
+          var json;
+          if (created) {
+            response = {
+              clientDataJSON: fromB64(reply.clientDataJSON),
+              attestationObject: fromB64(reply.attestationObject),
+              getTransports: function () { return ['internal']; },
+              getAuthenticatorData: function () { return fromB64(reply.authenticatorData); },
+              getPublicKey: function () { return fromB64(reply.publicKey); },
+              getPublicKeyAlgorithm: function () { return -7; }
+            };
+            json = {
+              clientDataJSON: reply.clientDataJSON,
+              attestationObject: reply.attestationObject,
+              authenticatorData: reply.authenticatorData,
+              transports: ['internal'],
+              publicKey: reply.publicKey,
+              publicKeyAlgorithm: -7
+            };
+            proto(response, 'AuthenticatorAttestationResponse');
+          } else {
+            response = {
+              clientDataJSON: fromB64(reply.clientDataJSON),
+              authenticatorData: fromB64(reply.authenticatorData),
+              signature: fromB64(reply.signature),
+              userHandle: reply.userHandle ? fromB64(reply.userHandle) : null
+            };
+            json = {
+              clientDataJSON: reply.clientDataJSON,
+              authenticatorData: reply.authenticatorData,
+              signature: reply.signature,
+              userHandle: reply.userHandle || undefined
+            };
+            proto(response, 'AuthenticatorAssertionResponse');
+          }
+          var extensions = reply.extensions || {};
+          var result = {
+            id: reply.id,
+            rawId: fromB64(reply.id),
+            type: 'public-key',
+            authenticatorAttachment: 'platform',
+            response: response,
+            getClientExtensionResults: function () { return extensions; },
+            toJSON: function () {
+              return {
+                id: reply.id, rawId: reply.id, type: 'public-key', authenticatorAttachment: 'platform',
+                clientExtensionResults: extensions, response: json
+              };
+            }
+          };
+          return proto(result, 'PublicKeyCredential');
+        }
+
+        function ask(message, created) {
+          return post(message).then(function (reply) {
+            if (!reply || reply.error) throw error(reply && reply.error, reply && reply.message);
+            return credential(reply, created);
+          });
+        }
+
+        container.create = native(function create(options) {
+          if (!options || !options.publicKey) return nativeCreate.apply(this, arguments);
+          note('create');
+          var key = options.publicKey;
+          return abortable(options.signal, function () {
+            var selection = key.authenticatorSelection || {};
+            return ask({
+              op: 'create',
+              rpId: key.rp && key.rp.id ? String(key.rp.id) : null,
+              rpName: key.rp && key.rp.name ? String(key.rp.name) : '',
+              userId: toB64(key.user && key.user.id),
+              userName: key.user && key.user.name ? String(key.user.name) : '',
+              userDisplayName: key.user && key.user.displayName ? String(key.user.displayName) : '',
+              challenge: toB64(key.challenge),
+              algorithms: (key.pubKeyCredParams || []).map(function (p) { return Number(p.alg); }),
+              exclude: ids(key.excludeCredentials),
+              attachment: selection.authenticatorAttachment || null,
+              credProps: !!(key.extensions && key.extensions.credProps)
+            }, true);
+          });
+        }, 'create');
+
+        container.get = native(function get(options) {
+          if (!options || !options.publicKey) return nativeGet.apply(this, arguments);
+          var key = options.publicKey;
+          // No passkey list in the keyboard: a conditional request just waits,
+          // as it does in a browser where nothing is picked.
+          if (options.mediation === 'conditional') {
+            return abortable(options.signal, function () { return new win.Promise(function () {}); });
+          }
+          note('get');
+          return abortable(options.signal, function () {
+            return ask({
+              op: 'get',
+              rpId: key.rpId ? String(key.rpId) : null,
+              challenge: toB64(key.challenge),
+              allow: ids(key.allowCredentials)
+            }, false);
+          });
+        }, 'get');
+
         function decodeList(list) {
           return (list || []).map(function (entry) {
             var copy = Object.assign({}, entry);
@@ -228,10 +266,17 @@ enum PasskeyBridge {
             options.allowCredentials = decodeList(json.allowCredentials);
             return options;
           },
-          isUserVerifyingPlatformAuthenticatorAvailable: function () { return Promise.resolve(true); },
-          isConditionalMediationAvailable: function () { return Promise.resolve(false); },
+          isUserVerifyingPlatformAuthenticatorAvailable: function () {
+            note('platform check');
+            return win.Promise.resolve(true);
+          },
+          isConditionalMediationAvailable: function () {
+            note('autofill check');
+            return win.Promise.resolve(false);
+          },
           getClientCapabilities: function () {
-            return Promise.resolve({
+            note('capabilities');
+            return win.Promise.resolve({
               conditionalCreate: false, conditionalGet: false, hybridTransport: false,
               passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true,
               relatedOrigins: false, signalAllAcceptedCredentials: false,
@@ -241,12 +286,58 @@ enum PasskeyBridge {
         };
         Object.keys(statics).forEach(function (name) {
           try {
-            Object.defineProperty(PKC, name, { value: statics[name], configurable: true, writable: true });
+            Object.defineProperty(PKC, name, { value: native(statics[name], name), configurable: true, writable: true });
           } catch (e) {}
         });
+
+        hookFrames(win);
       }
+
+      // A blank frame the page makes gets the API the moment the page
+      // reaches into it.
+      function hookFrames(win) {
+        ['HTMLIFrameElement', 'HTMLFrameElement'].forEach(function (type) {
+          var element = win[type];
+          if (!element) return;
+          ['contentWindow', 'contentDocument'].forEach(function (property) {
+            var descriptor = Object.getOwnPropertyDescriptor(element.prototype, property);
+            if (!descriptor || !descriptor.get) return;
+            var getter = descriptor.get;
+            Object.defineProperty(element.prototype, property, {
+              configurable: true,
+              enumerable: descriptor.enumerable,
+              get: native(function () {
+                var value = getter.call(this);
+                try {
+                  var child = property === 'contentWindow' ? value : value && value.defaultView;
+                  if (child && child !== win) install(child, true);
+                } catch (e) {}
+                return value;
+              }, 'get ' + property)
+            });
+          });
+        });
+      }
+
+      install(window, false);
     })();
     """#
+
+    // TEMPORARY, for testing: what a site checked, gathered for a moment
+    // and shown as one notice.
+    @MainActor private static var notes: [String] = []
+    @MainActor private static var noteTask: Task<Void, Never>?
+
+    @MainActor static func note(_ what: String, model: MiniBrowserModel?) {
+        if !notes.contains(what) { notes.append(what) }
+        noteTask?.cancel()
+        noteTask = Task { @MainActor [weak model] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }
+            model?.showNotice("Passkey test: " + notes.joined(separator: ", "), symbol: "ladybug")
+            notes = []
+        }
+    }
 
     /// The reply for a refused request: a DOMException name and its message.
     static func failure(_ name: String, _ message: String = "") -> [String: Any] {
@@ -273,6 +364,12 @@ enum PasskeyBridge {
                 // Answered exactly once, even if the tab goes away first.
                 let answer = DialogAnswer<[String: Any]>(fallback: PasskeyBridge.failure("NotAllowedError")) { reply in
                     replyHandler(reply, nil)
+                }
+                if body["op"] as? String == "note" {
+                    let what = String((body["what"] as? String ?? "").prefix(40))
+                    PasskeyBridge.note(isMainFrame ? what : "\(what) (\(origin.host))", model: model)
+                    answer.send([:])
+                    return
                 }
                 guard let model, CredentialSettings.shared.passkeysEnabled else {
                     answer.send(PasskeyBridge.failure("NotAllowedError"))
