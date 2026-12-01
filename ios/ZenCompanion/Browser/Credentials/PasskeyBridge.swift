@@ -29,12 +29,44 @@ enum PasskeyBridge {
     (function () {
       if (window.__zbPasskeys || !window.isSecureContext || !window.webkit) return;
       var handler = window.webkit.messageHandlers.zbPasskey;
-      var container = window.CredentialsContainer && CredentialsContainer.prototype;
-      if (!handler || !container || !navigator.credentials) return;
+      if (!handler) return;
       window.__zbPasskeys = true;
       var post = handler.postMessage.bind(handler);
-      var nativeCreate = container.create;
-      var nativeGet = container.get;
+
+      // Without the browser entitlement WebKit may leave the passkey API out
+      // altogether; then sites conclude the device has no passkeys. The
+      // missing pieces are added here, shaped like the real ones.
+      function illegal() { throw new TypeError('Illegal constructor'); }
+      function addClass(name, parent) {
+        if (typeof window[name] === 'function') return window[name];
+        var made = function () { illegal(); };
+        if (parent) made.prototype = Object.create(parent.prototype, { constructor: { value: made, writable: true, configurable: true } });
+        try { Object.defineProperty(made, 'name', { value: name }); } catch (e) {}
+        Object.defineProperty(window, name, { value: made, writable: true, configurable: true });
+        return made;
+      }
+      function unsupported() {
+        return Promise.reject(new DOMException('The operation is not supported.', 'NotSupportedError'));
+      }
+      var Container = addClass('CredentialsContainer');
+      var container = Container.prototype;
+      if (!navigator.credentials) {
+        if (!container.store) container.store = unsupported;
+        if (!container.preventSilentAccess) container.preventSilentAccess = function () { return Promise.resolve(); };
+        var credentials = Object.create(container);
+        try {
+          Object.defineProperty(Navigator.prototype, 'credentials', { get: function () { return credentials; }, configurable: true });
+        } catch (e) {
+          try { Object.defineProperty(navigator, 'credentials', { value: credentials, configurable: true }); } catch (e2) {}
+        }
+      }
+      var nativeCreate = container.create || unsupported;
+      var nativeGet = container.get || unsupported;
+      var Credential = addClass('Credential');
+      addClass('PublicKeyCredential', Credential);
+      var Response = addClass('AuthenticatorResponse');
+      addClass('AuthenticatorAttestationResponse', Response);
+      addClass('AuthenticatorAssertionResponse', Response);
 
       function bytes(source) {
         if (source instanceof ArrayBuffer) return new Uint8Array(source);
@@ -175,7 +207,27 @@ enum PasskeyBridge {
 
       var PKC = window.PublicKeyCredential;
       if (PKC) {
+        function decodeList(list) {
+          return (list || []).map(function (entry) {
+            var copy = Object.assign({}, entry);
+            copy.id = fromB64(entry.id);
+            return copy;
+          });
+        }
         var statics = {
+          parseCreationOptionsFromJSON: function (json) {
+            var options = Object.assign({}, json);
+            options.challenge = fromB64(json.challenge);
+            options.user = Object.assign({}, json.user, { id: fromB64(json.user && json.user.id) });
+            options.excludeCredentials = decodeList(json.excludeCredentials);
+            return options;
+          },
+          parseRequestOptionsFromJSON: function (json) {
+            var options = Object.assign({}, json);
+            options.challenge = fromB64(json.challenge);
+            options.allowCredentials = decodeList(json.allowCredentials);
+            return options;
+          },
           isUserVerifyingPlatformAuthenticatorAvailable: function () { return Promise.resolve(true); },
           isConditionalMediationAvailable: function () { return Promise.resolve(false); },
           getClientCapabilities: function () {
