@@ -108,7 +108,10 @@ targets:
         # Downloads land in Documents, which Files shows under On My iPhone.
         UIFileSharingEnabled: true
         # Automatic backups also run when iOS wakes the app in the background.
+        # Audio: a video or stream keeps playing with the app closed or the
+        # phone locked.
         UIBackgroundModes:
+          - audio
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - io.github.leo9481.zenbrowser.backup

@@ -834,6 +834,13 @@ final class OpenPagesStore: MiniBrowserPageHost {
             MainActor.assumeIsolated { self?.didEnterBackground() }
         })
         observers.append(center.addObserver(
+            forName: UIApplication.willEnterForegroundNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { BackgroundKeepAlive.shared.stop() }
+        })
+        observers.append(center.addObserver(
             forName: UIApplication.didReceiveMemoryWarningNotification,
             object: nil,
             queue: .main
@@ -844,6 +851,9 @@ final class OpenPagesStore: MiniBrowserPageHost {
 
     /// The app may not come back, so what would stay on close is saved now.
     private func didEnterBackground() {
+        // The open page stays as it was for a while, instead of iOS
+        // freezing it and ending it for memory.
+        if activeID != nil { BackgroundKeepAlive.shared.start() }
         // Out of sight, the app keeps the page on screen and the one used
         // before it live, and lets the others sleep: less memory in the
         // background, so iOS is less likely to end the app, and the tabs

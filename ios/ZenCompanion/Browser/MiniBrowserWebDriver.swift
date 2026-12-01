@@ -164,6 +164,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         )
         BrowserPageShow.addScript(to: configuration.userContentController)
         BackFlash.addScript(to: configuration.userContentController)
+        BackgroundPlayback.addScript(to: configuration.userContentController)
         // YouTube's own player in fullscreen, not the system's.
         configuration.userContentController.add(
             YouTubeFullscreen.Handler(model: model),
