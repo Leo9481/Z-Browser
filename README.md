@@ -34,6 +34,7 @@ The ☰ button in the address bar opens everything for the current page:
 - **Translate page**, **Dark mode for websites** (with a per-site switch), **Copy Link**, **Reader**, **Request Desktop Site** and **Page Zoom**.
 - **Browsing History**, **Downloads** and **Add to Home Screen**.
 - **Site Settings** for this site's blocking switches, and the **VPN** profile switch.
+- **Ring light** and **Back flash** for the camera, **Forget in history** for the site on screen, and in private tabs **Stay signed in**.
 - The row at the bottom: **Find** on the page, **Share**, **Open** in another browser, **Send** to your computer, and **Pin** to Essentials.
 
 <img src=".github/assets/z-browser/menu.webp" alt="The page menu open over a web page" width="300">
@@ -51,8 +52,13 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **uBlock Origin-grade ad blocking on WebKit.** It uses uBlock Origin's own lists, EasyList, EasyPrivacy, Peter Lowe's and HaGeZi's lists, all converted to WebKit content rules. Hiding rules and uBO's scriptlets run through [Brave's adblock-rust](https://github.com/brave/adblock-rust). The lists update daily in the background.
 - **Popup and redirect blocking.** It blocks windows and redirects that a page opens without a tap, ad popups matched by the lists, and app links that would open another app without asking. Those ask first, in a small notice that's easy to ignore.
 - **Per-site switches** for ads, trackers and cookie banners, and a count of what was blocked on the page.
-- **Private tabs** with their own section, separate website data for each tab, and an optional Face ID lock.
-- **Its own passkeys**, kept on the phone in the Secure Enclave or the Keychain (your choice), and **optional usernames, passwords and contact info** filled from the keyboard bar. See [Passkeys and passwords](#passkeys-and-passwords).
+- **Private tabs** with their own section, separate website data for each tab, and an optional Face ID lock. **Stay signed in** (☰ in a private tab) keeps one site's sign-in for later private tabs, and only that. It stays on the phone, never in a backup, and **Settings › Browsing data › Forget private sign-ins** removes all of them.
+- **Its own passkeys and passwords.** Sideloaded browsers can't use the passkeys and password suggestions in Apple Passwords, because iOS keeps them for apps Apple has granted a special entitlement. So Z-Browser keeps its own.
+  - **Passkeys that work on Google and every major site.** You choose where the key lives: in the iPhone's Secure Enclave (it never leaves the chip) or in the Keychain (it can go into a password-protected backup). Both stay on the phone, never in iCloud, and ask for Face ID or the passcode on every use. A site only ever gets its own passkeys, so look-alike sites get nothing.
+  - **Sign-ins in three modes.** **Off**; **Hybrid**, which keeps only your usernames, fills them, and copies the site's name so you can find the password in Apple Passwords; and **Full**, which keeps the password too and fills it after Face ID. Z-Browser asks with a small notice, never a popup.
+  - **New logins can go to Apple Passwords.** **Keep for export** keeps new logins in a **To move** list. On iOS 26 or later they move to Apple Passwords or another password app with Apple's Credential Exchange, never as a file.
+  - **Contact info:** name, email, phone and address, filled from the keyboard bar, with an optional Face ID lock.
+  - See [Passkeys and passwords](#passkeys-and-passwords) for how it works and why.
 
 **Your Zen, on the phone**
 - **Firefox Sync** for Zen spaces, tabs and essentials, inherited from Z-Sync.
@@ -66,6 +72,11 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
 - **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. This is built from Apple's iOS 27.1 layout APIs but hasn't been tried on a real iPhone Duo: there was no device to test it on, so how it behaves around the fold is untested. The rest of the app runs the same on any iPhone.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.
+- **Videos keep playing in the background.** Videos and live streams keep going with the app closed or the phone locked, and you can pause them from the lock screen. Sites that pause themselves when you leave are told the page is still on screen, while it plays.
+- **Pages stay open when you switch apps.** iOS normally freezes a browser as soon as you leave it, and may end the page to free memory, so you come back to a reload. Z-Browser stays awake for a while instead, so the page is exactly as you left it. You choose how long in **Settings › Browser › Keep pages open**: Off, 5 to 30 minutes, or an hour (20 minutes by default). It uses a little battery meanwhile.
+- **Ring light.** I got this idea from a camera app I use (I think Snapchat does something similar) and wanted to improve the experience of in-browser camera use, since it usually sucks. ☰ › **Ring light** lights your face on the front camera with a white ring around the screen, at full brightness. You can set its thickness and opacity, and pop the slider out onto the page.
+- **Back flash.** For the same reason I added a back flash toggle, since you often can't turn the flash on. In web video calls, the back camera's flash is greyed out in Control Center. ☰ › **Back flash** turns it on, and can pop out as a small floating button over the page (white when on, dark when off).
+- **Requested feature: Forget in history.** ☰ › **Forget in history** removes a site's pages from your history once its tabs close, subdomains included.
 - **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser. See [Linking Raindrop.io](#linking-raindropio).
 - **Downloads panel**, with a default save folder you choose in Files.
 - **Backups:** export, import, and automatic daily, weekly or monthly backups to a folder. With a password, a backup also includes sign-ins, VPN configs, cookies, history and private tabs, encrypted with AES-GCM.
