@@ -701,6 +701,32 @@ private struct PagesSettingsPage: View {
             }
             .liftCard(scheme)
 
+            VStack(alignment: .leading, spacing: 6) {
+                SettingsRow(title: "Keep pages open", systemImage: "moon.zzz", scheme: scheme) {
+                    Menu {
+                        ForEach(BackgroundKeepAlive.choices, id: \.self) { minutes in
+                            Button {
+                                keepPagesOpenMinutes = minutes
+                            } label: {
+                                if keepPagesOpenMinutes == minutes {
+                                    Label(Self.keepOpenTitle(minutes), systemImage: "checkmark")
+                                } else {
+                                    Text(Self.keepOpenTitle(minutes))
+                                }
+                            }
+                        }
+                    } label: {
+                        SettingsMenuValue(text: Self.keepOpenTitle(keepPagesOpenMinutes), scheme: scheme)
+                    }
+                }
+                .liftCard(scheme)
+
+                Text("After you leave Z-Browser, the open page stays as it was for this long, instead of loading again when you come back. Uses a little battery meanwhile.")
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.5))
+                    .padding(.horizontal, 4)
+            }
+
             SettingsSection(title: "Private tabs", scheme: scheme) {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
@@ -727,6 +753,15 @@ private struct PagesSettingsPage: View {
     }
 
     @Bindable private var privateTabs = PrivateTabsSettings.shared
+    @AppStorage(BackgroundKeepAlive.minutesKey) private var keepPagesOpenMinutes = BackgroundKeepAlive.defaultMinutes
+
+    private static func keepOpenTitle(_ minutes: Int) -> String {
+        switch minutes {
+        case 0: return String(localized: "Off")
+        case 60: return String(localized: "1 hour")
+        default: return String(localized: "\(minutes) minutes")
+        }
+    }
 }
 
 /// Privacy & blocking: the three blocking switches for every site, and
