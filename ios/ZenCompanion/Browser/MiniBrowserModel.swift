@@ -1296,8 +1296,30 @@ final class MiniBrowserModel {
     }
 
     func webContentProcessDidTerminate() {
+        // Away from the app, iOS ends pages to free memory: the page just
+        // comes back on return, where it was, as in Safari.
+        if UIApplication.shared.applicationState != .active {
+            reloadWhenBack()
+            return
+        }
         pageError = .crashed
         failedURL = webView?.url ?? currentURL
+    }
+
+    @ObservationIgnored private var returnObserver: NSObjectProtocol?
+
+    private func reloadWhenBack() {
+        guard returnObserver == nil else { return }
+        returnObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let observer = self.returnObserver { NotificationCenter.default.removeObserver(observer) }
+                self.returnObserver = nil
+                self.reload()
+            }
+        }
     }
 
     /// A new page replaced whatever failed.
