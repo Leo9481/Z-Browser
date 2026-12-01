@@ -97,6 +97,11 @@ struct MiniBrowserChrome<NavBar: View>: View {
     var onSendToDevice: (SendTabTarget) -> Void = { _ in }
     /// The Private | Tabs switch: true for the private section.
     var onSwitchSection: (Bool) -> Void = { _ in }
+    /// An iPhone held sideways: the bar grows a little, and the overview's
+    /// buttons stand as a column at the right edge instead of a row.
+    var sideways = false
+    /// How tall that column may be.
+    var overviewColumnHeight: CGFloat = 0
     /// The navigation bar. It stays in place while the menu grows above it.
     @ViewBuilder var navBar: () -> NavBar
 
@@ -191,12 +196,25 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .allowsHitTesting(!overviewShown)
                 .accessibilityHidden(overviewShown)
 
-                if !addressEditing {
+                if !addressEditing, !sideways {
                     overviewRow
                         .opacity(overviewShown ? 1 : 0)
                         .allowsHitTesting(overviewShown)
                         .accessibilityHidden(!overviewShown)
                 }
+            }
+        }
+        // A width the thumbs can span, centred: on a wide display (iPad, the
+        // open iPhone Duo), and a little more than upright on a phone held
+        // sideways.
+        .frame(maxWidth: sideways ? SidewaysLayout.barMaxWidth : MiniBrowserChromeMetrics.maxWidth)
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .bottomTrailing) {
+            if !addressEditing, sideways {
+                overviewColumn
+                    .opacity(overviewShown ? 1 : 0)
+                    .allowsHitTesting(overviewShown)
+                    .accessibilityHidden(!overviewShown)
             }
         }
         // No `GlassEffectContainer` around the chrome on purpose. A container
@@ -327,13 +345,63 @@ struct MiniBrowserChrome<NavBar: View>: View {
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: pages.showsPrivate)
     }
 
-    private func sectionSide(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    /// Sideways: the overview's buttons down the right edge, the Private |
+    /// Tabs switch stacked at the top, a new page and Done at the bottom. A
+    /// short phone gets smaller buttons, so the column always fits.
+    private var overviewColumn: some View {
+        let roomy: CGFloat = 82 + 8 + 44 * 3 + 8 * 2 + 16 + 44 + 8 + 44
+        let compact = overviewColumnHeight < roomy
+        let side: CGFloat = compact ? 38 : 44
+        let spacing: CGFloat = compact ? 5 : 8
+        return VStack(spacing: spacing) {
+            VStack(spacing: 2) {
+                sectionSide(title: "Private", selected: pages.showsPrivate, stacked: true) { onSwitchSection(true) }
+                sectionSide(
+                    title: pages.normalPageCount == 1 ? "1 Tab" : "\(pages.normalPageCount) Tabs",
+                    selected: !pages.showsPrivate,
+                    stacked: true
+                ) { onSwitchSection(false) }
+            }
+            .padding(3)
+            .floatingGlassPanel(cornerRadius: 22)
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: pages.showsPrivate)
+
+            overviewCircle(systemName: "sidebar.left", label: "Sidebar", side: side, action: onClose)
+            overviewCircle(systemName: "gearshape", label: "Settings", side: side, action: onOpenSettings)
+            overviewCircle(systemName: "cloud", label: "Raindrop bookmarks", side: side, action: onOpenBookmarks)
+            Spacer(minLength: spacing)
+            newPageCircle(side: side)
+            Button(action: onDone) {
+                Text("common.done")
+                    .zenFont(16, weight: .semibold, design: .rounded)
+                    .foregroundStyle(ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 14)
+                    .frame(width: SidewaysLayout.controlsWidth, height: side)
+                    .contentShape(Capsule())
+                    .hoverEffect(.highlight)
+                    .floatingGlassCapsule()
+            }
+            .buttonStyle(GlassPressStyle())
+        }
+        .frame(width: SidewaysLayout.controlsWidth, height: max(0, overviewColumnHeight))
+    }
+
+    private func sectionSide(
+        title: String,
+        selected: Bool,
+        stacked: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Text(verbatim: title)
                 .zenFont(15, weight: .semibold, design: .rounded)
                 .foregroundStyle(ink.opacity(selected ? 1 : 0.5))
                 .lineLimit(1)
-                .padding(.horizontal, 18)
+                .minimumScaleFactor(stacked ? 0.7 : 1)
+                .padding(.horizontal, stacked ? 8 : 18)
+                .frame(width: stacked ? SidewaysLayout.controlsWidth - 6 : nil)
                 .frame(height: MiniBrowserChromeMetrics.overviewSectionHeight - 6)
                 .background {
                     if selected {
@@ -374,13 +442,14 @@ struct MiniBrowserChrome<NavBar: View>: View {
         systemName: String,
         label: String,
         enabled: Bool = true,
+        side: CGFloat? = nil,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(ink.opacity(enabled ? 1 : 0.35))
-                .frame(width: controlSide, height: controlSide)
+                .frame(width: side ?? controlSide, height: side ?? controlSide)
                 .contentShape(Circle())
                 .hoverEffect(.highlight)
                 .floatingGlassCapsule()
@@ -391,8 +460,11 @@ struct MiniBrowserChrome<NavBar: View>: View {
     }
 
     /// A new page. A long press closes everything.
-    private var newPageButton: some View {
-        Menu {
+    private var newPageButton: some View { newPageCircle(side: nil) }
+
+    private func newPageCircle(side: CGFloat?) -> some View {
+        let side = side ?? controlSide
+        return Menu {
             Button(role: .destructive, action: onCloseAll) {
                 Label {
                     Text("kept.close_all")
@@ -405,7 +477,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
             Image(systemName: "plus")
                 .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(ink)
-                .frame(width: controlSide, height: controlSide)
+                .frame(width: side, height: side)
                 .contentShape(Circle())
                 .hoverEffect(.highlight)
         } primaryAction: {

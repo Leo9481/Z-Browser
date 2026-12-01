@@ -112,6 +112,20 @@ enum EssentialsLayout {
 
     static var barHeight: CGFloat { tileHeight + padding * 2 }
 
+    /// Sideways, the bar is a column: how many tiles fit in one, given the
+    /// height it may take. The squares sit at its top, a row of their own.
+    /// An iPhone 15 or 16 fits four (as many as a row upright), a Pro Max five.
+    static func perColumn(height: CGFloat) -> Int {
+        let room = height - padding * 2 - indicatorWidth - gap
+        let count = Int(((room + gap) / (tileHeight + gap)).rounded(.down))
+        return min(maxCount, max(1, count))
+    }
+
+    /// The tiles of one column, gaps included: one page of its scroll.
+    static func columnPageHeight(perColumn: Int) -> CGFloat {
+        CGFloat(perColumn) * tileHeight + CGFloat(max(0, perColumn - 1)) * gap
+    }
+
     /// How much higher the bar sits than a full gap under the status bar.
     /// On a phone with a Dynamic Island the safe area already ends about 11
     /// points below the island, so a full gap on top of that looked twice
@@ -137,6 +151,10 @@ enum EssentialsLayout {
 struct EssentialsPanel: View {
     let pages: OpenPagesStore
     let width: CGFloat
+    /// Sideways: the column's height, and it stands as a column on the left.
+    var columnHeight: CGFloat?
+    /// A tile's width in the column: the same as in the bar upright.
+    var tileWidth: CGFloat = 0
     var onOpen: (BrowserEssential) -> Void
 
     @State private var essentials = BrowserEssentials.shared
@@ -151,8 +169,10 @@ struct EssentialsPanel: View {
         let items: [BrowserEssential]
     }
 
-    private var rows: [Row] {
-        let size = EssentialsLayout.perRow(width: width)
+    private var rows: [Row] { groups(of: EssentialsLayout.perRow(width: width)) }
+
+    /// The essentials in groups of [size]: rows upright, columns sideways.
+    private func groups(of size: Int) -> [Row] {
         let items = essentials.items
         return stride(from: 0, to: items.count, by: size).map { start in
             Row(id: start / size, items: Array(items[start..<min(start + size, items.count)]))
@@ -160,6 +180,58 @@ struct EssentialsPanel: View {
     }
 
     var body: some View {
+        if let columnHeight {
+            column(height: columnHeight)
+        } else {
+            bar
+        }
+    }
+
+    /// Sideways: one column of tiles that pages up and down, a column at a
+    /// time, with the small squares across its top.
+    private func column(height: CGFloat) -> some View {
+        let perColumn = EssentialsLayout.perColumn(height: height)
+        let columns = groups(of: perColumn)
+        let pageHeight = EssentialsLayout.columnPageHeight(perColumn: perColumn)
+        return VStack(spacing: EssentialsLayout.gap) {
+            HStack(spacing: 4) {
+                squares(count: columns.count, axis: .horizontal)
+            }
+            .frame(width: tileWidth, height: EssentialsLayout.indicatorWidth)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(spacing: 0) {
+                    ForEach(columns) { column in
+                        VStack(spacing: EssentialsLayout.gap) {
+                            ForEach(column.items) { item in
+                                tile(item)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        // A page is exactly what shows, so the scroll always
+                        // comes to rest on a whole column.
+                        .frame(width: tileWidth, height: pageHeight, alignment: .top)
+                        .id(column.id)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $shownRow)
+            .scrollDisabled(columns.count < 2)
+            .frame(width: tileWidth, height: pageHeight)
+        }
+        .padding(EssentialsLayout.padding)
+        .background { panelBackground }
+        .padding(.leading, PageGridGeometry.sideInset)
+        .onChange(of: columns.count) { _, count in
+            if let row = shownRow, row >= count { shownRow = max(0, count - 1) }
+        }
+    }
+
+    /// Upright: the bar across the top, a row at a time.
+    @ViewBuilder
+    private var bar: some View {
         let rows = rows
         let perRow = EssentialsLayout.perRow(width: width)
         HStack(spacing: EssentialsLayout.gap) {
@@ -194,15 +266,7 @@ struct EssentialsPanel: View {
             rowSquares(count: rows.count)
         }
         .padding(EssentialsLayout.padding)
-        // It hovers over the cards, which scroll under it: frosted, with the
-        // same tint as before on top, and a soft shadow to lift it off them.
-        .background {
-            let shape = RoundedRectangle(cornerRadius: EssentialsLayout.cornerRadius, style: .continuous)
-            shape
-                .fill(.regularMaterial)
-                .overlay(shape.fill(Palette.ink(scheme).opacity(scheme == .dark ? 0.10 : 0.06)))
-                .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.12), radius: 12, y: 4)
-        }
+        .background { panelBackground }
         .padding(.horizontal, PageGridGeometry.sideInset)
         .onChange(of: rows.count) { _, count in
             // A row that went away (an essential removed) leaves the last one up.
@@ -210,28 +274,48 @@ struct EssentialsPanel: View {
         }
     }
 
+    /// It hovers over the cards, which scroll under it: frosted, with the
+    /// same tint as before on top, and a soft shadow to lift it off them.
+    private var panelBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: EssentialsLayout.cornerRadius, style: .continuous)
+        return shape
+            .fill(.regularMaterial)
+            .overlay(shape.fill(Palette.ink(scheme).opacity(scheme == .dark ? 0.10 : 0.06)))
+            .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.12), radius: 12, y: 4)
+    }
+
     /// One small square per row; the row on screen is the filled one. A tap
     /// on a square goes to its row.
     private func rowSquares(count: Int) -> some View {
         VStack(spacing: 4) {
-            if count > 1 {
-                ForEach(0..<count, id: \.self) { index in
-                    Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { shownRow = index }
-                    } label: {
-                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                            .fill(Palette.ink(scheme).opacity(index == (shownRow ?? 0) ? 0.75 : 0.2))
-                            .frame(width: 6, height: 6)
-                            .frame(width: EssentialsLayout.indicatorWidth, height: 9)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Row \(index + 1) of \(count)"))
-                }
-            }
+            squares(count: count, axis: .vertical)
         }
         .frame(width: EssentialsLayout.indicatorWidth, height: EssentialsLayout.tileHeight)
-        .animation(.easeOut(duration: 0.15), value: shownRow)
+    }
+
+    /// The squares themselves, stacked by the caller: down the bar's side
+    /// upright, across the column's top sideways.
+    @ViewBuilder
+    private func squares(count: Int, axis: Axis) -> some View {
+        if count > 1 {
+            ForEach(0..<count, id: \.self) { index in
+                Button {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { shownRow = index }
+                } label: {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(Palette.ink(scheme).opacity(index == (shownRow ?? 0) ? 0.75 : 0.2))
+                        .frame(width: 6, height: 6)
+                        .frame(
+                            width: axis == .vertical ? EssentialsLayout.indicatorWidth : 9,
+                            height: axis == .vertical ? 9 : EssentialsLayout.indicatorWidth
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Row \(index + 1) of \(count)"))
+            }
+            .animation(.easeOut(duration: 0.15), value: shownRow)
+        }
     }
 
     private func tile(_ item: BrowserEssential) -> some View {

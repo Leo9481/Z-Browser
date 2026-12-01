@@ -258,17 +258,23 @@ enum YouTubeFullscreen {
     }
 }
 
-/// The iPhone app stands upright, except while a page is fullscreen: a
-/// video then turns with the phone, and a landscape one turns sideways on
-/// its own, as the system player does. The iPad turns freely anyway.
+/// Which way the iPhone app may turn. The browser (a page, or the tab
+/// overview) turns with the phone; the rest of the app stands upright. A
+/// landscape video in fullscreen turns sideways on its own, as the system
+/// player does. The iPad turns freely anyway.
 @MainActor
 final class PageFullscreenOrientation {
     static let shared = PageFullscreenOrientation()
 
-    /// What the app allows now; read by the app delegate.
-    private(set) var allowsLandscape = false
+    /// The browser is on screen.
+    private var browserShown = false
+    /// A page's video is in the browser's fullscreen.
+    private var videoFullscreen = false
     /// Said by the page just before it asks for fullscreen.
     var videoIsLandscape = true
+
+    /// What the app allows now; read by the app delegate.
+    var allowsLandscape: Bool { browserShown || videoFullscreen }
 
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
@@ -277,11 +283,26 @@ final class PageFullscreenOrientation {
         return allowsLandscape ? .allButUpsideDown : .portrait
     }
 
+    func browserVisibilityChanged(_ shown: Bool) {
+        guard isPhone, shown != browserShown else { return }
+        browserShown = shown
+        update(turnSideways: false)
+    }
+
     func fullscreenChanged(_ inFullscreen: Bool) {
-        guard isPhone, inFullscreen != allowsLandscape else { return }
-        allowsLandscape = inFullscreen
+        guard isPhone, inFullscreen != videoFullscreen else { return }
+        videoFullscreen = inFullscreen
         let turnSideways = inFullscreen && videoIsLandscape
         if !inFullscreen { videoIsLandscape = true }
+        update(turnSideways: turnSideways)
+    }
+
+    /// Tells the windows what they may do now, and turns the app when it has
+    /// to: sideways for a landscape video; upright when landscape is no
+    /// longer allowed, or when a video that turned the app on its own ends
+    /// while the phone is held upright.
+    private func update(turnSideways: Bool) {
+        let heldSideways = UIDevice.current.orientation.isLandscape
         for scene in UIApplication.shared.connectedScenes {
             guard let scene = scene as? UIWindowScene else { continue }
             for window in scene.windows {
@@ -289,7 +310,7 @@ final class PageFullscreenOrientation {
             }
             if turnSideways {
                 scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { _ in }
-            } else if !inFullscreen {
+            } else if !allowsLandscape || !heldSideways {
                 scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in }
             }
         }
