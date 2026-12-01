@@ -104,15 +104,77 @@ final class BackFlash {
 
     // MARK: Page
 
+    /// In every frame: keeps the page's camera tracks, and turns the torch
+    /// on or off in this frame and the frames inside it, when asked.
     static let script = """
     (function () {
       if (window.__zbFlash) return;
-      var media = navigator.mediaDevices;
-      if (!media || !media.getUserMedia) return;
       var tracks = [];
-      Object.defineProperty(window, '__zbFlash', { value: tracks, enumerable: false });
-      var original = media.getUserMedia;
-      media.getUserMedia = function getUserMedia() {
+      function liveTracks() {
+        var all = tracks.slice();
+        var videos = document.querySelectorAll('video');
+        for (var i = 0; i < videos.length; i++) {
+          var stream = videos[i].srcObject;
+          if (stream && stream.getVideoTracks) all = all.concat(stream.getVideoTracks());
+        }
+        return all.filter(function (t, i) { return t.readyState === 'live' && all.indexOf(t) === i; });
+      }
+      async function torch(on) {
+        var list = liveTracks(), notes = [], done = false, back = false, front = false;
+        for (var i = 0; i < list.length; i++) {
+          var track = list[i];
+          var settings = track.getSettings ? track.getSettings() : {};
+          if (settings.facingMode === 'user') { front = true; continue; }
+          back = true;
+          var caps = track.getCapabilities ? track.getCapabilities() : {};
+          notes.push('caps.torch=' + caps.torch);
+          // iOS misreports the torch in getSettings: a constraint taken
+          // without an error is the answer.
+          try {
+            await track.applyConstraints({ advanced: [{ torch: on }] });
+            done = true;
+          } catch (e) {
+            notes.push((e && e.name) || 'error');
+          }
+        }
+        // Frames inside this one answer for their own camera.
+        var answers = await askFrames(on);
+        if (done || answers.indexOf('ok') >= 0) return 'ok';
+        if (front && !back && !answers.length) return 'front';
+        if (!list.length && !answers.length) return 'no tracks';
+        return notes.concat(answers.map(function (a) { return 'frame: ' + a; })).join('; ');
+      }
+      var waiting = null;
+      function askFrames(on) {
+        var count = window.frames.length;
+        if (!count) return Promise.resolve([]);
+        return new Promise(function (resolve) {
+          var answers = [];
+          waiting = function (answer) {
+            answers.push(answer);
+            if (answers.length >= count) { waiting = null; resolve(answers); }
+          };
+          for (var f = 0; f < count; f++) {
+            try { window.frames[f].postMessage({ __zbTorch: true, on: on }, '*'); } catch (e) {}
+          }
+          setTimeout(function () { waiting = null; resolve(answers); }, 1500);
+        });
+      }
+      Object.defineProperty(window, '__zbFlash', { value: torch, enumerable: false });
+      window.addEventListener('message', function (e) {
+        if (!e.data) return;
+        if (e.data.__zbTorch === true && e.source === window.parent) {
+          torch(!!e.data.on).then(function (answer) {
+            try { e.source.postMessage({ __zbTorchAnswer: answer }, '*'); } catch (err) {}
+          });
+        } else if (e.data.__zbTorchAnswer !== undefined && waiting) {
+          waiting(String(e.data.__zbTorchAnswer));
+        }
+      });
+      var proto = window.MediaDevices && MediaDevices.prototype;
+      if (!proto || !proto.getUserMedia) return;
+      var original = proto.getUserMedia;
+      proto.getUserMedia = function getUserMedia() {
         return original.apply(this, arguments).then(function (stream) {
           stream.getVideoTracks().forEach(function (track) { tracks.push(track); });
           return stream;
@@ -125,7 +187,7 @@ final class BackFlash {
         controller.addUserScript(WKUserScript(
             source: script,
             injectionTime: .atDocumentStart,
-            forMainFrameOnly: true,
+            forMainFrameOnly: false,
             in: .page
         ))
     }
@@ -133,32 +195,7 @@ final class BackFlash {
     /// "ok": done. "front": only the front camera is on. Otherwise, what
     /// the track said.
     private static func askPage(_ webView: WKWebView, on: Bool) async -> String {
-        let body = """
-        var tracks = (window.__zbFlash || []).filter(function (t) { return t.readyState === 'live'; });
-        if (!tracks.length) return 'no tracks';
-        var notes = [], back = false, front = false;
-        for (var i = 0; i < tracks.length; i++) {
-          var track = tracks[i];
-          var settings = track.getSettings ? track.getSettings() : {};
-          if (settings.facingMode === 'user') { front = true; continue; }
-          back = true;
-          var caps = track.getCapabilities ? track.getCapabilities() : {};
-          notes.push('caps.torch=' + caps.torch);
-          var forms = [{ advanced: [{ torch: on }] }, { torch: on }];
-          for (var f = 0; f < forms.length; f++) {
-            try {
-              await track.applyConstraints(forms[f]);
-              var now = track.getSettings().torch;
-              if (now === on) return 'ok';
-              notes.push('form' + f + ' set, torch=' + now);
-            } catch (e) {
-              notes.push('form' + f + ' ' + (e && e.name));
-            }
-          }
-        }
-        if (front && !back) return 'front';
-        return notes.join('; ');
-        """
+        let body = "return window.__zbFlash ? await window.__zbFlash(on) : 'no script';"
         let result = try? await webView.callAsyncJavaScript(body, arguments: ["on": on], in: nil, contentWorld: .page)
         return result as? String ?? "no answer"
     }
