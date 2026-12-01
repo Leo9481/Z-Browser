@@ -1,4 +1,3 @@
-import AVFoundation
 import Observation
 import SwiftUI
 import WebKit
@@ -21,7 +20,9 @@ final class BackFlash {
 
     private init() {}
 
-    /// Turns the flash on or off for the page in [model].
+    /// Turns the flash on or off for the page in [model], through the
+    /// page's own camera track. The camera can't be reached directly meanwhile:
+    /// taking it from the page blacks the call out.
     func set(_ on: Bool, for model: MiniBrowserModel) {
         guard model.isUsingCamera else {
             if on {
@@ -37,23 +38,17 @@ final class BackFlash {
         model.backFlashOn = on
         Task {
             let answer = await Self.askPage(webView, on: on)
-            if answer == "ok" { return }
-            if answer == "front" {
-                Self.setCameraTorch(false)
-                if on {
-                    model.backFlashOn = false
-                    model.showNotice(
-                        String(localized: "Switch to the back camera to use the flash."),
-                        symbol: "camera.rotate"
-                    )
-                }
-                return
-            }
-            // The page's track has no torch: the camera itself.
-            if !Self.setCameraTorch(on), on {
-                model.backFlashOn = false
+            guard on, !answer.hasPrefix("ok") else { return }
+            model.backFlashOn = false
+            if answer.hasPrefix("front") {
                 model.showNotice(
-                    String(localized: "The flash can't be turned on right now."),
+                    String(localized: "Switch to the back camera to use the flash."),
+                    symbol: "camera.rotate"
+                )
+            } else {
+                // TEMPORARY: what the page's camera said, for testing.
+                model.showNotice(
+                    "Flash: \(answer) | WebKit torch flag: \(Self.flagReport)",
                     symbol: "flashlight.off.fill"
                 )
             }
@@ -62,9 +57,49 @@ final class BackFlash {
 
     /// The page's camera stopped: so did its flash.
     func cameraStopped(for model: MiniBrowserModel) {
-        guard model.backFlashOn else { return }
         model.backFlashOn = false
-        Self.setCameraTorch(false)
+    }
+
+    // MARK: WebKit
+
+    /// WebKit may keep the camera's torch behind one of its feature
+    /// switches: turned on for every page, when it's there.
+    static func enableTorchFeature(in preferences: WKPreferences) {
+        for feature in torchFeatures() {
+            setFeature(feature, enabled: true, in: preferences)
+        }
+        flagReport = torchFeatures().map { feature in
+            let key = (feature.value(forKey: "key") as? String) ?? "?"
+            return "\(key)=\(isFeature(feature, enabledIn: preferences) ? "on" : "off")"
+        }.joined(separator: ",")
+        if flagReport.isEmpty { flagReport = "none" }
+    }
+
+    private static var flagReport = "not checked"
+
+    private static func torchFeatures() -> [NSObject] {
+        let selector = NSSelectorFromString("_features")
+        guard WKPreferences.responds(to: selector),
+              let list = (WKPreferences.self as AnyObject).perform(selector)?.takeUnretainedValue() as? [NSObject]
+        else { return [] }
+        return list.filter { feature in
+            let key = (feature.value(forKey: "key") as? String) ?? ""
+            return key.range(of: "torch", options: .caseInsensitive) != nil
+        }
+    }
+
+    private static func setFeature(_ feature: NSObject, enabled: Bool, in preferences: WKPreferences) {
+        let selector = NSSelectorFromString("_setEnabled:forFeature:")
+        guard preferences.responds(to: selector), let method = class_getInstanceMethod(WKPreferences.self, selector) else { return }
+        typealias Setter = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
+        unsafeBitCast(method_getImplementation(method), to: Setter.self)(preferences, selector, enabled, feature)
+    }
+
+    private static func isFeature(_ feature: NSObject, enabledIn preferences: WKPreferences) -> Bool {
+        let selector = NSSelectorFromString("_isEnabledForFeature:")
+        guard preferences.responds(to: selector), let method = class_getInstanceMethod(WKPreferences.self, selector) else { return false }
+        typealias Getter = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
+        return unsafeBitCast(method_getImplementation(method), to: Getter.self)(preferences, selector, feature)
     }
 
     // MARK: Page
@@ -95,52 +130,37 @@ final class BackFlash {
         ))
     }
 
-    /// "ok": done by the page's track. "front": only the front camera is on.
-    /// Anything else: the track can't, try the camera.
+    /// "ok": done. "front": only the front camera is on. Otherwise, what
+    /// the track said.
     private static func askPage(_ webView: WKWebView, on: Bool) async -> String {
         let body = """
         var tracks = (window.__zbFlash || []).filter(function (t) { return t.readyState === 'live'; });
-        if (!tracks.length) return 'none';
-        var done = false, back = false, front = false;
+        if (!tracks.length) return 'no tracks';
+        var notes = [], back = false, front = false;
         for (var i = 0; i < tracks.length; i++) {
           var track = tracks[i];
           var settings = track.getSettings ? track.getSettings() : {};
           if (settings.facingMode === 'user') { front = true; continue; }
-          if (settings.facingMode === 'environment') back = true;
+          back = true;
           var caps = track.getCapabilities ? track.getCapabilities() : {};
-          if (!caps.torch) continue;
-          try {
-            await track.applyConstraints({ advanced: [{ torch: on }] });
-            done = true;
-          } catch (e) {}
+          notes.push('caps.torch=' + caps.torch);
+          var forms = [{ advanced: [{ torch: on }] }, { torch: on }];
+          for (var f = 0; f < forms.length; f++) {
+            try {
+              await track.applyConstraints(forms[f]);
+              var now = track.getSettings().torch;
+              if (now === on) return 'ok';
+              notes.push('form' + f + ' set, torch=' + now);
+            } catch (e) {
+              notes.push('form' + f + ' ' + (e && e.name));
+            }
+          }
         }
-        if (done) return 'ok';
         if (front && !back) return 'front';
-        return 'none';
+        return notes.join('; ');
         """
         let result = try? await webView.callAsyncJavaScript(body, arguments: ["on": on], in: nil, contentWorld: .page)
-        return result as? String ?? "none"
-    }
-
-    // MARK: Camera
-
-    @discardableResult
-    private static func setCameraTorch(_ on: Bool) -> Bool {
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              camera.hasTorch else { return false }
-        if on, !camera.isTorchAvailable { return false }
-        do {
-            try camera.lockForConfiguration()
-            defer { camera.unlockForConfiguration() }
-            if on {
-                try camera.setTorchModeOn(level: AVCaptureDevice.maxAvailableTorchLevel)
-            } else {
-                camera.torchMode = .off
-            }
-            return true
-        } catch {
-            return false
-        }
+        return result as? String ?? "no answer"
     }
 }
 
