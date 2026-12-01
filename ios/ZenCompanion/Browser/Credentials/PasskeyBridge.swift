@@ -203,6 +203,12 @@ enum PasskeyBridge {
 
         container.create = native(function create(options) {
           if (!options || !options.publicKey) return nativeCreate.apply(this, arguments);
+          // A silent "upgrade" after a password sign-in: Z-Browser makes
+          // passkeys only when asked, so it says no, and the site offers its
+          // own button instead.
+          if (options.mediation === 'conditional') {
+            return win.Promise.reject(error('NotAllowedError'));
+          }
           var key = options.publicKey;
           return abortable(options.signal, function () {
             var selection = key.authenticatorSelection || {};

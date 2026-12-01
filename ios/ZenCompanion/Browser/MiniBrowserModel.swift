@@ -962,7 +962,7 @@ final class MiniBrowserModel {
             self.readerLoading = false
             guard let article = ReaderExtractor.article(from: payload) else {
                 self.readerArticle = nil
-                self.showPinNotice(
+                self.showNotice(
                     String(localized: "browser.reader_unavailable"),
                     symbol: "doc.plaintext"
                 )
@@ -1628,7 +1628,12 @@ final class MiniBrowserModel {
     }
 
     /// Bottom toast for the browser itself, same language as the pin notice.
+    /// While a question is up it waits its turn, so it never pushes one out.
     func showNotice(_ text: String, symbol: String = "exclamationmark.circle") {
+        if isAsking {
+            enqueue(QueuedNotice(text: text, symbol: symbol))
+            return
+        }
         showPinNotice(text, symbol: symbol)
     }
 
@@ -1643,12 +1648,58 @@ final class MiniBrowserModel {
         secondAction: (() -> Void)? = nil,
         onIgnore: (() -> Void)? = nil
     ) {
+        // A question already up keeps its place: this one comes after it.
+        if isAsking {
+            enqueue(QueuedNotice(
+                text: text, symbol: symbol, actionTitle: actionTitle, action: action,
+                secondTitle: secondTitle, secondAction: secondAction, onIgnore: onIgnore
+            ))
+            return
+        }
         showPinNotice(text, symbol: symbol, duration: secondTitle == nil ? 6.0 : 8.0)
         noticeActionTitle = actionTitle
         noticeAction = action
         noticeSecondTitle = secondAction == nil ? nil : secondTitle
         noticeSecondAction = secondAction
         noticeIgnore = onIgnore
+    }
+
+    /// A notice waiting for the question on screen to be answered or fade.
+    private struct QueuedNotice {
+        let text: String
+        let symbol: String
+        var actionTitle: String?
+        var action: (() -> Void)?
+        var secondTitle: String?
+        var secondAction: (() -> Void)?
+        var onIgnore: (() -> Void)?
+    }
+
+    @ObservationIgnored private var noticeQueue: [QueuedNotice] = []
+
+    /// A notice with a button is on screen.
+    private var isAsking: Bool { pinNotice != nil && noticeAction != nil }
+
+    private func enqueue(_ notice: QueuedNotice) {
+        noticeQueue.append(notice)
+        // Only the latest few: older ones are stale by the time they'd show.
+        while noticeQueue.count > 3 {
+            noticeQueue.removeFirst().onIgnore?()
+        }
+    }
+
+    /// The next waiting notice, if any.
+    private func showQueuedNotice() {
+        guard !isAsking, !noticeQueue.isEmpty else { return }
+        let next = noticeQueue.removeFirst()
+        if let title = next.actionTitle, let action = next.action {
+            showNotice(
+                next.text, symbol: next.symbol, actionTitle: title, action: action,
+                secondTitle: next.secondTitle, secondAction: next.secondAction, onIgnore: next.onIgnore
+            )
+        } else {
+            showNotice(next.text, symbol: next.symbol)
+        }
     }
 
     /// The notice's button, if it has one.
@@ -1670,6 +1721,14 @@ final class MiniBrowserModel {
         noticeSecondAction = nil
         noticeIgnore = nil
         action?()
+        // The answer's own confirmation shows for a moment, then the next
+        // waiting question.
+        if !noticeQueue.isEmpty {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(1_400))
+                self?.showQueuedNotice()
+            }
+        }
     }
 
     /// The notice's question went unanswered.
@@ -1696,6 +1755,8 @@ final class MiniBrowserModel {
                 pinNotice = nil
             }
             noticeWasIgnored()
+            noticeAction = nil
+            showQueuedNotice()
         }
     }
 
