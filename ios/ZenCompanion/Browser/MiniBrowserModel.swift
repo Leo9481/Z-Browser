@@ -1639,26 +1639,35 @@ final class MiniBrowserModel {
         symbol: String,
         actionTitle: String,
         action: @escaping () -> Void,
+        secondTitle: String? = nil,
+        secondAction: (() -> Void)? = nil,
         onIgnore: (() -> Void)? = nil
     ) {
-        showPinNotice(text, symbol: symbol, duration: 6.0)
+        showPinNotice(text, symbol: symbol, duration: secondTitle == nil ? 6.0 : 8.0)
         noticeActionTitle = actionTitle
         noticeAction = action
+        noticeSecondTitle = secondAction == nil ? nil : secondTitle
+        noticeSecondAction = secondAction
         noticeIgnore = onIgnore
     }
 
     /// The notice's button, if it has one.
     private(set) var noticeActionTitle: String?
+    /// A second button, before the first, for the other answer.
+    private(set) var noticeSecondTitle: String?
     @ObservationIgnored private var noticeAction: (() -> Void)?
+    @ObservationIgnored private var noticeSecondAction: (() -> Void)?
     @ObservationIgnored private var noticeIgnore: (() -> Void)?
 
-    func runNoticeAction() {
-        let action = noticeAction
+    func runNoticeAction(second: Bool = false) {
+        let action = second ? noticeSecondAction : noticeAction
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             pinNotice = nil
             noticeActionTitle = nil
+            noticeSecondTitle = nil
         }
         noticeAction = nil
+        noticeSecondAction = nil
         noticeIgnore = nil
         action?()
     }
@@ -1674,6 +1683,8 @@ final class MiniBrowserModel {
         noticeWasIgnored()
         noticeActionTitle = nil
         noticeAction = nil
+        noticeSecondTitle = nil
+        noticeSecondAction = nil
         pinNotice = text
         pinNoticeSymbol = symbol
         pinNoticeDismissTask?.cancel()

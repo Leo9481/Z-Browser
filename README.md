@@ -52,7 +52,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Popup and redirect blocking.** It blocks windows and redirects that a page opens without a tap, ad popups matched by the lists, and app links that would open another app without asking. Those ask first, in a small notice that's easy to ignore.
 - **Per-site switches** for ads, trackers and cookie banners, and a count of what was blocked on the page.
 - **Private tabs** with their own section, separate website data for each tab, and an optional Face ID lock.
-- **Its own passkeys**, kept on the phone in the Secure Enclave or the Keychain (your choice), and **optional saved passwords and contact info** filled from the keyboard bar. See [Passkeys and passwords](#passkeys-and-passwords).
+- **Its own passkeys**, kept on the phone in the Secure Enclave or the Keychain (your choice), and **optional usernames, passwords and contact info** filled from the keyboard bar. See [Passkeys and passwords](#passkeys-and-passwords).
 
 **Your Zen, on the phone**
 - **Firefox Sync** for Zen spaces, tabs and essentials, inherited from Z-Sync.
@@ -234,9 +234,14 @@ Apple grants the entitlement by hand, to one app on one paid developer account, 
   - **Secure Enclave:** the key is made inside the iPhone's security chip and can never leave it, not to Z-Browser, a backup or another phone. The chip asks for Face ID or the passcode on every use. A new phone needs new passkeys.
   - **Keychain:** the key is encrypted by iOS on the phone and read only after Face ID or the passcode. It can go into a password-protected backup made by hand.
 - **Both kinds** stay on the phone only (never in iCloud) and are erased if the phone's passcode is removed. A site only ever gets its own passkeys: which site is asking comes from the address Z-Browser loaded, not from the page, so look-alike sites get nothing. Only secure (https) pages qualify, and only the page itself, not frames embedded from other sites. The code makes no network requests; the only thing that leaves the phone is the signed answer to the site that asked.
-- **Saved passwords, if you want them.** Off by default. Turned on, Z-Browser offers to save a password when you sign in (a small notice, never a popup) and fills it from the keyboard bar after Face ID or the passcode. They stay in the phone's Keychain. Turned off, it never asks. The **Passwords** key keeps working either way, so a password app stays usable too.
+- **Sign-ins, three ways** (Settings > Autofill > Sign-ins). Off by default. Z-Browser asks with a small notice, never a popup, and the **Passwords** key keeps working in every mode, so a password app stays usable too.
+  - **Off:** Z-Browser never asks to save anything.
+  - **Hybrid:** Z-Browser keeps only usernames; the passwords stay in Apple Passwords. After you sign in with a new username, it offers to save it. Next time, the keyboard bar fills the username and copies the site's name (for example "google"), so you can paste it into the search in the Passwords sheet and pick the password. The copy stays on this phone and is cleared after two minutes; both it and an optional Face ID check before filling have their own switch.
+  - **Full:** Z-Browser keeps the password too, in the phone's Keychain, and fills it from the keyboard bar after Face ID or the passcode.
+  - Hybrid and Full each have their own list, so switching modes loses nothing. **Copy to saved passwords** turns Hybrid's usernames into Full logins that ask for their password at the next sign-in.
+- **New logins for Apple Passwords.** Z-Browser can't tell which logins Apple Passwords already has, so the Hybrid notice has a second button, **Keep for export**. It saves the username and keeps the whole login in a **To move** list (behind Face ID, never filled). On iOS 26 or later, **Move to another app** hands the list to Apple Passwords or another password app with Apple's Credential Exchange: iOS shows the apps that can take them, and the logins go straight there, never as a file. That needs an AutoFill extension, which Z-Browser includes for this only; it doesn't offer Z-Browser's logins to other apps.
 - **Contact info:** name, email, phone and an address that follows your country's format, filled from the keyboard bar. An optional lock asks for Face ID or the passcode to open it and before every fill.
-- **Backups:** Keychain passkeys and saved passwords go only into backups you export by hand, with a backup password, after Face ID, each by its own switch. Automatic backups run unattended, so they never include them.
+- **Backups:** Keychain passkeys, saved passwords and the To move list go only into backups you export by hand, with a backup password, after Face ID, each kind by its own switch. Automatic backups run unattended, so they never include them. Saved usernames and contact info are no secret to the phone, so every password-protected backup carries them.
 
 If Apple ever grants Z-Browser the entitlement on a developer account, the iOS passkeys and password suggestions would work alongside these.
 

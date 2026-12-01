@@ -21,6 +21,27 @@ enum PasskeyStorage: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// What Z-Browser keeps of the sign-ins made in it.
+enum LoginMode: String, Codable, CaseIterable, Identifiable {
+    /// Nothing: it never asks to save.
+    case off
+    /// Usernames only. The passwords stay in Apple Passwords; Z-Browser
+    /// fills the username and copies the site's name for the search there.
+    case hybrid
+    /// Usernames and passwords, filled after Face ID or the passcode.
+    case full
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .hybrid: String(localized: "Hybrid")
+        case .full: String(localized: "Full")
+        }
+    }
+}
+
 /// The switches for passkeys, saved passwords and contact info.
 @MainActor
 @Observable
@@ -31,6 +52,9 @@ final class CredentialSettings {
         static let passkeys = "passkeys.enabled"
         static let passkeyStorage = "passkeys.storage"
         static let logins = "logins.saveEnabled"
+        static let loginMode = "logins.mode"
+        static let usernameAuth = "logins.hybridAuth"
+        static let copySiteName = "logins.copySiteName"
         static let contactLock = "contactInfo.locked"
     }
 
@@ -44,9 +68,21 @@ final class CredentialSettings {
         didSet { UserDefaults.standard.set(passkeyStorage.rawValue, forKey: Keys.passkeyStorage) }
     }
 
-    /// Z-Browser offers to save passwords and fills them. Off: it never asks.
-    var loginsEnabled: Bool {
-        didSet { UserDefaults.standard.set(loginsEnabled, forKey: Keys.logins) }
+    /// What Z-Browser keeps of sign-ins. Off: it never asks. Hybrid and Full
+    /// each have their own list, so switching loses nothing.
+    var loginMode: LoginMode {
+        didSet { UserDefaults.standard.set(loginMode.rawValue, forKey: Keys.loginMode) }
+    }
+
+    /// Hybrid mode: filling a username asks for Face ID or the passcode first.
+    var usernameAuth: Bool {
+        didSet { UserDefaults.standard.set(usernameAuth, forKey: Keys.usernameAuth) }
+    }
+
+    /// Hybrid mode: filling a username also copies the site's name, for the
+    /// search in Apple Passwords.
+    var copySiteName: Bool {
+        didSet { UserDefaults.standard.set(copySiteName, forKey: Keys.copySiteName) }
     }
 
     /// Contact info opens and fills only after Face ID or the passcode.
@@ -58,7 +94,11 @@ final class CredentialSettings {
         let defaults = UserDefaults.standard
         passkeysEnabled = defaults.object(forKey: Keys.passkeys) as? Bool ?? true
         passkeyStorage = defaults.string(forKey: Keys.passkeyStorage).flatMap(PasskeyStorage.init(rawValue:)) ?? .secureEnclave
-        loginsEnabled = defaults.object(forKey: Keys.logins) as? Bool ?? false
+        // The first version had only an on/off switch for full logins.
+        loginMode = defaults.string(forKey: Keys.loginMode).flatMap(LoginMode.init(rawValue:))
+            ?? (defaults.bool(forKey: Keys.logins) ? .full : .off)
+        usernameAuth = defaults.bool(forKey: Keys.usernameAuth)
+        copySiteName = defaults.object(forKey: Keys.copySiteName) as? Bool ?? true
         contactLocked = defaults.bool(forKey: Keys.contactLock)
     }
 }

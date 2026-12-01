@@ -330,7 +330,10 @@ struct SettingsSheet: View {
                     SettingsRow(
                         title: "Autofill",
                         systemImage: "person.badge.key",
-                        scheme: scheme
+                        scheme: scheme,
+                        subtitle: LoginStore.toMove.logins.isEmpty
+                            ? nil
+                            : "\(LoginStore.toMove.logins.count) logins to move"
                     ) {
                         SettingsChevron(scheme: scheme)
                     }
@@ -1006,10 +1009,10 @@ private struct BackupSettingsPage: View {
                     )
                     SettingsHairline(scheme: scheme)
                     SettingsToggleRow(
-                        title: "Include saved passwords",
+                        title: "Include saved logins",
                         systemImage: "key.fill",
                         scheme: scheme,
-                        subtitle: "Passwords saved in Z-Browser",
+                        subtitle: "Saved passwords and the logins to move",
                         isOn: $backup.includeLogins
                     )
                 }
@@ -1017,7 +1020,7 @@ private struct BackupSettingsPage: View {
                 .disabled(!backup.hasPassword)
                 .opacity(backup.hasPassword ? 1 : 0.5)
 
-                Text("Only in backups you export by hand, after Face ID or the passcode, and only with a backup password. Automatic backups run unattended, so they never include them.")
+                Text("Only in backups you export by hand, after Face ID or the passcode, and only with a backup password. Automatic backups run unattended, so they never include them. Saved usernames and contact info go into every backup.")
                     .zenFont(13, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                     .frame(maxWidth: .infinity, alignment: .leading)

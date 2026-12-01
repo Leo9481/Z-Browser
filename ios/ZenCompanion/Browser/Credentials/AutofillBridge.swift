@@ -188,7 +188,7 @@ enum AutofillBridge {
           var fields = Array.prototype.filter.call(root.querySelectorAll('input'), visible);
           fields.forEach(function (field) {
             var kind = loginKind(field);
-            if (kind === 'password' && put(field, data.login.password)) filled++;
+            if (kind === 'password' && data.login.password && put(field, data.login.password)) filled++;
             if (kind === 'username' && data.login.username && put(field, data.login.username)) filled++;
           });
         }
@@ -288,7 +288,11 @@ final class PageAutofill {
     }
 
     private func suggestion(login: String?, contact: String?, host: String) -> FillSuggestion? {
-        if login != nil, CredentialSettings.shared.loginsEnabled {
+        let settings = CredentialSettings.shared
+        if let login, settings.loginMode == .hybrid {
+            return hybridSuggestion(field: login, host: host)
+        }
+        if login != nil, settings.loginMode == .full {
             let logins = LoginStore.shared.logins(forHost: host)
             guard !logins.isEmpty else { return nil }
             let title = logins.count == 1
@@ -318,6 +322,36 @@ final class PageAutofill {
         return nil
     }
 
+    /// Hybrid mode: the usernames on a username field; on a password field,
+    /// the site's name to copy for the search in Apple Passwords.
+    private func hybridSuggestion(field: String, host: String) -> FillSuggestion? {
+        let term = UsernameStore.searchTerm(forHost: host)
+        if field == "password" {
+            guard CredentialSettings.shared.copySiteName, !term.isEmpty else { return nil }
+            return FillSuggestion(
+                title: String(localized: "Copy \u{201C}\(term)\u{201D}"),
+                systemImage: "doc.on.doc",
+                options: [FillSuggestion.Option(title: term) { [weak self] in
+                    Task { self?.copySearchTerm(term) }
+                }]
+            )
+        }
+        let names = UsernameStore.shared.usernames(forHost: host)
+        guard !names.isEmpty else { return nil }
+        let title = names.count == 1
+            ? names[0].username
+            : String(localized: "\(names.count) saved usernames")
+        return FillSuggestion(
+            title: title,
+            systemImage: "person.crop.circle",
+            options: names.map { saved in
+                FillSuggestion.Option(title: saved.username) { [weak self] in
+                    Task { await self?.fillUsername(saved, host: host) }
+                }
+            }
+        )
+    }
+
     // MARK: Filling
 
     private func fill(_ login: SavedLogin, host: String) async {
@@ -327,6 +361,27 @@ final class PageAutofill {
               currentHost == current,
               let password = LoginStore.shared.password(for: login) else { return }
         await run(["login": ["username": login.username, "password": password]])
+    }
+
+    private func fillUsername(_ saved: SavedUsername, host: String) async {
+        guard let site = BrowsingData.site(of: host), let current = currentHost,
+              BrowsingData.host(current, isIn: site), BrowsingData.host(saved.host, isIn: site) else { return }
+        if CredentialSettings.shared.usernameAuth {
+            guard await DeviceOwner.confirm(String(localized: "Fill your username for \(saved.site)")) != nil,
+                  currentHost == current else { return }
+        }
+        await run(["login": ["username": saved.username]])
+        if CredentialSettings.shared.copySiteName {
+            copySearchTerm(UsernameStore.searchTerm(forHost: current))
+        }
+    }
+
+    private func copySearchTerm(_ term: String) {
+        UsernameStore.copySearchTerm(term)
+        model?.showNotice(
+            String(localized: "Copied \u{201C}\(term)\u{201D} for the Passwords search"),
+            symbol: "doc.on.doc"
+        )
     }
 
     private func fillContact(host: String) async {
@@ -350,17 +405,34 @@ final class PageAutofill {
     // MARK: Saving
 
     func formSent(username: String, password: String, scheme: String, host: String) {
-        guard CredentialSettings.shared.loginsEnabled,
+        let mode = CredentialSettings.shared.loginMode
+        guard mode != .off,
               let model, !model.isPrivate,
               scheme.lowercased() == "https", !password.isEmpty,
               DeviceOwner.hasPasscode else { return }
-        let store = LoginStore.shared
         let host = host.lowercased()
-        let offer = LoginStore.offer(username: username, password: password, known: store.knownPasswords(host: host))
+        if mode == .hybrid {
+            usernameSent(username, password: password, host: host)
+            return
+        }
+        let store = LoginStore.shared
+        let known = store.knownPasswords(host: host)
+        let offer = LoginStore.offer(username: username, password: password, known: known)
         let site = BrowsingData.site(of: host) ?? host
         switch offer {
         case .none:
             return
+        case .update where known[username]?.isEmpty == true:
+            // A username copied over from Hybrid mode, waiting for its password.
+            let name = username.isEmpty ? site : username
+            model.showNotice(
+                String(localized: "Add the password for \(name)?"),
+                symbol: "key.fill",
+                actionTitle: String(localized: "Save")
+            ) { [weak model] in
+                store.save(host: host, username: username, password: password)
+                model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+            }
         case .save:
             model.showNotice(
                 String(localized: "Save password for \(site)?"),
@@ -381,5 +453,29 @@ final class PageAutofill {
                 model?.showNotice(String(localized: "Password updated"), symbol: "checkmark")
             }
         }
+    }
+
+    /// Hybrid mode: a username not kept yet for this site. Saving keeps only
+    /// the username; keeping it for export also holds the password, in the
+    /// "To move" list, until it's moved to another password app.
+    private func usernameSent(_ username: String, password: String, host: String) {
+        guard let model, !username.isEmpty,
+              !UsernameStore.shared.contains(username, host: host) else { return }
+        let site = BrowsingData.site(of: host) ?? host
+        model.showNotice(
+            String(localized: "Save the username for \(site)?"),
+            symbol: "person.crop.circle.badge.plus",
+            actionTitle: String(localized: "Save"),
+            action: { [weak model] in
+                UsernameStore.shared.save(host: host, username: username)
+                model?.showNotice(String(localized: "Username saved"), symbol: "checkmark")
+            },
+            secondTitle: String(localized: "Keep for export"),
+            secondAction: { [weak model] in
+                UsernameStore.shared.save(host: host, username: username)
+                LoginStore.toMove.save(host: host, username: username, password: password)
+                model?.showNotice(String(localized: "Kept in Autofill \u{2192} To move"), symbol: "tray.and.arrow.up")
+            }
+        )
     }
 }

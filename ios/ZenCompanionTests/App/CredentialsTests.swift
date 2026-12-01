@@ -176,6 +176,7 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertFalse(BackupSecrets.isSweptAlong(PasskeyStore.keyService))
         XCTAssertFalse(BackupSecrets.isSweptAlong(BackupSecrets.passwordService))
         XCTAssertTrue(BackupSecrets.isSweptAlong(ContactInfoStore.service))
+        XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
     }
 
     func testAnOlderVaultWithoutCredentialsStillOpens() throws {
@@ -183,6 +184,28 @@ final class CredentialBackupTests: XCTestCase {
         let vault = try JSONDecoder.backup.decode(BackupVault.self, from: old)
         XCTAssertNil(vault.passkeys)
         XCTAssertNil(vault.logins)
+        XCTAssertNil(vault.toMove)
         XCTAssertTrue(vault.isEmpty)
+    }
+}
+
+final class HybridLoginTests: XCTestCase {
+    func testTheSearchTermIsTheSiteNameWithoutItsEnding() {
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "accounts.google.com"), "google")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "www.bbc.co.uk"), "bbc")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "Example.com"), "example")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "localhost"), "localhost")
+    }
+
+    func testAUsernameWaitingForItsPasswordIsOfferedAnUpdate() {
+        // Copied over from Hybrid mode: saved with no password yet.
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "secret", known: ["me": ""]), .update)
+    }
+
+    func testSavedUsernamesKeyByHostAndName() {
+        let a = SavedUsername(host: "accounts.google.com", username: "me")
+        let b = SavedUsername(host: "accounts.google.com", username: "you")
+        XCTAssertNotEqual(a.id, b.id)
+        XCTAssertEqual(a.site, "google.com")
     }
 }

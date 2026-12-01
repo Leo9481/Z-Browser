@@ -144,9 +144,19 @@ final class ContactInfoStore {
     private(set) var info: ContactInfo
 
     private init() {
-        info = CredentialKeychain.get(service: Self.service, account: Self.account)
+        info = Self.load()
+    }
+
+    /// Reads it again, after a backup brought it back.
+    func reload() {
+        info = Self.load()
+    }
+
+    private static func load() -> ContactInfo {
+        var info = CredentialKeychain.get(service: service, account: account)
             .flatMap { try? JSONDecoder().decode(ContactInfo.self, from: $0) } ?? ContactInfo()
         if info.country.isEmpty { info.country = Locale.current.region?.identifier ?? "" }
+        return info
     }
 
     func save(_ info: ContactInfo) {

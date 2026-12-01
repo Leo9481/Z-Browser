@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import UIKit
 
@@ -11,6 +12,8 @@ struct AutofillSettingsPage: View {
     @Bindable private var settings = CredentialSettings.shared
     private var passkeys: PasskeyStore { .shared }
     private var logins: LoginStore { .shared }
+    private var toMove: LoginStore { .toMove }
+    private var usernames: UsernameStore { .shared }
 
     var body: some View {
         SettingsSubpage(title: "Autofill", scheme: scheme) {
@@ -98,13 +101,55 @@ struct AutofillSettingsPage: View {
     private var passwordSection: some View {
         SettingsSection(title: "Passwords", scheme: scheme) {
             VStack(spacing: 0) {
-                SettingsToggleRow(
-                    title: "Save passwords in Z-Browser",
+                SettingsRow(
+                    title: "Sign-ins",
                     systemImage: "key.fill",
                     scheme: scheme,
-                    subtitle: "Offers to save when you sign in",
-                    isOn: $settings.loginsEnabled
-                )
+                    subtitle: modeSubtitle
+                ) {
+                    Menu {
+                        ForEach(LoginMode.allCases) { mode in
+                            Button {
+                                settings.loginMode = mode
+                            } label: {
+                                if settings.loginMode == mode {
+                                    Label(mode.title, systemImage: "checkmark")
+                                } else {
+                                    Text(mode.title)
+                                }
+                            }
+                        }
+                    } label: {
+                        SettingsMenuValue(text: settings.loginMode.title, scheme: scheme)
+                    }
+                }
+                if settings.loginMode == .hybrid {
+                    SettingsHairline(scheme: scheme)
+                    SettingsToggleRow(
+                        title: "Copy the site\u{2019}s name",
+                        systemImage: "doc.on.doc",
+                        scheme: scheme,
+                        subtitle: "For the search in Apple Passwords",
+                        isOn: $settings.copySiteName
+                    )
+                    SettingsHairline(scheme: scheme)
+                    SettingsToggleRow(
+                        title: "Face ID before filling",
+                        systemImage: "faceid",
+                        scheme: scheme,
+                        subtitle: "Also to see the usernames",
+                        isOn: $settings.usernameAuth
+                    )
+                }
+                SettingsHairline(scheme: scheme)
+                NavigationLink {
+                    UsernameListPage(scheme: scheme)
+                } label: {
+                    SettingsRow(title: "Saved usernames", systemImage: "person.crop.circle", scheme: scheme) {
+                        countAndChevron(usernames.usernames.count)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
                 SettingsHairline(scheme: scheme)
                 NavigationLink {
                     LoginListPage(scheme: scheme)
@@ -114,14 +159,48 @@ struct AutofillSettingsPage: View {
                     }
                 }
                 .buttonStyle(PressedButtonStyle())
+                if settings.loginMode == .hybrid || !toMove.logins.isEmpty {
+                    SettingsHairline(scheme: scheme)
+                    NavigationLink {
+                        ToMovePage(scheme: scheme)
+                    } label: {
+                        SettingsRow(
+                            title: "To move",
+                            systemImage: "tray.and.arrow.up",
+                            scheme: scheme,
+                            subtitle: "Logins kept for another password app"
+                        ) {
+                            countAndChevron(toMove.logins.count)
+                        }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                }
             }
             .liftCard(scheme)
 
-            note(
-                title: nil,
-                text: "Kept in this iPhone\u{2019}s Keychain, never synced, and filled from the keyboard bar only after Face ID or the passcode. Off: Z-Browser never asks to save. The Passwords key above the keyboard still opens Apple Passwords or Proton Pass either way."
-            )
+            VStack(alignment: .leading, spacing: 10) {
+                note(
+                    title: "Hybrid",
+                    text: "Z-Browser keeps only usernames. It fills the username and copies the site\u{2019}s name, so you can paste it in the Passwords search for the password. New sign-ins can wait in To move until you move them to Apple Passwords."
+                )
+                note(
+                    title: "Full",
+                    text: "Z-Browser keeps the password too, in this iPhone\u{2019}s Keychain, never synced, and fills it only after Face ID or the passcode."
+                )
+                note(
+                    title: nil,
+                    text: "Each mode keeps its own list, so switching loses nothing. Off: Z-Browser never asks to save. The Passwords key above the keyboard still opens Apple Passwords or Proton Pass either way."
+                )
+            }
             .padding(.horizontal, 4)
+        }
+    }
+
+    private var modeSubtitle: LocalizedStringKey {
+        switch settings.loginMode {
+        case .off: "Z-Browser never asks to save"
+        case .hybrid: "Usernames here, passwords in Apple Passwords"
+        case .full: "Usernames and passwords here"
         }
     }
 
@@ -321,7 +400,7 @@ private struct LoginListPage: View {
         SettingsSubpage(title: "Saved passwords", scheme: scheme) {
             UnlockGate(scheme: scheme, reason: String(localized: "Show your saved passwords")) {
                 if store.logins.isEmpty {
-                    Text("No saved passwords. With \u{201C}Save passwords in Z-Browser\u{201D} on, Z-Browser offers to save one when you sign in.")
+                    Text("No saved passwords. With Sign-ins set to Full, Z-Browser offers to save one when you sign in.")
                         .zenFont(14, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -353,6 +432,8 @@ private struct LoginListPage: View {
                         }
                     }
                     .liftCard(scheme)
+
+                    ExportLoginsButton(store: store, logins: store.logins, scheme: scheme)
                 }
             }
         }
@@ -362,6 +443,7 @@ private struct LoginListPage: View {
 private struct LoginDetailPage: View {
     let login: SavedLogin
     let scheme: ColorScheme
+    var store: LoginStore = .shared
 
     @Environment(\.dismiss) private var dismiss
     @State private var password: String?
@@ -376,12 +458,16 @@ private struct LoginDetailPage: View {
                 SettingsHairline(scheme: scheme)
                 field("Username", value: login.displayName, copy: login.username.isEmpty ? nil : login.username)
                 SettingsHairline(scheme: scheme)
-                field(
-                    "Password",
-                    value: revealed ? (password ?? "") : String(repeating: "\u{2022}", count: 10),
-                    copy: password,
-                    reveal: true
-                )
+                if password?.isEmpty == true {
+                    field("Password", value: String(localized: "Saved at your next sign-in"))
+                } else {
+                    field(
+                        "Password",
+                        value: revealed ? (password ?? "") : String(repeating: "\u{2022}", count: 10),
+                        copy: password,
+                        reveal: true
+                    )
+                }
             }
             .liftCard(scheme)
 
@@ -401,10 +487,10 @@ private struct LoginDetailPage: View {
             .liftCard(scheme)
         }
         // The list page already asked; the password is read only here.
-        .task { password = LoginStore.shared.password(for: login) }
+        .task { password = store.password(for: login) }
         .confirmationDialog("Delete this password?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete password", role: .destructive) {
-                LoginStore.shared.delete(login)
+                store.delete(login)
                 dismiss()
             }
             Button("common.cancel", role: .cancel) {}
@@ -452,6 +538,224 @@ private struct LoginDetailPage: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .frame(minHeight: 62)
+    }
+}
+
+// MARK: - Usernames (Hybrid)
+
+private struct UsernameListPage: View {
+    let scheme: ColorScheme
+
+    private var store: UsernameStore { .shared }
+    private var settings: CredentialSettings { .shared }
+    @State private var deleting: SavedUsername?
+    @State private var copiedOver: Int?
+
+    var body: some View {
+        SettingsSubpage(title: "Saved usernames", scheme: scheme) {
+            UnlockGate(scheme: scheme, reason: String(localized: "Show your saved usernames"), required: settings.usernameAuth) {
+                if store.usernames.isEmpty {
+                    Text("No usernames yet. In Hybrid mode, Z-Browser offers to save one when you sign in.")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(store.usernames) { entry in
+                            if entry.id != store.usernames.first?.id { SettingsHairline(scheme: scheme) }
+                            row(entry)
+                        }
+                    }
+                    .liftCard(scheme)
+
+                    Button {
+                        copiedOver = LoginStore.shared.addUsernames(store.usernames)
+                    } label: {
+                        SettingsRow(
+                            title: "Copy to saved passwords",
+                            systemImage: "arrow.right.doc.on.clipboard",
+                            scheme: scheme,
+                            subtitle: "For Full mode: each asks for its password at the next sign-in"
+                        ) { EmptyView() }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .liftCard(scheme)
+
+                    if let copiedOver {
+                        Text(verbatim: copiedOver == 0
+                             ? String(localized: "Saved passwords already have all of them.")
+                             : String(localized: "Copied \(copiedOver) to saved passwords."))
+                            .zenFont(13, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "Delete this username?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible,
+            presenting: deleting
+        ) { entry in
+            Button("Delete username", role: .destructive) { store.delete(entry) }
+            Button("common.cancel", role: .cancel) {}
+        }
+    }
+
+    private func row(_ entry: SavedUsername) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: entry.username)
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(verbatim: entry.host)
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.5))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button {
+                deleting = entry
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(PressedButtonStyle())
+            .accessibilityLabel("Delete username")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .frame(minHeight: 58)
+    }
+}
+
+// MARK: - To move
+
+/// Logins kept with "Keep for export", waiting to go to another password
+/// app. They're never filled from here.
+private struct ToMovePage: View {
+    let scheme: ColorScheme
+
+    private var store: LoginStore { .toMove }
+    @State private var confirmingClear = false
+
+    var body: some View {
+        SettingsSubpage(title: "To move", scheme: scheme) {
+            UnlockGate(scheme: scheme, reason: String(localized: "Show the logins to move")) {
+                if store.logins.isEmpty {
+                    Text("Nothing to move. When Z-Browser offers to save a username, \u{201C}Keep for export\u{201D} keeps the whole login here until you move it to Apple Passwords.")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(store.logins) { login in
+                            if login.id != store.logins.first?.id { SettingsHairline(scheme: scheme) }
+                            NavigationLink {
+                                LoginDetailPage(login: login, scheme: scheme, store: store)
+                            } label: {
+                                SettingsRow(
+                                    title: LocalizedStringKey(stringLiteral: login.host),
+                                    systemImage: "globe",
+                                    scheme: scheme,
+                                    subtitle: LocalizedStringKey(stringLiteral: login.displayName)
+                                ) {
+                                    SettingsChevron(scheme: scheme)
+                                }
+                            }
+                            .buttonStyle(PressedButtonStyle())
+                        }
+                    }
+                    .liftCard(scheme)
+
+                    ExportLoginsButton(store: store, logins: store.logins, scheme: scheme, removeAfter: true)
+
+                    Button {
+                        confirmingClear = true
+                    } label: {
+                        SettingsRow(title: "Clear the list", systemImage: "trash", scheme: scheme, color: .red) { EmptyView() }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .liftCard(scheme)
+                }
+            }
+        }
+        .confirmationDialog("Clear the list?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear the list", role: .destructive) { store.deleteAll() }
+            Button("common.cancel", role: .cancel) {}
+        } message: {
+            Text("Do it once the logins are in Apple Passwords: Z-Browser keeps no other copy of their passwords.")
+        }
+    }
+}
+
+/// Moves logins to another password app with Credential Exchange. Before
+/// iOS 26 it says what's missing instead.
+private struct ExportLoginsButton: View {
+    let store: LoginStore
+    let logins: [SavedLogin]
+    let scheme: ColorScheme
+    /// Takes the moved logins off the list once the other app has them.
+    var removeAfter = false
+
+    @State private var exporting = false
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if #available(iOS 26.0, *) {
+                Button {
+                    Task { await export() }
+                } label: {
+                    SettingsRow(
+                        title: "Move to another app",
+                        systemImage: "square.and.arrow.up",
+                        scheme: scheme,
+                        subtitle: "Apple Passwords or another password app"
+                    ) {
+                        if exporting { ProgressView() }
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+                .disabled(exporting)
+                .liftCard(scheme)
+            } else {
+                Text("Moving logins to another app needs iOS 26. Until then, open one and copy its username and password.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+            }
+            if let result {
+                Text(verbatim: result)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @available(iOS 26.0, *)
+    private func export() async {
+        exporting = true
+        defer { exporting = false }
+        let moving = logins
+        do {
+            let count = try await CredentialExport.export(moving, from: store)
+            if removeAfter {
+                for login in moving { store.delete(login) }
+            }
+            result = String(localized: "Moved \(count) logins.")
+        } catch {
+            // Closing the system sheet is no news.
+            let cancelled = error is CancellationError
+                || (error as? ASAuthorizationError)?.code == .canceled
+                || (error as NSError).code == NSUserCancelledError
+            result = cancelled ? nil : error.localizedDescription
+        }
     }
 }
 

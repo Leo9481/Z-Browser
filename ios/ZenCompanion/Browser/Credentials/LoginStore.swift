@@ -30,20 +30,28 @@ struct SavedLoginBackupItem: Codable {
 /// Saved passwords, as Keychain internet-password items on this iPhone only.
 /// Reading a password needs Face ID or the passcode first (the callers ask);
 /// the list holds only sites and usernames.
+///
+/// Two lists share this shape, apart by their Keychain label: the full
+/// logins Z-Browser fills, and the ones kept only until they're moved to
+/// another password app.
 @MainActor
 @Observable
 final class LoginStore {
-    static let shared = LoginStore()
+    /// The logins Full mode saves and fills.
+    static let shared = LoginStore(label: "Z-Browser")
+    /// "To move": logins kept for an export, never filled.
+    static let toMove = LoginStore(label: "Z-Browser to move")
 
     private(set) var logins: [SavedLogin] = []
 
-    private init() {
+    private let label: String
+
+    private init(label: String) {
+        self.label = label
         reload()
     }
 
-    private static let label = "Z-Browser"
-
-    private static func query(host: String? = nil, username: String? = nil) -> [String: Any] {
+    private func match(host: String? = nil, username: String? = nil) -> [String: Any] {
         var query: [String: Any] = [
             kSecClass as String: kSecClassInternetPassword,
             kSecAttrLabel as String: label,
@@ -54,7 +62,7 @@ final class LoginStore {
     }
 
     func reload() {
-        var query = Self.query()
+        var query = match()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
         var result: CFTypeRef?
@@ -85,7 +93,7 @@ final class LoginStore {
 
     /// The password itself. Only after the reader confirmed it's them.
     func password(for login: SavedLogin) -> String? {
-        var query = Self.query(host: login.host, username: login.username)
+        var query = match(host: login.host, username: login.username)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
@@ -98,7 +106,7 @@ final class LoginStore {
     @discardableResult
     func save(host: String, username: String, password: String) -> Bool {
         let host = host.lowercased()
-        let base = Self.query(host: host, username: username)
+        let base = match(host: host, username: username)
         SecItemDelete(base as CFDictionary)
         var entry = base
         entry[kSecValueData as String] = Data(password.utf8)
@@ -110,8 +118,25 @@ final class LoginStore {
     }
 
     func delete(_ login: SavedLogin) {
-        SecItemDelete(Self.query(host: login.host, username: login.username) as CFDictionary)
+        SecItemDelete(match(host: login.host, username: login.username) as CFDictionary)
         reload()
+    }
+
+    func deleteAll() {
+        SecItemDelete(match() as CFDictionary)
+        reload()
+    }
+
+    /// Adds usernames without a password, ready for one at the next sign-in.
+    /// The number added; a login already here is left as it is.
+    @discardableResult
+    func addUsernames(_ usernames: [SavedUsername]) -> Int {
+        let existing = Set(logins.map(\.id))
+        var added = 0
+        for name in usernames where !existing.contains(name.host + "\u{1F}" + name.username) {
+            if save(host: name.host, username: name.username, password: "") { added += 1 }
+        }
+        return added
     }
 
     // MARK: What a sign-in form sent

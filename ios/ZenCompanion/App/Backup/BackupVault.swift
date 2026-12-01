@@ -29,10 +29,13 @@ struct BackupVault: Codable {
     var passkeys: [PasskeyBackupItem]?
     /// Passwords saved in Z-Browser, on the same terms.
     var logins: [SavedLoginBackupItem]?
+    /// Logins kept to move to another password app, on the same terms.
+    var toMove: [SavedLoginBackupItem]?
 
     var isEmpty: Bool {
         settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
             && history == nil && privateTabs.isEmpty && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
+            && (toMove ?? []).isEmpty
     }
 }
 

@@ -337,10 +337,12 @@ final class BrowserBackup {
     private func addCredentials(to vault: inout BackupVault) async {
         let passkeys = includePasskeys ? PasskeyStore.shared.passkeys.filter { $0.storage == .keychain } : []
         let logins = includeLogins ? LoginStore.shared.logins : []
-        guard !passkeys.isEmpty || !logins.isEmpty else { return }
+        let toMove = includeLogins ? LoginStore.toMove.logins : []
+        guard !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty else { return }
         guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) != nil else { return }
         if !passkeys.isEmpty { vault.passkeys = PasskeyStore.shared.backupItems() }
         if !logins.isEmpty { vault.logins = LoginStore.shared.backupItems() }
+        if !toMove.isEmpty { vault.toMove = LoginStore.toMove.backupItems() }
     }
 
     nonisolated static func encode(_ backup: BackupFile) throws -> Data {
@@ -432,6 +434,9 @@ final class BrowserBackup {
         Self.replace(.standard, domain: app, with: vault.settings, sensitive: true)
         Self.replace(AppGroup.defaults, domain: AppGroup.id, with: vault.sharedSettings, sensitive: true)
         BackupSecrets.restore(vault.keychain)
+        // Saved usernames and contact info come back with the Keychain.
+        UsernameStore.shared.reload()
+        ContactInfoStore.shared.reload()
         await BackupSecrets.restoreCookies(vault.cookies)
         if let history = vault.history {
             Self.writeFile(history, to: BrowserHistoryStore.defaultFileURL)
@@ -441,10 +446,12 @@ final class BrowserBackup {
         }
         let passkeys = vault.passkeys ?? []
         let logins = vault.logins ?? []
-        if !passkeys.isEmpty || !logins.isEmpty,
+        let toMove = vault.toMove ?? []
+        if !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty,
            await DeviceOwner.confirm(String(localized: "Restore the backup\u{2019}s passkeys and passwords")) != nil {
             PasskeyStore.shared.restore(passkeys)
             LoginStore.shared.restore(logins)
+            LoginStore.toMove.restore(toMove)
         }
     }
 

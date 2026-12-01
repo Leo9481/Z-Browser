@@ -123,6 +123,8 @@ targets:
     entitlements:
       path: ZenCompanion/ZenCompanion.entitlements
       properties:
+        # For the AutoFill extension below (see CredentialProvider).
+        com.apple.developer.authentication-services.autofill-credential-provider: true
         com.apple.security.application-groups:
           - group.io.github.leo9481.zenbrowser
         keychain-access-groups:
@@ -147,6 +149,54 @@ targets:
     dependencies:
       - target: ShareExtension
         embed: true
+      - target: CredentialProvider
+        embed: true
+  # An AutoFill extension: iOS lets an app export logins to another password
+  # app (Credential Exchange, iOS 26) only when it has one.
+  CredentialProvider:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CredentialProvider
+        excludes:
+          - "PrivacyInfo.xcprivacy"
+      - path: CredentialProvider/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: CredentialProvider/Info.plist
+      properties:
+        CFBundleDisplayName: Z-Browser
+        CFBundleName: Z-Browser
+        CFBundlePackageType: XPC!
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              SupportsCredentialExchange: true
+              SupportedCredentialExchangeVersions:
+                - "1.0"
+    entitlements:
+      path: CredentialProvider/CredentialProvider.entitlements
+      properties:
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+        com.apple.security.application-groups:
+          - group.io.github.leo9481.zenbrowser
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)io.github.leo9481.zenbrowser
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.leo9481.zenbrowser.credentials
+        INFOPLIST_FILE: CredentialProvider/Info.plist
+        CODE_SIGN_ENTITLEMENTS: CredentialProvider/CredentialProvider.entitlements
+        GENERATE_INFOPLIST_FILE: false
+        MARKETING_VERSION: "2.1"
+        CURRENT_PROJECT_VERSION: "9"
+        SKIP_INSTALL: true
   ShareExtension:
     type: app-extension
     platform: iOS
