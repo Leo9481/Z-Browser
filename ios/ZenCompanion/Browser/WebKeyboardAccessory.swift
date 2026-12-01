@@ -9,6 +9,9 @@ import WebKit
 /// content here is a capsule of its own, with air around it.
 final class WebKeyboardAccessory: UIView {
     private weak var webView: WKWebView?
+    /// Z-Browser's own fill suggestion (a saved password, contact info),
+    /// between the arrows and the checkmark. Hidden when there is none.
+    private let fillButton = UIButton(type: .system)
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -35,7 +38,9 @@ final class WebKeyboardAccessory: UIView {
         let spacer = UIView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let stack = UIStackView(arrangedSubviews: [previous, next, spacer, done])
+        configureFillButton()
+
+        let stack = UIStackView(arrangedSubviews: [previous, next, fillButton, spacer, done])
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = 6
@@ -66,6 +71,52 @@ final class WebKeyboardAccessory: UIView {
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
         CGSize(width: size.width, height: 56)
+    }
+
+    private func configureFillButton() {
+        var configuration = UIButton.Configuration.plain()
+        configuration.imagePadding = 6
+        configuration.baseForegroundColor = .label
+        configuration.titleLineBreakMode = .byTruncatingMiddle
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
+            return attributes
+        }
+        fillButton.configuration = configuration
+        fillButton.isHidden = true
+        fillButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        fillButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+    }
+
+    private static let fillActionID = UIAction.Identifier("zbrowser.fill")
+
+    /// Shows [suggestion] in the bar, or hides the button for nil. One
+    /// option fills on tap; several open a menu to pick from.
+    func show(_ suggestion: FillSuggestion?) {
+        guard let suggestion, !suggestion.options.isEmpty else {
+            fillButton.isHidden = true
+            fillButton.menu = nil
+            return
+        }
+        fillButton.configuration?.title = suggestion.title
+        fillButton.configuration?.image = UIImage(systemName: suggestion.systemImage)
+        fillButton.accessibilityLabel = suggestion.title
+        if suggestion.options.count == 1 {
+            let option = suggestion.options[0]
+            fillButton.menu = nil
+            fillButton.showsMenuAsPrimaryAction = false
+            // Same identifier: replaces the last suggestion's action.
+            fillButton.addAction(UIAction(identifier: Self.fillActionID) { _ in option.action() }, for: .primaryActionTriggered)
+        } else {
+            fillButton.removeAction(identifiedBy: Self.fillActionID, for: .primaryActionTriggered)
+            fillButton.menu = UIMenu(children: suggestion.options.map { option in
+                UIAction(title: option.title, image: UIImage(systemName: "person.crop.circle")) { _ in option.action() }
+            })
+            fillButton.showsMenuAsPrimaryAction = true
+        }
+        fillButton.isHidden = false
     }
 
     /// Glass on iOS 26, the closest chrome material before it.

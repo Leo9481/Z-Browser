@@ -52,6 +52,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Popup and redirect blocking.** It blocks windows and redirects that a page opens without a tap, ad popups matched by the lists, and app links that would open another app without asking. Those ask first, in a small notice that's easy to ignore.
 - **Per-site switches** for ads, trackers and cookie banners, and a count of what was blocked on the page.
 - **Private tabs** with their own section, separate website data for each tab, and an optional Face ID lock.
+- **Its own passkeys**, kept on the phone in the Secure Enclave or the Keychain (your choice), and **optional saved passwords and contact info** filled from the keyboard bar. See [Passkeys and passwords](#passkeys-and-passwords).
 
 **Your Zen, on the phone**
 - **Firefox Sync** for Zen spaces, tabs and essentials, inherited from Z-Sync.
@@ -212,7 +213,32 @@ Z-Browser then shows up in the app's list of sources, and each new release appea
 ### Limits of sideloading
 
 - **Default browser:** sideloaded apps can't get Apple's browser entitlement, so Z-Browser can't be set as the default browser. Add to Home Screen works anyway, from the ☰ menu.
+- **Passkeys and password suggestions:** the same entitlement decides whether iOS hands a browser the passkeys and logins in Apple Passwords or another password app. Z-Browser works around it with its own; see [Passkeys and passwords](#passkeys-and-passwords).
 - **Certificate expiry:** your apps keep working for the certificate's whole year. After that, buy a new one and re-sign.
+
+## Passkeys and passwords
+
+### Why Z-Browser keeps its own
+
+iOS gives a browser two things only if Apple has granted it the **web-browser entitlement** (`com.apple.developer.web-browser`):
+
+- **Passkeys on any site.** Without it, iOS refuses every passkey request a page makes, so passkey sign-ins fail or the option never shows.
+- **Password suggestions for the site on screen.** Without it, the keyboard only offers the **Passwords** key, which opens Apple Passwords (or Proton Pass, 1Password and the like) to pick a login by hand.
+
+Apple grants the entitlement by hand, to one app on one paid developer account, and it has to be inside the signing profile. A sideloading certificate belongs to the seller's account, so it can't carry it, and no seller offers it. An app that claims it without a matching profile doesn't even start. Password apps such as Proton Pass reach a browser through the same iOS AutoFill, so they hit the same wall, and none of them offers an API another app could use instead.
+
+### What Z-Browser does instead
+
+- **Its own passkeys.** Z-Browser answers a site's passkey request itself, the way the browser extensions of password managers do on computers. Sites see an ordinary passkey (ES256, attestation "none"), which every major site accepts. Your passkeys in Apple Passwords or Proton Pass can't be used here, because iOS won't give them to any app without the entitlement. Sign in once another way, then add a Z-Browser passkey in the account's security settings; your other passkeys keep working everywhere else.
+- **Where the key lives is your choice** (Settings > Autofill):
+  - **Secure Enclave:** the key is made inside the iPhone's security chip and can never leave it, not to Z-Browser, a backup or another phone. The chip asks for Face ID or the passcode on every use. A new phone needs new passkeys.
+  - **Keychain:** the key is encrypted by iOS on the phone and read only after Face ID or the passcode. It can go into a password-protected backup made by hand.
+- **Both kinds** stay on the phone only (never in iCloud) and are erased if the phone's passcode is removed. A site only ever gets its own passkeys: which site is asking comes from the address Z-Browser loaded, not from the page, so look-alike sites get nothing. Only secure (https) pages qualify, and only the page itself, not frames embedded from other sites. The code makes no network requests; the only thing that leaves the phone is the signed answer to the site that asked.
+- **Saved passwords, if you want them.** Off by default. Turned on, Z-Browser offers to save a password when you sign in (a small notice, never a popup) and fills it from the keyboard bar after Face ID or the passcode. They stay in the phone's Keychain. Turned off, it never asks. The **Passwords** key keeps working either way, so a password app stays usable too.
+- **Contact info:** name, email, phone and an address that follows your country's format, filled from the keyboard bar. An optional lock asks for Face ID or the passcode to open it and before every fill.
+- **Backups:** Keychain passkeys and saved passwords go only into backups you export by hand, with a backup password, after Face ID, each by its own switch. Automatic backups run unattended, so they never include them.
+
+If Apple ever grants Z-Browser the entitlement on a developer account, the iOS passkeys and password suggestions would work alongside these.
 
 ## Linking Raindrop.io
 

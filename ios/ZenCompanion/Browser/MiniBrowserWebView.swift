@@ -66,6 +66,15 @@ final class MiniBrowserWebView: WKWebView {
 
     override var inputAccessoryView: UIView? { nil }
 
+    /// The keyboard bar for the page's fields; one per web view.
+    private lazy var keyboardAccessory = WebKeyboardAccessory(webView: self)
+
+    /// Z-Browser's fill suggestion for the field with the focus, shown in
+    /// the keyboard bar; nil hides it.
+    var fillSuggestion: FillSuggestion? {
+        didSet { keyboardAccessory.show(fillSuggestion) }
+    }
+
     func setPullToRefreshAllowed(_ allowed: Bool) {
         guard pullToRefreshAllowed != allowed else { return }
         pullToRefreshAllowed = allowed
@@ -218,7 +227,7 @@ final class MiniBrowserWebView: WKWebView {
             view.inputAssistantItem.trailingBarButtonGroups = []
             WebKitFormAccessoryInstaller.install(
                 on: view,
-                accessory: WebKeyboardAccessory(webView: self)
+                accessory: keyboardAccessory
             )
         }
     }

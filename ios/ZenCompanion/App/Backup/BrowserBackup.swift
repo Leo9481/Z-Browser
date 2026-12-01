@@ -172,11 +172,23 @@ final class BrowserBackup {
     /// A backup password is set: backups carry the locked part.
     private(set) var hasPassword = BackupSecrets.password() != nil
 
+    /// Keychain passkeys go into backups made by hand (after Face ID).
+    var includePasskeys: Bool {
+        didSet { UserDefaults.standard.set(includePasskeys, forKey: Keys.includePasskeys) }
+    }
+
+    /// Passwords saved in Z-Browser go into backups made by hand (after Face ID).
+    var includeLogins: Bool {
+        didSet { UserDefaults.standard.set(includeLogins, forKey: Keys.includeLogins) }
+    }
+
     private enum Keys {
         static let frequency = "backup.frequency"
         static let folder = "backup.folderBookmark"
         static let folderName = "backup.folderName"
         static let last = "backup.last"
+        static let includePasskeys = "backup.includePasskeys"
+        static let includeLogins = "backup.includeLogins"
     }
 
     @ObservationIgnored private var observer: NSObjectProtocol?
@@ -187,6 +199,8 @@ final class BrowserBackup {
         frequency = defaults.string(forKey: Keys.frequency).flatMap(Frequency.init(rawValue:)) ?? .off
         folderName = defaults.string(forKey: Keys.folderName)
         lastBackup = defaults.object(forKey: Keys.last) as? Date
+        includePasskeys = defaults.object(forKey: Keys.includePasskeys) as? Bool ?? true
+        includeLogins = defaults.object(forKey: Keys.includeLogins) as? Bool ?? true
     }
 
     /// At app launch, before it finishes launching (iOS requires that): the
@@ -287,7 +301,10 @@ final class BrowserBackup {
         hasPassword = password != nil
     }
 
-    func makeBackup() async -> BackupFile {
+    /// [byHand]: an export the reader started, who can answer Face ID. Only
+    /// those may carry passkeys and saved passwords; automatic backups run
+    /// unattended, so they never do.
+    func makeBackup(byHand: Bool = false) async -> BackupFile {
         var backup = BackupFile(
             createdAt: Date(),
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
@@ -307,11 +324,23 @@ final class BrowserBackup {
         // Private tabs are kept only with "Keep private tabs" on; otherwise
         // they were never meant to outlive the app.
         if PrivateTabsSettings.shared.keepTabs { vault.privateTabs = Self.tabs(private: true) }
+        if byHand { await addCredentials(to: &vault) }
         let sealed = vault
         backup.vault = await Task.detached(priority: .userInitiated) {
             try? SealedVault.seal(sealed, password: password)
         }.value
         return backup
+    }
+
+    /// Passkeys and passwords, each by its switch, once Face ID or the
+    /// passcode says it's the owner. Refused: the backup goes without them.
+    private func addCredentials(to vault: inout BackupVault) async {
+        let passkeys = includePasskeys ? PasskeyStore.shared.passkeys.filter { $0.storage == .keychain } : []
+        let logins = includeLogins ? LoginStore.shared.logins : []
+        guard !passkeys.isEmpty || !logins.isEmpty else { return }
+        guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) != nil else { return }
+        if !passkeys.isEmpty { vault.passkeys = PasskeyStore.shared.backupItems() }
+        if !logins.isEmpty { vault.logins = LoginStore.shared.backupItems() }
     }
 
     nonisolated static func encode(_ backup: BackupFile) throws -> Data {
@@ -349,7 +378,7 @@ final class BrowserBackup {
 
     /// Apple's save screen with a fresh backup file.
     func export(done: @escaping (String?) -> Void) {
-        Task { await export(makeBackup(), done: done) }
+        Task { await export(makeBackup(byHand: true), done: done) }
     }
 
     private func export(_ backup: BackupFile, done: @escaping (String?) -> Void) async {
@@ -409,6 +438,13 @@ final class BrowserBackup {
         }
         if PrivateTabsSettings.shared.keepTabs {
             OpenPagesStore.shared.addRestoredTabs(vault.privateTabs.map { ($0.url, $0.title) }, isPrivate: true)
+        }
+        let passkeys = vault.passkeys ?? []
+        let logins = vault.logins ?? []
+        if !passkeys.isEmpty || !logins.isEmpty,
+           await DeviceOwner.confirm(String(localized: "Restore the backup\u{2019}s passkeys and passwords")) != nil {
+            PasskeyStore.shared.restore(passkeys)
+            LoginStore.shared.restore(logins)
         }
     }
 

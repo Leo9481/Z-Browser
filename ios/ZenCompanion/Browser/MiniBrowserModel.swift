@@ -1304,6 +1304,7 @@ final class MiniBrowserModel {
         checkedResources = 0
         blockedCount = 0
         resetTranslation()
+        (webView as? MiniBrowserWebView)?.fillSuggestion = nil
     }
 
     // MARK: - Content blocking
@@ -1423,6 +1424,7 @@ final class MiniBrowserModel {
         BrowserGeolocation.addScript(to: controller)
         BrowserPageShow.addScript(to: controller)
         YouTubeFullscreen.addScript(to: controller)
+        Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,
             injectionTime: .atDocumentStart,
@@ -1453,6 +1455,15 @@ final class MiniBrowserModel {
                 in: .page
             ))
         }
+    }
+
+    /// Passkeys (when on) and autofill. The passkey script only goes on
+    /// while passkeys are on, so turning them off leaves sites to WebKit.
+    static func addCredentialScripts(to controller: WKUserContentController) {
+        if CredentialSettings.shared.passkeysEnabled {
+            PasskeyBridge.addScript(to: controller)
+        }
+        AutofillBridge.addScript(to: controller)
     }
 
     /// Ad boxes are hidden where ads are blocked: the Ads switch is on for
@@ -1622,15 +1633,24 @@ final class MiniBrowserModel {
     }
 
     /// A notice with a button: it stays a little longer, to give time to tap.
-    func showNotice(_ text: String, symbol: String, actionTitle: String, action: @escaping () -> Void) {
+    /// [onIgnore] runs when it fades or another notice replaces it untapped.
+    func showNotice(
+        _ text: String,
+        symbol: String,
+        actionTitle: String,
+        action: @escaping () -> Void,
+        onIgnore: (() -> Void)? = nil
+    ) {
         showPinNotice(text, symbol: symbol, duration: 6.0)
         noticeActionTitle = actionTitle
         noticeAction = action
+        noticeIgnore = onIgnore
     }
 
     /// The notice's button, if it has one.
     private(set) var noticeActionTitle: String?
     @ObservationIgnored private var noticeAction: (() -> Void)?
+    @ObservationIgnored private var noticeIgnore: (() -> Void)?
 
     func runNoticeAction() {
         let action = noticeAction
@@ -1639,10 +1659,19 @@ final class MiniBrowserModel {
             noticeActionTitle = nil
         }
         noticeAction = nil
+        noticeIgnore = nil
         action?()
     }
 
+    /// The notice's question went unanswered.
+    private func noticeWasIgnored() {
+        let ignored = noticeIgnore
+        noticeIgnore = nil
+        ignored?()
+    }
+
     private func showPinNotice(_ text: String, symbol: String = "pin.slash.fill", duration: TimeInterval = 4.0) {
+        noticeWasIgnored()
         noticeActionTitle = nil
         noticeAction = nil
         pinNotice = text
@@ -1655,6 +1684,7 @@ final class MiniBrowserModel {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                 pinNotice = nil
             }
+            noticeWasIgnored()
         }
     }
 

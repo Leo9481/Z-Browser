@@ -24,10 +24,15 @@ struct BackupVault: Codable {
     /// The browsing history file.
     var history: Data?
     var privateTabs: [BackupFile.Tab] = []
+    /// Keychain passkeys with their keys, when the backup was made by hand
+    /// with "Include passkeys" on. Optional: older backups have none.
+    var passkeys: [PasskeyBackupItem]?
+    /// Passwords saved in Z-Browser, on the same terms.
+    var logins: [SavedLoginBackupItem]?
 
     var isEmpty: Bool {
         settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
-            && history == nil && privateTabs.isEmpty
+            && history == nil && privateTabs.isEmpty && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
     }
 }
 
@@ -114,7 +119,14 @@ enum BackupSecrets {
 
     // MARK: Keychain
 
-    /// Every password item the app keeps, but the backup password.
+    /// Passkeys go in only by their own switch, after Face ID: never in the
+    /// general sweep.
+    static func isSweptAlong(_ service: String) -> Bool {
+        service != passwordService && !service.hasPrefix(PasskeyStore.recordService)
+    }
+
+    /// Every password item the app keeps, but the backup password and the
+    /// passkeys.
     static func keychainItems() -> [BackupVault.KeychainItem] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -127,7 +139,7 @@ enum BackupSecrets {
               let items = result as? [[String: Any]] else { return [] }
         return items.compactMap { item in
             guard let service = item[kSecAttrService as String] as? String,
-                  service != passwordService,
+                  isSweptAlong(service),
                   let data = item[kSecValueData as String] as? Data else { return nil }
             return BackupVault.KeychainItem(
                 service: service,
@@ -138,7 +150,7 @@ enum BackupSecrets {
     }
 
     static func restore(_ items: [BackupVault.KeychainItem]) {
-        for item in items where item.service != passwordService {
+        for item in items where isSweptAlong(item.service) {
             let base: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: item.service,
