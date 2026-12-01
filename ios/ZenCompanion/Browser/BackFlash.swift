@@ -110,6 +110,10 @@ final class BackFlash {
     (function () {
       if (window.__zbFlash) return;
       var tracks = [];
+      var seen = { gum: 0, src: 0, rtc: 0 };
+      function keep(stream) {
+        if (stream && stream.getVideoTracks) stream.getVideoTracks().forEach(function (t) { tracks.push(t); });
+      }
       function liveTracks() {
         var all = tracks.slice();
         var videos = document.querySelectorAll('video');
@@ -141,7 +145,10 @@ final class BackFlash {
         var answers = await askFrames(on);
         if (done || answers.indexOf('ok') >= 0) return 'ok';
         if (front && !back && !answers.length) return 'front';
-        if (!list.length && !answers.length) return 'no tracks';
+        var counts = 'gum=' + seen.gum + ' src=' + seen.src + ' rtc=' + seen.rtc +
+          ' kept=' + tracks.length + ' videos=' + document.querySelectorAll('video').length;
+        if (!list.length && !answers.length) return 'no tracks (' + counts + ')';
+        if (!list.length) notes.push('no tracks (' + counts + ')');
         return notes.concat(answers.map(function (a) { return 'frame: ' + a; })).join('; ');
       }
       var waiting = null;
@@ -171,15 +178,45 @@ final class BackFlash {
           waiting(String(e.data.__zbTorchAnswer));
         }
       });
+      // The camera, wherever the site takes it: asked for, shown, or sent.
       var proto = window.MediaDevices && MediaDevices.prototype;
-      if (!proto || !proto.getUserMedia) return;
-      var original = proto.getUserMedia;
-      proto.getUserMedia = function getUserMedia() {
-        return original.apply(this, arguments).then(function (stream) {
-          stream.getVideoTracks().forEach(function (track) { tracks.push(track); });
-          return stream;
+      if (proto && proto.getUserMedia) {
+        var original = proto.getUserMedia;
+        proto.getUserMedia = function getUserMedia() {
+          return original.apply(this, arguments).then(function (stream) {
+            seen.gum++;
+            keep(stream);
+            return stream;
+          });
+        };
+      }
+      var media = window.HTMLMediaElement && HTMLMediaElement.prototype;
+      var srcObject = media && Object.getOwnPropertyDescriptor(media, 'srcObject');
+      if (srcObject && srcObject.set) {
+        Object.defineProperty(media, 'srcObject', {
+          configurable: true, enumerable: srcObject.enumerable,
+          get: srcObject.get,
+          set: function (value) {
+            if (value) { seen.src++; keep(value); }
+            return srcObject.set.call(this, value);
+          }
         });
-      };
+      }
+      var peer = window.RTCPeerConnection && RTCPeerConnection.prototype;
+      if (peer) {
+        ['addTrack', 'addTransceiver'].forEach(function (name) {
+          var fn = peer[name];
+          if (!fn) return;
+          peer[name] = function (track) {
+            if (track && track.kind === 'video') { seen.rtc++; tracks.push(track); }
+            return fn.apply(this, arguments);
+          };
+        });
+        if (peer.addStream) {
+          var addStream = peer.addStream;
+          peer.addStream = function (stream) { seen.rtc++; keep(stream); return addStream.apply(this, arguments); };
+        }
+      }
     })();
     """
 
