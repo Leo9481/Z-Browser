@@ -157,6 +157,18 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: YouTubeFullscreen.handlerName
         )
         YouTubeFullscreen.addScript(to: configuration.userContentController)
+        // Z-Browser's own passkeys, and filling forms from its own store.
+        configuration.userContentController.addScriptMessageHandler(
+            PasskeyBridge.Handler(model: model),
+            contentWorld: .page,
+            name: PasskeyBridge.handlerName
+        )
+        configuration.userContentController.add(
+            AutofillBridge.Handler(autofill: PageAutofill(model: model)),
+            contentWorld: AutofillBridge.world,
+            name: AutofillBridge.handlerName
+        )
+        MiniBrowserModel.addCredentialScripts(to: configuration.userContentController)
 
         let webView = MiniBrowserWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = driver

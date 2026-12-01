@@ -42,6 +42,9 @@ struct BrowserDialog: Identifiable {
         /// A file the page wants to save. It starts only once the reader
         /// says yes; going away with the page refuses it.
         case download(host: String, fileName: String, DialogAnswer<Bool>)
+        /// More than one Z-Browser passkey fits the site: which account.
+        /// Nil is a refusal; the page hears "not allowed".
+        case passkeyAccount(host: String, accounts: [String], DialogAnswer<Int?>)
     }
 
     let id = UUID()
@@ -59,6 +62,8 @@ struct BrowserDialog: Identifiable {
             Self.systemAccessTitle(kinds: kinds)
         case .download(_, let fileName, _):
             String(localized: "browser.download.question \(fileName)")
+        case .passkeyAccount(let host, _, _):
+            String(localized: "Sign in to \(host) as")
         }
     }
 
@@ -184,6 +189,11 @@ struct BrowserDialogPresenter: ViewModifier {
         case .download(_, _, let answer):
             Button("common.cancel", role: .cancel) { finish(dialog) { answer.send(false) } }
             Button("browser.download.confirm") { finish(dialog) { answer.send(true) } }
+        case .passkeyAccount(_, let accounts, let answer):
+            ForEach(Array(accounts.prefix(8).enumerated()), id: \.offset) { index, account in
+                Button(account) { finish(dialog) { answer.send(index) } }
+            }
+            Button("common.cancel", role: .cancel) { finish(dialog) { answer.send(nil) } }
         }
     }
 
@@ -200,6 +210,8 @@ struct BrowserDialogPresenter: ViewModifier {
             Text("browser.permission.off_message")
         case .download(let host, _, _):
             Text(verbatim: BrowserDialog.downloadMessage(host: host))
+        case .passkeyAccount:
+            Text("Z-Browser has more than one passkey for this site.")
         }
     }
 

@@ -325,6 +325,24 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    AutofillSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Autofill",
+                        systemImage: "person.badge.key",
+                        scheme: scheme,
+                        subtitle: LoginStore.toMove.logins.isEmpty
+                            ? nil
+                            : "\(LoginStore.toMove.logins.count) logins to move"
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     TranslationSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
@@ -525,7 +543,7 @@ struct SettingsSheet: View {
 
 /// The shared frame of a Browser subpage: a scrolling column of cards on the
 /// sheet background, titled in the navigation bar.
-private struct SettingsSubpage<Content: View>: View {
+struct SettingsSubpage<Content: View>: View {
     let title: LocalizedStringKey
     let scheme: ColorScheme
     @ViewBuilder var content: Content
@@ -840,7 +858,7 @@ private struct BrowsingDataSettingsPage: View {
                 .disabled(kinds.isEmpty || isClearing)
                 .liftCard(scheme)
 
-                Text("Saved passwords live in the iOS Passwords app, where you can remove them. Private tabs keep nothing once they close.")
+                Text("Passkeys and passwords saved in Z-Browser are under Autofill; others live in the iOS Passwords app. Private tabs keep nothing once they close.")
                     .zenFont(12, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.5))
                     .padding(.horizontal, 4)
@@ -979,6 +997,34 @@ private struct BackupSettingsPage: View {
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
+
+            SettingsSection(title: "Passkeys and passwords", scheme: scheme) {
+                VStack(spacing: 0) {
+                    SettingsToggleRow(
+                        title: "Include passkeys",
+                        systemImage: "person.badge.key",
+                        scheme: scheme,
+                        subtitle: "Keychain passkeys; Secure Enclave ones can\u{2019}t leave the chip",
+                        isOn: $backup.includePasskeys
+                    )
+                    SettingsHairline(scheme: scheme)
+                    SettingsToggleRow(
+                        title: "Include saved logins",
+                        systemImage: "key.fill",
+                        scheme: scheme,
+                        subtitle: "Saved passwords and the logins to move",
+                        isOn: $backup.includeLogins
+                    )
+                }
+                .liftCard(scheme)
+                .disabled(!backup.hasPassword)
+                .opacity(backup.hasPassword ? 1 : 0.5)
+
+                Text("Only in backups you export by hand, after Face ID or the passcode, and only with a backup password. Automatic backups run unattended, so they never include them. Saved usernames and contact info go into every backup.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             SettingsSection(title: "Automatic backup", scheme: scheme) {
                 VStack(spacing: 0) {
@@ -1841,7 +1887,7 @@ private struct TranslationSettingsPage: View {
 // MARK: - Row building blocks
 
 /// Uppercase label above a card.
-private struct SettingsSection<Content: View>: View {
+struct SettingsSection<Content: View>: View {
     let title: LocalizedStringKey
     let scheme: ColorScheme
     @ViewBuilder var content: Content
@@ -1859,7 +1905,7 @@ private struct SettingsSection<Content: View>: View {
     }
 }
 
-private struct SettingsHairline: View {
+struct SettingsHairline: View {
     let scheme: ColorScheme
 
     var body: some View {
@@ -1872,7 +1918,7 @@ private struct SettingsHairline: View {
 
 /// Icon, title and an optional subtitle on the left; the caller supplies what
 /// goes on the right. Sized like every other row in the app.
-private struct SettingsRow<Trailing: View>: View {
+struct SettingsRow<Trailing: View>: View {
     let title: LocalizedStringKey
     let systemImage: String
     let scheme: ColorScheme
@@ -1928,7 +1974,7 @@ private struct SettingsRow<Trailing: View>: View {
 }
 
 /// The same row shape, but the whole row toggles and the switch sits right.
-private struct SettingsToggleRow: View {
+struct SettingsToggleRow: View {
     let title: LocalizedStringKey
     let systemImage: String
     let scheme: ColorScheme
@@ -1961,7 +2007,7 @@ private struct SettingsToggleRow: View {
     }
 }
 
-private struct SettingsChevron: View {
+struct SettingsChevron: View {
     let scheme: ColorScheme
 
     var body: some View {
@@ -1981,7 +2027,7 @@ private struct SettingsExternalMark: View {
     }
 }
 
-private struct SettingsMenuValue: View {
+struct SettingsMenuValue: View {
     let text: String
     let scheme: ColorScheme
 

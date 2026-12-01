@@ -1,0 +1,228 @@
+import CryptoKit
+import XCTest
+
+@testable import ZenCompanion
+
+/// Z-Browser's own passkeys, saved passwords and contact info: the bytes a
+/// site checks, which sites may ask, and what fills where.
+final class WebAuthnTests: XCTestCase {
+    // MARK: CBOR
+
+    func testCBORHeadsUseTheShortestForm() {
+        XCTAssertEqual([UInt8](CBOR.unsigned(0).encoded), [0x00])
+        XCTAssertEqual([UInt8](CBOR.unsigned(23).encoded), [0x17])
+        XCTAssertEqual([UInt8](CBOR.unsigned(24).encoded), [0x18, 0x18])
+        XCTAssertEqual([UInt8](CBOR.unsigned(255).encoded), [0x18, 0xFF])
+        XCTAssertEqual([UInt8](CBOR.unsigned(256).encoded), [0x19, 0x01, 0x00])
+        XCTAssertEqual([UInt8](CBOR.negative(-1).encoded), [0x20])
+        XCTAssertEqual([UInt8](CBOR.negative(-7).encoded), [0x26])
+        XCTAssertEqual([UInt8](CBOR.text("fmt").encoded), [0x63, 0x66, 0x6D, 0x74])
+        XCTAssertEqual([UInt8](CBOR.bytes(Data([1, 2])).encoded), [0x42, 0x01, 0x02])
+        XCTAssertEqual([UInt8](CBOR.map([]).encoded), [0xA0])
+    }
+
+    func testCOSEKeyIsAnES256P256Key() {
+        let key = P256.Signing.PrivateKey().publicKey
+        let cose = [UInt8](WebAuthn.coseKey(key))
+        XCTAssertEqual(cose.count, 77)
+        // {1: 2, 3: -7, -1: 1, -2: x, -3: y}
+        XCTAssertEqual(Array(cose.prefix(7)), [0xA5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01])
+        XCTAssertEqual(Array(cose[7...9]), [0x21, 0x58, 0x20])
+        XCTAssertEqual(Data(cose[10..<42]), key.x963Representation.subdata(in: 1..<33))
+        XCTAssertEqual(Array(cose[42...44]), [0x22, 0x58, 0x20])
+        XCTAssertEqual(Data(cose[45..<77]), key.x963Representation.subdata(in: 33..<65))
+    }
+
+    func testAttestationObjectIsNoneWithTheAuthenticatorData() {
+        let authData = Data(repeating: 7, count: 37)
+        let object = [UInt8](WebAuthn.attestationObject(authenticatorData: authData))
+        // map(3) "fmt" "none" "attStmt" {} "authData" bytes(37)
+        XCTAssertEqual(object.first, 0xA3)
+        XCTAssertEqual(Array(object[1...9]), [0x63, 0x66, 0x6D, 0x74, 0x64, 0x6E, 0x6F, 0x6E, 0x65])
+        XCTAssertEqual(Data(object.suffix(37)), authData)
+    }
+
+    // MARK: Authenticator data
+
+    func testSignInDataIsHashFlagsAndCounter() {
+        let flags = WebAuthn.Flag.userPresent | WebAuthn.Flag.userVerified
+        let data = WebAuthn.authenticatorData(rpID: "example.com", flags: flags)
+        XCTAssertEqual(data.count, 37)
+        XCTAssertEqual(data.prefix(32), Data(SHA256.hash(data: Data("example.com".utf8))))
+        XCTAssertEqual(data[32], 0x05)
+        XCTAssertEqual(Array(data.suffix(4)), [0, 0, 0, 0])
+    }
+
+    func testCreationDataCarriesTheNewCredential() {
+        let key = P256.Signing.PrivateKey().publicKey
+        let id = Data((0..<16).map { UInt8($0) })
+        let flags = WebAuthn.Flag.userPresent | WebAuthn.Flag.userVerified | WebAuthn.Flag.backupEligible
+        let data = WebAuthn.authenticatorData(rpID: "example.com", flags: flags, credentialID: id, publicKey: key)
+        XCTAssertEqual(data.count, 37 + 16 + 2 + 16 + 77)
+        XCTAssertEqual(data[32], 0x4D, "UP, UV, BE and AT")
+        XCTAssertEqual(data.subdata(in: 37..<53), WebAuthn.aaguid)
+        XCTAssertEqual(Array(data.subdata(in: 53..<55)), [0x00, 0x10])
+        XCTAssertEqual(data.subdata(in: 55..<71), id)
+        XCTAssertEqual(data.suffix(77), WebAuthn.coseKey(key))
+    }
+
+    func testAnAssertionVerifiesWithTheStoredPublicKey() throws {
+        let key = P256.Signing.PrivateKey()
+        let authData = WebAuthn.authenticatorData(rpID: "example.com", flags: WebAuthn.Flag.userPresent)
+        let clientData = WebAuthn.clientDataJSON(type: "webauthn.get", challenge: Data(repeating: 1, count: 32), origin: "https://example.com")
+        let message = authData + Data(SHA256.hash(data: clientData))
+        let signature = try key.signature(for: message).derRepresentation
+
+        let parsed = try P256.Signing.ECDSASignature(derRepresentation: signature)
+        XCTAssertTrue(key.publicKey.isValidSignature(parsed, for: message))
+    }
+
+    // MARK: Client data
+
+    func testClientDataNamesTypeChallengeAndOrigin() throws {
+        let challenge = Data([0xFB, 0xFF, 0x00, 0x10])
+        let json = WebAuthn.clientDataJSON(type: "webauthn.create", challenge: challenge, origin: "https://example.com")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        XCTAssertEqual(object["type"] as? String, "webauthn.create")
+        XCTAssertEqual(object["challenge"] as? String, "-_8AEA")
+        XCTAssertEqual(object["origin"] as? String, "https://example.com")
+        XCTAssertEqual(object["crossOrigin"] as? Bool, false)
+    }
+
+    func testAFrameOfAnotherOriginIsMarkedCrossOrigin() throws {
+        let json = WebAuthn.clientDataJSON(type: "webauthn.create", challenge: Data([1]), origin: "https://accounts.google.com", topOrigin: "https://myaccount.google.com")
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+        XCTAssertEqual(object["crossOrigin"] as? Bool, true)
+        XCTAssertEqual(object["topOrigin"] as? String, "https://myaccount.google.com")
+        let same = WebAuthn.clientDataJSON(type: "webauthn.get", challenge: Data([1]), origin: "https://a.com", topOrigin: "https://a.com")
+        let sameObject = try XCTUnwrap(JSONSerialization.jsonObject(with: same) as? [String: Any])
+        XCTAssertEqual(sameObject["crossOrigin"] as? Bool, false)
+        XCTAssertNil(sameObject["topOrigin"])
+    }
+
+    func testOnlyAFrameOfThePagesSiteMayAsk() {
+        XCTAssertTrue(PasskeyRequest.isSameSite(frameHost: "accounts.google.com", topHost: "myaccount.google.com"))
+        XCTAssertFalse(PasskeyRequest.isSameSite(frameHost: "evil.com", topHost: "example.com"))
+        XCTAssertFalse(PasskeyRequest.isSameSite(frameHost: "a.github.io", topHost: "b.github.io"))
+    }
+
+    func testOriginLeavesOutTheDefaultPort() {
+        XCTAssertEqual(WebAuthn.origin(scheme: "https", host: "Example.com", port: 0), "https://example.com")
+        XCTAssertEqual(WebAuthn.origin(scheme: "https", host: "example.com", port: 443), "https://example.com")
+        XCTAssertEqual(WebAuthn.origin(scheme: "https", host: "example.com", port: 8443), "https://example.com:8443")
+    }
+
+    func testOnlySecurePagesMayUsePasskeys() {
+        XCTAssertTrue(WebAuthn.isSecure(scheme: "https", host: "example.com"))
+        XCTAssertTrue(WebAuthn.isSecure(scheme: "http", host: "localhost"))
+        XCTAssertFalse(WebAuthn.isSecure(scheme: "http", host: "example.com"))
+        XCTAssertFalse(WebAuthn.isSecure(scheme: "file", host: ""))
+    }
+
+    // MARK: Which site a page may name
+
+    func testAPageMayNameItsOwnSiteOrAParent() {
+        XCTAssertTrue(WebAuthn.isValid(rpID: "example.com", forHost: "example.com"))
+        XCTAssertTrue(WebAuthn.isValid(rpID: "example.com", forHost: "login.example.com"))
+        XCTAssertTrue(WebAuthn.isValid(rpID: "example.co.uk", forHost: "a.example.co.uk"))
+        XCTAssertTrue(WebAuthn.isValid(rpID: "user.github.io", forHost: "user.github.io"))
+        XCTAssertTrue(WebAuthn.isValid(rpID: "127.0.0.1", forHost: "127.0.0.1"))
+        XCTAssertTrue(WebAuthn.isValid(rpID: "localhost", forHost: "localhost"))
+    }
+
+    func testAPageCantNameAnotherSiteOrAPublicSuffix() {
+        XCTAssertFalse(WebAuthn.isValid(rpID: "evil.com", forHost: "example.com"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "xample.com", forHost: "example.com"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "login.example.com", forHost: "example.com"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "com", forHost: "example.com"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "co.uk", forHost: "example.co.uk"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "github.io", forHost: "user.github.io"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "0.0.1", forHost: "127.0.0.1"))
+        XCTAssertFalse(WebAuthn.isValid(rpID: "", forHost: "example.com"))
+    }
+}
+
+final class SavedLoginOfferTests: XCTestCase {
+    func testNewAccountIsOfferedForSaving() {
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "secret", known: [:]), .save)
+        XCTAssertEqual(LoginStore.offer(username: "you", password: "secret", known: ["me": "secret"]), .save)
+    }
+
+    func testChangedPasswordIsOfferedAsAnUpdate() {
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "new", known: ["me": "old"]), .update)
+    }
+
+    func testKnownLoginOrEmptyPasswordAsksNothing() {
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "secret", known: ["me": "secret"]), .none)
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "", known: [:]), .none)
+    }
+}
+
+final class ContactInfoTests: XCTestCase {
+    func testAddressFieldsFollowTheCountry() {
+        XCTAssertEqual(AddressFormat.for("US").fields, [.line1, .line2, .city, .region, .postalCode])
+        XCTAssertEqual(AddressFormat.for("US").postalLabel, "ZIP code")
+        XCTAssertEqual(AddressFormat.for("IT").fields, [.line1, .line2, .postalCode, .city, .region])
+        XCTAssertEqual(AddressFormat.for("DE").fields, [.line1, .line2, .postalCode, .city])
+        XCTAssertEqual(AddressFormat.for("JP").fields.first, .postalCode)
+        XCTAssertEqual(AddressFormat.for("GB").postalLabel, "Postcode")
+        XCTAssertEqual(AddressFormat.for("ZZ").fields, [.line1, .line2, .city, .region, .postalCode])
+    }
+
+    func testFillValuesCarryNamesAndEveryCountrySpelling() throws {
+        let info = ContactInfo(givenName: "Ada", familyName: "Lovelace", email: "ada@example.com", country: "IT", line1: "Via Roma 1", city: "Milano", postalCode: "20100")
+        let values = info.fillValues(locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(values["name"] as? String, "Ada Lovelace")
+        XCTAssertEqual(values["given"] as? String, "Ada")
+        XCTAssertEqual(values["postal"] as? String, "20100")
+        XCTAssertNil(values["tel"], "empty fields are left out")
+        let country = try XCTUnwrap(values["country"] as? [String])
+        XCTAssertEqual(country.first, "IT")
+        XCTAssertTrue(country.contains("Italy"))
+    }
+
+    func testOnlyACountryCountsAsEmpty() {
+        XCTAssertTrue(ContactInfo(country: "IT").isEmpty)
+        XCTAssertFalse(ContactInfo(email: "a@b.c").isEmpty)
+    }
+}
+
+final class CredentialBackupTests: XCTestCase {
+    func testPasskeysStayOutOfTheGeneralKeychainSweep() {
+        XCTAssertFalse(BackupSecrets.isSweptAlong(PasskeyStore.recordService))
+        XCTAssertFalse(BackupSecrets.isSweptAlong(PasskeyStore.keyService))
+        XCTAssertFalse(BackupSecrets.isSweptAlong(BackupSecrets.passwordService))
+        XCTAssertTrue(BackupSecrets.isSweptAlong(ContactInfoStore.service))
+        XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
+    }
+
+    func testAnOlderVaultWithoutCredentialsStillOpens() throws {
+        let old = Data(#"{"settings":{},"sharedSettings":{},"keychain":[],"cookies":[],"privateTabs":[]}"#.utf8)
+        let vault = try JSONDecoder.backup.decode(BackupVault.self, from: old)
+        XCTAssertNil(vault.passkeys)
+        XCTAssertNil(vault.logins)
+        XCTAssertNil(vault.toMove)
+        XCTAssertTrue(vault.isEmpty)
+    }
+}
+
+final class HybridLoginTests: XCTestCase {
+    func testTheSearchTermIsTheSiteNameWithoutItsEnding() {
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "accounts.google.com"), "google")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "www.bbc.co.uk"), "bbc")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "Example.com"), "example")
+        XCTAssertEqual(UsernameStore.searchTerm(forHost: "localhost"), "localhost")
+    }
+
+    func testAUsernameWaitingForItsPasswordIsOfferedAnUpdate() {
+        // Copied over from Hybrid mode: saved with no password yet.
+        XCTAssertEqual(LoginStore.offer(username: "me", password: "secret", known: ["me": ""]), .update)
+    }
+
+    func testSavedUsernamesKeyByHostAndName() {
+        let a = SavedUsername(host: "accounts.google.com", username: "me")
+        let b = SavedUsername(host: "accounts.google.com", username: "you")
+        XCTAssertNotEqual(a.id, b.id)
+        XCTAssertEqual(a.site, "google.com")
+    }
+}

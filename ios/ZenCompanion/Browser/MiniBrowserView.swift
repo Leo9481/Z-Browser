@@ -1730,6 +1730,20 @@ private extension MiniBrowserView {
 
     // MARK: - Pin Refusal Toast
 
+    private func noticeButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .zenFont(15, weight: prominent ? .bold : .semibold, design: .rounded)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color.primary.opacity(prominent ? 0.12 : 0.06), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
     private func pinNoticeToast(_ text: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: model.pinNoticeSymbol)
@@ -1743,17 +1757,10 @@ private extension MiniBrowserView {
 
             if let action = model.noticeActionTitle {
                 Spacer(minLength: 4)
-                Button {
-                    model.runNoticeAction()
-                } label: {
-                    Text(verbatim: action)
-                        .zenFont(15, weight: .bold, design: .rounded)
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(Color.primary.opacity(0.12), in: Capsule())
+                if let second = model.noticeSecondTitle {
+                    noticeButton(second, prominent: false) { model.runNoticeAction(second: true) }
                 }
-                .buttonStyle(.plain)
+                noticeButton(action, prominent: true) { model.runNoticeAction() }
             }
         }
         .padding(.horizontal, 16)

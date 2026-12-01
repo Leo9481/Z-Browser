@@ -962,7 +962,7 @@ final class MiniBrowserModel {
             self.readerLoading = false
             guard let article = ReaderExtractor.article(from: payload) else {
                 self.readerArticle = nil
-                self.showPinNotice(
+                self.showNotice(
                     String(localized: "browser.reader_unavailable"),
                     symbol: "doc.plaintext"
                 )
@@ -1304,6 +1304,7 @@ final class MiniBrowserModel {
         checkedResources = 0
         blockedCount = 0
         resetTranslation()
+        (webView as? MiniBrowserWebView)?.fillSuggestion = nil
     }
 
     // MARK: - Content blocking
@@ -1423,6 +1424,7 @@ final class MiniBrowserModel {
         BrowserGeolocation.addScript(to: controller)
         BrowserPageShow.addScript(to: controller)
         YouTubeFullscreen.addScript(to: controller)
+        Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,
             injectionTime: .atDocumentStart,
@@ -1453,6 +1455,15 @@ final class MiniBrowserModel {
                 in: .page
             ))
         }
+    }
+
+    /// Passkeys (when on) and autofill. The passkey script only goes on
+    /// while passkeys are on, so turning them off leaves sites to WebKit.
+    static func addCredentialScripts(to controller: WKUserContentController) {
+        if CredentialSettings.shared.passkeysEnabled {
+            PasskeyBridge.addScript(to: controller)
+        }
+        AutofillBridge.addScript(to: controller)
     }
 
     /// Ad boxes are hidden where ads are blocked: the Ads switch is on for
@@ -1617,34 +1628,122 @@ final class MiniBrowserModel {
     }
 
     /// Bottom toast for the browser itself, same language as the pin notice.
+    /// While a question is up it waits its turn, so it never pushes one out.
     func showNotice(_ text: String, symbol: String = "exclamationmark.circle") {
+        if isAsking {
+            enqueue(QueuedNotice(text: text, symbol: symbol))
+            return
+        }
         showPinNotice(text, symbol: symbol)
     }
 
     /// A notice with a button: it stays a little longer, to give time to tap.
-    func showNotice(_ text: String, symbol: String, actionTitle: String, action: @escaping () -> Void) {
-        showPinNotice(text, symbol: symbol, duration: 6.0)
+    /// [onIgnore] runs when it fades or another notice replaces it untapped.
+    func showNotice(
+        _ text: String,
+        symbol: String,
+        actionTitle: String,
+        action: @escaping () -> Void,
+        secondTitle: String? = nil,
+        secondAction: (() -> Void)? = nil,
+        onIgnore: (() -> Void)? = nil
+    ) {
+        // A question already up keeps its place: this one comes after it.
+        if isAsking {
+            enqueue(QueuedNotice(
+                text: text, symbol: symbol, actionTitle: actionTitle, action: action,
+                secondTitle: secondTitle, secondAction: secondAction, onIgnore: onIgnore
+            ))
+            return
+        }
+        showPinNotice(text, symbol: symbol, duration: secondTitle == nil ? 6.0 : 8.0)
         noticeActionTitle = actionTitle
         noticeAction = action
+        noticeSecondTitle = secondAction == nil ? nil : secondTitle
+        noticeSecondAction = secondAction
+        noticeIgnore = onIgnore
+    }
+
+    /// A notice waiting for the question on screen to be answered or fade.
+    private struct QueuedNotice {
+        let text: String
+        let symbol: String
+        var actionTitle: String?
+        var action: (() -> Void)?
+        var secondTitle: String?
+        var secondAction: (() -> Void)?
+        var onIgnore: (() -> Void)?
+    }
+
+    @ObservationIgnored private var noticeQueue: [QueuedNotice] = []
+
+    /// A notice with a button is on screen.
+    private var isAsking: Bool { pinNotice != nil && noticeAction != nil }
+
+    private func enqueue(_ notice: QueuedNotice) {
+        noticeQueue.append(notice)
+        // Only the latest few: older ones are stale by the time they'd show.
+        while noticeQueue.count > 3 {
+            noticeQueue.removeFirst().onIgnore?()
+        }
+    }
+
+    /// The next waiting notice, if any.
+    private func showQueuedNotice() {
+        guard !isAsking, !noticeQueue.isEmpty else { return }
+        let next = noticeQueue.removeFirst()
+        if let title = next.actionTitle, let action = next.action {
+            showNotice(
+                next.text, symbol: next.symbol, actionTitle: title, action: action,
+                secondTitle: next.secondTitle, secondAction: next.secondAction, onIgnore: next.onIgnore
+            )
+        } else {
+            showNotice(next.text, symbol: next.symbol)
+        }
     }
 
     /// The notice's button, if it has one.
     private(set) var noticeActionTitle: String?
+    /// A second button, before the first, for the other answer.
+    private(set) var noticeSecondTitle: String?
     @ObservationIgnored private var noticeAction: (() -> Void)?
+    @ObservationIgnored private var noticeSecondAction: (() -> Void)?
+    @ObservationIgnored private var noticeIgnore: (() -> Void)?
 
-    func runNoticeAction() {
-        let action = noticeAction
+    func runNoticeAction(second: Bool = false) {
+        let action = second ? noticeSecondAction : noticeAction
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
             pinNotice = nil
             noticeActionTitle = nil
+            noticeSecondTitle = nil
         }
         noticeAction = nil
+        noticeSecondAction = nil
+        noticeIgnore = nil
         action?()
+        // The answer's own confirmation shows for a moment, then the next
+        // waiting question.
+        if !noticeQueue.isEmpty {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(1_400))
+                self?.showQueuedNotice()
+            }
+        }
+    }
+
+    /// The notice's question went unanswered.
+    private func noticeWasIgnored() {
+        let ignored = noticeIgnore
+        noticeIgnore = nil
+        ignored?()
     }
 
     private func showPinNotice(_ text: String, symbol: String = "pin.slash.fill", duration: TimeInterval = 4.0) {
+        noticeWasIgnored()
         noticeActionTitle = nil
         noticeAction = nil
+        noticeSecondTitle = nil
+        noticeSecondAction = nil
         pinNotice = text
         pinNoticeSymbol = symbol
         pinNoticeDismissTask?.cancel()
@@ -1655,6 +1754,9 @@ final class MiniBrowserModel {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                 pinNotice = nil
             }
+            noticeWasIgnored()
+            noticeAction = nil
+            showQueuedNotice()
         }
     }
 
