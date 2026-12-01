@@ -125,9 +125,6 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         // A player's own fullscreen button then fills the screen, as it does
         // in Safari.
         configuration.preferences.isElementFullscreenEnabled = true
-        // The camera's torch for the back flash, where WebKit keeps it
-        // behind a switch.
-        MainActor.assumeIsolated { BackFlash.enableTorchFeature(in: configuration.preferences) }
         // A popup already carries its opener's store, which must stay.
         if let id = model.privateDataID {
             let store = PrivateBrowsing.dataStore(id)

@@ -46,9 +46,8 @@ final class BackFlash {
                     symbol: "camera.rotate"
                 )
             } else {
-                // TEMPORARY: what the page's camera said, for testing.
                 model.showNotice(
-                    "Flash: \(answer) | WebKit torch flag: \(Self.flagReport)",
+                    String(localized: "This site's camera can't use the flash."),
                     symbol: "flashlight.off.fill"
                 )
             }
@@ -60,48 +59,6 @@ final class BackFlash {
         model.backFlashOn = false
     }
 
-    // MARK: WebKit
-
-    /// WebKit may keep the camera's torch behind one of its feature
-    /// switches: turned on for every page, when it's there.
-    static func enableTorchFeature(in preferences: WKPreferences) {
-        for feature in torchFeatures() {
-            setFeature(feature, enabled: true, in: preferences)
-        }
-        flagReport = torchFeatures().map { feature in
-            let key = (feature.value(forKey: "key") as? String) ?? "?"
-            return "\(key)=\(isFeature(feature, enabledIn: preferences) ? "on" : "off")"
-        }.joined(separator: ",")
-        if flagReport.isEmpty { flagReport = "none" }
-    }
-
-    private static var flagReport = "not checked"
-
-    private static func torchFeatures() -> [NSObject] {
-        let selector = NSSelectorFromString("_features")
-        guard WKPreferences.responds(to: selector),
-              let list = (WKPreferences.self as AnyObject).perform(selector)?.takeUnretainedValue() as? [NSObject]
-        else { return [] }
-        return list.filter { feature in
-            let key = (feature.value(forKey: "key") as? String) ?? ""
-            return key.range(of: "torch", options: .caseInsensitive) != nil
-        }
-    }
-
-    private static func setFeature(_ feature: NSObject, enabled: Bool, in preferences: WKPreferences) {
-        let selector = NSSelectorFromString("_setEnabled:forFeature:")
-        guard preferences.responds(to: selector), let method = class_getInstanceMethod(WKPreferences.self, selector) else { return }
-        typealias Setter = @convention(c) (AnyObject, Selector, Bool, AnyObject) -> Void
-        unsafeBitCast(method_getImplementation(method), to: Setter.self)(preferences, selector, enabled, feature)
-    }
-
-    private static func isFeature(_ feature: NSObject, enabledIn preferences: WKPreferences) -> Bool {
-        let selector = NSSelectorFromString("_isEnabledForFeature:")
-        guard preferences.responds(to: selector), let method = class_getInstanceMethod(WKPreferences.self, selector) else { return false }
-        typealias Getter = @convention(c) (AnyObject, Selector, AnyObject) -> Bool
-        return unsafeBitCast(method_getImplementation(method), to: Getter.self)(preferences, selector, feature)
-    }
-
     // MARK: Page
 
     /// In every frame: keeps the page's camera tracks, and turns the torch
@@ -110,7 +67,6 @@ final class BackFlash {
     (function () {
       if (window.__zbFlash) return;
       var tracks = [];
-      var seen = { gum: 0, src: 0, rtc: 0 };
       function keep(stream) {
         if (stream && stream.getVideoTracks) stream.getVideoTracks().forEach(function (t) { tracks.push(t); });
       }
@@ -144,11 +100,9 @@ final class BackFlash {
         // Frames inside this one answer for their own camera.
         var answers = await askFrames(on);
         if (done || answers.indexOf('ok') >= 0) return 'ok';
-        if (front && !back && !answers.length) return 'front';
-        var counts = 'gum=' + seen.gum + ' src=' + seen.src + ' rtc=' + seen.rtc +
-          ' kept=' + tracks.length + ' videos=' + document.querySelectorAll('video').length;
-        if (!list.length && !answers.length) return 'no tracks (' + counts + ')';
-        if (!list.length) notes.push('no tracks (' + counts + ')');
+        if (front && !back) return 'front';
+        if (answers.indexOf('front') >= 0 && !back) return 'front';
+        if (!list.length && !answers.length) return 'no tracks';
         return notes.concat(answers.map(function (a) { return 'frame: ' + a; })).join('; ');
       }
       var waiting = null;
@@ -184,7 +138,6 @@ final class BackFlash {
         var original = proto.getUserMedia;
         proto.getUserMedia = function getUserMedia() {
           return original.apply(this, arguments).then(function (stream) {
-            seen.gum++;
             keep(stream);
             return stream;
           });
@@ -197,7 +150,7 @@ final class BackFlash {
           configurable: true, enumerable: srcObject.enumerable,
           get: srcObject.get,
           set: function (value) {
-            if (value) { seen.src++; keep(value); }
+            if (value) keep(value);
             return srcObject.set.call(this, value);
           }
         });
@@ -208,13 +161,13 @@ final class BackFlash {
           var fn = peer[name];
           if (!fn) return;
           peer[name] = function (track) {
-            if (track && track.kind === 'video') { seen.rtc++; tracks.push(track); }
+            if (track && track.kind === 'video') tracks.push(track);
             return fn.apply(this, arguments);
           };
         });
         if (peer.addStream) {
           var addStream = peer.addStream;
-          peer.addStream = function (stream) { seen.rtc++; keep(stream); return addStream.apply(this, arguments); };
+          peer.addStream = function (stream) { keep(stream); return addStream.apply(this, arguments); };
         }
       }
     })();
