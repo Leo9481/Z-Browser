@@ -245,7 +245,7 @@ struct BackFlashPill: View {
     @State private var area: CGSize = .zero
 
     private static let size = CGSize(width: 84, height: 44)
-    private static let topInset: CGFloat = 120
+    private static let topInset: CGFloat = 172
 
     private var isShown: Bool { flash.showsPill && !hidden && model != nil }
 

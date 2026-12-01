@@ -493,6 +493,12 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                // Over the page, under every control.
+                RingLightOverlay(hidden: showOverview)
+                    .zIndex(4)
+                RingLightPill(hidden: showOverview)
+                    .environment(\.colorScheme, barScheme)
+                    .zIndex(6.5)
                 BackFlashPill(model: pages.active?.model, hidden: showOverview)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
@@ -523,9 +529,15 @@ struct MiniBrowserView: View {
             .onChange(of: scenePhase) { _, phase in
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
+                if phase != .active { RingLight.shared.turnOff() }
+                if phase == .background { HistoryAutoDelete.clean(keepingOpen: pages.allPages.map(\.url)) }
             }
+            // The ring is for the page on screen only.
             .onChange(of: showOverview) { _, shown in
-                if shown { model.exitVideoFullscreen() }
+                if shown {
+                    RingLight.shared.turnOff()
+                    model.exitVideoFullscreen()
+                }
             }
             // A video's fullscreen is the browser's own, with its exit
             // button; it may turn the iPhone sideways.
@@ -602,6 +614,7 @@ struct MiniBrowserView: View {
                 if offset < 0, pages.neighbours.next == nil, !revealingNewPage { revealingNewPage = true }
             })
             .onChange(of: pages.activeID) { _, id in
+                RingLight.shared.turnOff()
                 guard id != nil else {
                     // The overview stays up empty, like Safari's. Anywhere
                     // else the browser is the app's main screen, so the last
@@ -612,6 +625,7 @@ struct MiniBrowserView: View {
                 activePageChanged()
             }
             .onDisappear {
+                RingLight.shared.turnOff()
                 // The browser steps aside for the sidebar: every page stays
                 // open and the active one stays active for the way back.
                 pages.suspend()

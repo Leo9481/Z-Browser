@@ -630,6 +630,8 @@ final class OpenPagesStore: MiniBrowserPageHost {
     /// Private pages that went take their website data with them, unless a
     /// popup of theirs still has it open.
     private func discardPrivateData(of gone: [OpenPage]) {
+        // Every way a page closes comes through here.
+        HistoryAutoDelete.clean(keepingOpen: allPages.map(\.url))
         let inUse = privateDataIDs
         for id in Set(gone.compactMap(\.model.privateDataID)) where !inUse.contains(id) {
             PrivateBrowsing.discard(id)

@@ -511,15 +511,23 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .liftCard(scheme)
             }
 
-            // The camera's flash, and a private page's kept sign-in.
+            // The camera: ring light and back flash. Then the site's own
+            // keeping: a private page's sign-in, or a page's history.
             VStack(spacing: 0) {
+                RingLightMenuRows(ink: ink) {
+                    withAnimation(motion) { model.collapseMenu() }
+                    RingLight.shared.showsPill = true
+                }
+                rowDivider
                 BackFlashMenuRow(model: model, ink: ink) {
                     withAnimation(motion) { model.collapseMenu() }
                     BackFlash.shared.showsPill = true
                 }
+                rowDivider
                 if model.isPrivate {
-                    rowDivider
                     PrivateSignInRow(model: model, ink: ink)
+                } else {
+                    HistoryAutoDeleteRow(host: model.blockingHost, ink: ink)
                 }
             }
             .padding(.horizontal, 14)
