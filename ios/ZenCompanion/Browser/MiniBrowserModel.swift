@@ -1430,6 +1430,8 @@ final class MiniBrowserModel {
         BrowserGeolocation.addScript(to: controller)
         BrowserPageShow.addScript(to: controller)
         YouTubeFullscreen.addScript(to: controller)
+        BackFlash.addScript(to: controller)
+        BackgroundPlayback.addScript(to: controller)
         Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,
