@@ -164,8 +164,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(
             WhatsNewRelease.latest.items.map(\.title),
             [
-                "YouTube fullscreen", "Zoom into videos", "Browsing data", "Forget this site",
-                "Essentials stay on top", "Faster new tabs", "and more",
+                "Passkeys and passwords", "Stay signed in", "Background playback", "Pages stay open",
+                "Ring light", "Back flash", "Forget in history", "and more",
             ]
         )
     }
