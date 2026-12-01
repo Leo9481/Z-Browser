@@ -408,6 +408,12 @@ final class MiniBrowserModel {
     var canGoBack: Bool = false
     var canGoForward: Bool = false
     var themeColor: Color?
+    /// The page has the camera (a call, say).
+    var isUsingCamera = false {
+        didSet { if !isUsingCamera { BackFlash.shared.cameraStopped(for: self) } }
+    }
+    /// The back camera's flash, turned on from the menu (`BackFlash`).
+    var backFlashOn = false
 
     /// Expanded page menu on the bottom card.
     var menuExpanded = false

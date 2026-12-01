@@ -493,6 +493,10 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
+                BackFlashPill(model: pages.active?.model, hidden: showOverview)
+                    .environment(\.colorScheme, barScheme)
+                    .zIndex(6.5)
+
                 newPageFlightLayer
                     .zIndex(5.5)
 
