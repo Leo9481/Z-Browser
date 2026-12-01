@@ -633,7 +633,6 @@ struct MiniBrowserView: View {
                 activePageChanged()
             }
             .onDisappear {
-                PageFullscreenOrientation.shared.browserVisibilityChanged(false)
                 RingLight.shared.turnOff()
                 BackFlash.shared.showsPill = false
                 // The browser steps aside for the sidebar: every page stays
@@ -670,8 +669,6 @@ struct MiniBrowserView: View {
             .tint(Palette.ink(scheme))
             .onAppear {
                 safeBottom = Self.windowSafeBottom()
-                // The browser turns with the phone; the rest of the app doesn't.
-                PageFullscreenOrientation.shared.browserVisibilityChanged(true)
                 // Opened from home for the overview, no page has asked for this.
                 if pages.active != nil, model.opensWithSearch {
                     isAddressFocused = true
