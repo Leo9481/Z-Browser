@@ -1,6 +1,22 @@
 import SwiftUI
 import WebKit
 
+/// Settings › Browser › Appearance: whether, sideways on an iPhone, the page
+/// runs behind the Dynamic Island, or stops beside it with its own
+/// background filling the strips at the sides.
+enum SidewaysPageEdges {
+    static let key = "browser.sideways.pageBehindIsland"
+    static let defaultBehindIsland = true
+
+    /// Stopping beside the island while still filling the strips needs
+    /// WebKit's covered insets, new in iOS 26. Before that the strips
+    /// are the app's own, as they always were.
+    static var canFillStrips: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+}
+
 /// A page beside the one on screen while the address bar is being swiped.
 struct PeekingPage {
     let webView: WKWebView?
@@ -49,6 +65,9 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     var fullscreen = false
     /// The page reaches past the host's sides into the window's safe area.
     var reachesSides = false
+    /// While reaching: the page's content goes behind the Dynamic Island too,
+    /// instead of keeping clear of it.
+    var behindIsland = true
     var onEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
@@ -74,7 +93,7 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         if model.windowIsWide != wide { model.windowIsWide = wide }
         context.coordinator.onSwipe = onEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
-        host.setReachesSides(reachesSides)
+        host.setReachesSides(reachesSides, behindIsland: behindIsland)
         host.show(
             current: model.webView,
             previous: previous,
@@ -145,6 +164,7 @@ final class PageHostView: UIView {
     private var topOverflow: CGFloat = 0
     private var currentTopOverflow: CGFloat = 0
     private var reachesSides = false
+    private var behindIsland = true
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -255,9 +275,10 @@ final class PageHostView: UIView {
     /// Sideways: the web view reaches out to the screen's edges, past the
     /// safe area the host stays inside; the web view is told those strips
     /// are covered, so the page's content stays clear of them.
-    func setReachesSides(_ reaches: Bool) {
-        guard reaches != reachesSides else { return }
+    func setReachesSides(_ reaches: Bool, behindIsland: Bool) {
+        guard reaches != reachesSides || behindIsland != self.behindIsland else { return }
         reachesSides = reaches
+        self.behindIsland = behindIsland
         setNeedsLayout()
     }
 
@@ -276,7 +297,8 @@ final class PageHostView: UIView {
             height: bounds.height
         )
         current?.frame = page
-        (current as? MiniBrowserWebView)?.setSideInsets(left: sides.left, right: sides.right)
+        let covered = behindIsland ? .zero : sides
+        (current as? MiniBrowserWebView)?.setSideInsets(left: covered.left, right: covered.right)
         // The neighbours keep the host's width: the swipe moves the host by
         // exactly one of them, so the next page lands where the current one is.
         let step = bounds.width + Self.pageGap

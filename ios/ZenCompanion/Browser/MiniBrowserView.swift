@@ -113,6 +113,7 @@ struct MiniBrowserView: View {
     /// The swipe heads past the last page, towards a new one. Stays set until
     /// the page has settled, so the way back animates too.
     @State private var revealingNewPage = false
+    @AppStorage(SidewaysPageEdges.key) private var pageBehindIsland = SidewaysPageEdges.defaultBehindIsland
     /// Set once the browser is closing, so a second tap cannot close it twice.
     @State private var leaving = false
     /// How far the address bar swipe has moved the page.
@@ -893,11 +894,13 @@ struct MiniBrowserView: View {
             clipsTop: pageFloats,
             visibleShare: pageFloats ? pagePose.visible : 1,
             fullscreen: fullscreenShown,
-            // Sideways the page at rest runs from edge to edge: its content
-            // stays clear of the Dynamic Island, and the strips beside it
-            // take the page's own background, as in Safari. Not while it
-            // flies to a card, which is the page alone.
-            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
+            // Sideways the page at rest runs from edge to edge: behind the
+            // Dynamic Island, or (Settings › Appearance) clear of it, with
+            // the strips beside it in the page's own background, as in
+            // Safari. Not while it flies to a card, which is the page alone.
+            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen
+                && (pageBehindIsland || SidewaysPageEdges.canFillStrips),
+            behindIsland: pageBehindIsland,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
