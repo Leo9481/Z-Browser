@@ -16,6 +16,7 @@ import "C"
 import (
 	"bufio"
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -60,16 +61,24 @@ func fail(err error) C.int {
 //
 //export zbwg_start
 func zbwg_start(config, user, pass *C.char) C.int {
+	if config == nil || user == nil || pass == nil {
+		mu.Lock()
+		defer mu.Unlock()
+		return fail(errors.New("missing config or proxy credentials"))
+	}
+	text, proxyUser, proxyPass := C.GoString(config), C.GoString(user), C.GoString(pass)
+	// Read the config (and look up the server's name) before taking the
+	// lock: a slow lookup must not hold up zbwg_stop or zbwg_check.
+	cfg, err := parseConfig(text)
+
 	mu.Lock()
 	defer mu.Unlock()
 	stopLocked()
 	lastError = ""
-
-	cfg, err := parseConfig(C.GoString(config))
 	if err != nil {
 		return fail(err)
 	}
-	tunDev, tnet, err := netstack.CreateNetTUN(cfg.addresses, cfg.dns, 1420)
+	tunDev, tnet, err := netstack.CreateNetTUN(cfg.addresses, cfg.dns, cfg.mtu)
 	if err != nil {
 		return fail(fmt.Errorf("tunnel: %w", err))
 	}
@@ -87,7 +96,7 @@ func zbwg_start(config, user, pass *C.char) C.int {
 		dev.Close()
 		return fail(fmt.Errorf("proxy: %w", err))
 	}
-	t := &tunnel{dev: dev, net: tnet, listener: listener, user: C.GoString(user), pass: C.GoString(pass)}
+	t := &tunnel{dev: dev, net: tnet, listener: listener, user: proxyUser, pass: proxyPass}
 	current = t
 	go t.serve()
 	return C.int(listener.Addr().(*net.TCPAddr).Port)
@@ -184,8 +193,15 @@ func zbwg_free(text *C.char) {
 type wgConfig struct {
 	addresses []netip.Addr
 	dns       []netip.Addr
+	mtu       int
 	uapi      string
 }
+
+const (
+	defaultMTU = 1420
+	minMTU     = 1280
+	maxMTU     = 1500
+)
 
 func keyHex(value string) (string, error) {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(value))
@@ -196,10 +212,15 @@ func keyHex(value string) (string, error) {
 }
 
 // parseConfig reads a wg-quick style config: [Interface] PrivateKey, Address,
-// DNS; [Peer] PublicKey, PresharedKey, Endpoint, AllowedIPs,
-// PersistentKeepalive. Other keys (MTU, PostUp, …) are ignored.
+// DNS, MTU; [Peer] PublicKey, PresharedKey, Endpoint, AllowedIPs,
+// PersistentKeepalive. Other keys (PostUp, …) are ignored.
 func parseConfig(text string) (*wgConfig, error) {
-	cfg := &wgConfig{}
+	return parseConfigWith(text, resolveEndpoint)
+}
+
+func parseConfigWith(text string, resolve func(string) (string, error)) (*wgConfig, error) {
+	cfg := &wgConfig{mtu: defaultMTU}
+	allowedIPs := 0
 	var uapi strings.Builder
 	section := ""
 	sawPeer := false
@@ -264,6 +285,12 @@ func parseConfig(text string) (*wgConfig, error) {
 						cfg.dns = append(cfg.dns, addr)
 					}
 				}
+			case "mtu":
+				mtu, err := strconv.Atoi(value)
+				if err != nil {
+					return nil, fmt.Errorf("MTU %q", value)
+				}
+				cfg.mtu = min(max(mtu, minMTU), maxMTU)
 			}
 		case "peer":
 			switch key {
@@ -280,7 +307,7 @@ func parseConfig(text string) (*wgConfig, error) {
 				}
 				uapi.WriteString("preshared_key=" + k + "\n")
 			case "endpoint":
-				endpoint, err := resolveEndpoint(value)
+				endpoint, err := resolve(value)
 				if err != nil {
 					return nil, err
 				}
@@ -290,6 +317,7 @@ func parseConfig(text string) (*wgConfig, error) {
 				for _, part := range strings.Split(value, ",") {
 					if prefix, err := netip.ParsePrefix(strings.TrimSpace(part)); err == nil {
 						uapi.WriteString("allowed_ip=" + prefix.String() + "\n")
+						allowedIPs++
 					}
 				}
 			case "persistentkeepalive":
@@ -306,6 +334,9 @@ func parseConfig(text string) (*wgConfig, error) {
 		return nil, errors.New("the config has no Address")
 	case !sawPeer || !endpointSet:
 		return nil, errors.New("the config has no server (Peer Endpoint)")
+	case allowedIPs == 0:
+		// Without them the tunnel comes up but carries nothing.
+		return nil, errors.New("the config has no AllowedIPs")
 	case len(cfg.dns) == 0:
 		// No DNS of its own would send the browser's lookups outside the
 		// tunnel; Proton's server answers on 10.2.0.1.
@@ -316,24 +347,62 @@ func parseConfig(text string) (*wgConfig, error) {
 }
 
 // resolveEndpoint turns host:port into ip:port (WireGuard needs an address).
+// A name is looked up for both IPv4 and IPv6, within five seconds; an IPv4
+// address is taken when this network can reach one, else IPv6 (a network
+// with IPv6 only, as some mobile carriers have).
 func resolveEndpoint(value string) (string, error) {
-	host, port, err := net.SplitHostPort(value)
+	host, portText, err := net.SplitHostPort(value)
 	if err != nil {
 		return "", fmt.Errorf("endpoint %q", value)
 	}
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return netip.AddrPortFrom(addr, mustPort(port)).String(), nil
+	port, err := parsePort(portText)
+	if err != nil {
+		return "", err
 	}
-	ips, err := net.DefaultResolver.LookupNetIP(context.Background(), "ip4", host)
+	if addr, err := netip.ParseAddr(host); err == nil {
+		return netip.AddrPortFrom(addr, port).String(), nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
 		return "", fmt.Errorf("server %q not found", host)
 	}
-	return netip.AddrPortFrom(ips[0], mustPort(port)).String(), nil
+	return netip.AddrPortFrom(pickAddress(ips, port, routable), port).String(), nil
 }
 
-func mustPort(text string) uint16 {
-	port, _ := strconv.Atoi(text)
-	return uint16(port)
+// pickAddress: the first IPv4 address this network can reach, else the
+// first IPv6 one it can, else the first of all.
+func pickAddress(ips []netip.Addr, port uint16, canReach func(netip.AddrPort) bool) netip.Addr {
+	for _, wantV4 := range []bool{true, false} {
+		for _, ip := range ips {
+			ip = ip.Unmap()
+			if ip.Is4() == wantV4 && canReach(netip.AddrPortFrom(ip, port)) {
+				return ip
+			}
+		}
+	}
+	return ips[0].Unmap()
+}
+
+// routable: whether the system has a route to the address. A UDP "connect"
+// sends nothing; it only picks a route, and fails without one.
+func routable(address netip.AddrPort) bool {
+	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(address))
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
+
+// parsePort: a port from 1 to 65535, nothing else.
+func parsePort(text string) (uint16, error) {
+	port, err := strconv.Atoi(text)
+	if err != nil || port < 1 || port > 65535 {
+		return 0, fmt.Errorf("port %q", text)
+	}
+	return uint16(port), nil
 }
 
 // MARK: - SOCKS5 (RFC 1928 CONNECT, RFC 1929 username/password)
@@ -391,11 +460,15 @@ func (t *tunnel) handle(client net.Conn) {
 	if _, err := io.ReadFull(reader, pass); err != nil {
 		return
 	}
-	if string(user) != t.user || string(pass) != t.pass {
+	userOK := subtle.ConstantTimeCompare(user, []byte(t.user)) == 1
+	passOK := subtle.ConstantTimeCompare(pass, []byte(t.pass)) == 1
+	if !userOK || !passOK {
 		client.Write([]byte{1, 1})
 		return
 	}
-	client.Write([]byte{1, 0})
+	if _, err := client.Write([]byte{1, 0}); err != nil {
+		return
+	}
 
 	// Request: CONNECT only.
 	request := make([]byte, 4)
@@ -449,13 +522,33 @@ func (t *tunnel) handle(client net.Conn) {
 		return
 	}
 	defer remote.Close()
-	client.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0})
+	if _, err := client.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {
+		return
+	}
 	client.SetDeadline(time.Time{})
+	relay(client, reader, remote)
+}
 
+// relay copies both ways. When one side finishes sending, the other is told
+// (a half-close) and may still finish its answer, for up to drainTime; only
+// then are both closed.
+func relay(client net.Conn, fromClient io.Reader, remote net.Conn) {
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(remote, reader); done <- struct{}{} }()
-	go func() { io.Copy(client, remote); done <- struct{}{} }()
+	go func() { io.Copy(remote, fromClient); closeWrite(remote); done <- struct{}{} }()
+	go func() { io.Copy(client, remote); closeWrite(client); done <- struct{}{} }()
 	<-done
+	deadline := time.Now().Add(drainTime)
+	client.SetDeadline(deadline)
+	remote.SetDeadline(deadline)
+	<-done
+}
+
+const drainTime = 60 * time.Second
+
+func closeWrite(c net.Conn) {
+	if half, ok := c.(interface{ CloseWrite() error }); ok {
+		half.CloseWrite()
+	}
 }
 
 func main() {}

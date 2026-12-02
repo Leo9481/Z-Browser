@@ -125,6 +125,12 @@ jobs:
           set -euo pipefail
           # go.sum from the pinned versions in go.mod.
           go mod tidy
+          echo "----- go.sum -----"; cat go.sum; echo "------------------"
+          if [ "$ROLE" = "tests" ]; then
+            # The bridge's own tests, on this Mac, before cross-compiling.
+            go vet ./...
+            go test ./...
+          fi
           export CGO_ENABLED=1 GOOS=ios GOARCH=arm64
           if [ "$ROLE" = "ipa" ]; then
             SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
