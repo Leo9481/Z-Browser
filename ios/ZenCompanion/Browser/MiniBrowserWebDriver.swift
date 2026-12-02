@@ -539,21 +539,30 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             // see the site's lists and the cookie banner script.
             MainActor.assumeIsolated { model?.prepareBlocking(for: url) }
         }
+        let opensApps = AppLinks.opensApps
         guard let url = navigationAction.request.url, !BrowserNavigationPolicy.loadsInWebView(url) else {
-            // A web address always loads here, even when an installed app
-            // claims it (a universal link): an ad under the finger looks just
-            // like a link the reader meant, so pages never open apps.
-            decisionHandler(Self.allowWithoutAppLink, preferences)
+            // Off: a web address always loads here, even when an installed
+            // app claims it (a universal link): an ad under the finger looks
+            // just like a link the reader meant, so pages never open apps.
+            // On: WebKit opens the app, and only for a navigation the reader
+            // started with a tap, never for a page's own redirect.
+            decisionHandler(opensApps ? .allow : Self.allowWithoutAppLink, preferences)
             return
         }
-        // A link to another app: only from a tap in the main frame, and then
-        // it asks with the small notice, which can be ignored. Mail, phone and
-        // messages open at once; ads don't use them.
+        // A link to another app: only from a tap in the main frame. Off, it
+        // asks with the small notice, which can be ignored; on, it opens, and
+        // a button's script counts as a tap right after a touch. Mail, phone
+        // and messages open at once; ads don't use them.
+        let sinceTouch = CACurrentMediaTime() - ((webView as? MiniBrowserWebView)?.lastTouchAt ?? 0)
         if BrowserNavigationPolicy.opensExternally(
-            userTapped: navigationAction.navigationType == .linkActivated,
+            userTapped: AppLinks.isTap(
+                linkActivated: navigationAction.navigationType == .linkActivated,
+                opensApps: opensApps,
+                sinceTouch: sinceTouch
+            ),
             isMainFrame: navigationAction.targetFrame?.isMainFrame ?? true
         ) {
-            if Self.opensWithoutAsking.contains(url.scheme?.lowercased() ?? "") {
+            if opensApps || Self.opensWithoutAsking.contains(url.scheme?.lowercased() ?? "") {
                 handOff(url)
             } else {
                 MainActor.assumeIsolated { model?.offerAppLink(url) { [weak self] in self?.handOff(url) } }
