@@ -47,6 +47,8 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// Fullscreen: the page's back and forward swipes are off, and a swipe in
     /// from the right edge (top half) calls `onEdgeSwipe` instead.
     var fullscreen = false
+    /// The page reaches past the host's sides into the window's safe area.
+    var reachesSides = false
     var onEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
@@ -72,6 +74,7 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         if model.windowIsWide != wide { model.windowIsWide = wide }
         context.coordinator.onSwipe = onEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
+        host.setReachesSides(reachesSides)
         host.show(
             current: model.webView,
             previous: previous,
@@ -141,6 +144,7 @@ final class PageHostView: UIView {
     private let nextBacking = UIView()
     private var topOverflow: CGFloat = 0
     private var currentTopOverflow: CGFloat = 0
+    private var reachesSides = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -247,9 +251,32 @@ final class PageHostView: UIView {
         CGRect(x: 0, y: -overflow, width: bounds.width, height: bounds.height + overflow)
     }
 
+    /// Sideways: the web views reach out to the screen's edges, past the
+    /// safe area the host stays inside. WebKit lays the page out clear of
+    /// the Dynamic Island and paints the sides in the page's background.
+    func setReachesSides(_ reaches: Bool) {
+        guard reaches != reachesSides else { return }
+        reachesSides = reaches
+        setNeedsLayout()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        if reachesSides { setNeedsLayout() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        current?.frame = bounds
+        let sides = reachesSides ? (window?.safeAreaInsets ?? .zero) : .zero
+        let page = CGRect(
+            x: -sides.left,
+            y: 0,
+            width: bounds.width + sides.left + sides.right,
+            height: bounds.height
+        )
+        current?.frame = page
+        // The neighbours keep the host's width: the swipe moves the host by
+        // exactly one of them, so the next page lands where the current one is.
         let step = bounds.width + Self.pageGap
         previousPeek?.webView?.frame = bounds.offsetBy(dx: -step, dy: 0)
         nextPeek?.webView?.frame = bounds.offsetBy(dx: step, dy: 0)

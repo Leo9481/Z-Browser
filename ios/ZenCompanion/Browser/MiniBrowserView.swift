@@ -230,16 +230,6 @@ struct MiniBrowserView: View {
     /// the failed load leaves the previous page's color behind.
     private var sheetBackground: Color { pageColor(of: model) }
 
-    /// Behind everything. Sideways it shows in the strips beside the page,
-    /// which take the page's own background there, as in Safari, rather
-    /// than the colour at its top edge.
-    private var sideBackground: Color {
-        guard sideways, !showOverview, model.pageError == nil, let edge = model.edgeColor else {
-            return sheetBackground
-        }
-        return edge
-    }
-
     private func pageColor(of page: MiniBrowserModel) -> Color {
         if page.pageError != nil { return Palette.background(pageScheme(page)) }
         return page.themeColor ?? Palette.background(pageScheme(page))
@@ -567,7 +557,7 @@ struct MiniBrowserView: View {
             }
             .background {
                 ZStack {
-                    sideBackground
+                    sheetBackground
                     // The status bar goes dark with the private page's cover.
                     if Self.coversPrivatePagesInFlight, model.isPrivate, pageFloats || privateCoverHolds {
                         Palette.background(.dark).opacity(privateCoverFade)
@@ -903,6 +893,11 @@ struct MiniBrowserView: View {
             clipsTop: pageFloats,
             visibleShare: pageFloats ? pagePose.visible : 1,
             fullscreen: fullscreenShown,
+            // Sideways the page at rest reaches under the strips beside it,
+            // as in Safari: WebKit keeps the content clear of them and fills
+            // them with the page's own background. Not while it flies to a
+            // card, which is the page alone.
+            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)

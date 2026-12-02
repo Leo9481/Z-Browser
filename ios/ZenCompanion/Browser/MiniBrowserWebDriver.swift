@@ -86,7 +86,6 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var scrollObservation: NSKeyValueObservation?
     private var fullscreenObservation: NSKeyValueObservation?
     private var cameraObservation: NSKeyValueObservation?
-    private var edgeColorObservation: NSKeyValueObservation?
     /// For re-basing the scroll origin after the chrome's clearance moves.
     private weak var webView: WKWebView?
     /// Last vertical offset, to read the scroll direction.
@@ -623,15 +622,6 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             }
         }
 
-        // The page's background past its edges, for the strips beside it
-        // when the phone is sideways.
-        edgeColorObservation = webView.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] wv, _ in
-            let color = wv.underPageBackgroundColor
-            DispatchQueue.main.async {
-                self?.model?.setEdgeColor(color)
-            }
-        }
-
         // The camera in use, for the back flash.
         cameraObservation = webView.observe(\.cameraCaptureState, options: [.new]) { [weak self] wv, _ in
             let active = wv.cameraCaptureState == .active
@@ -811,7 +801,6 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// page answering late must not paint the page the reader is on now.
     private func readPageColor() {
         guard let webView else { return }
-        model?.setEdgeColor(webView.underPageBackgroundColor)
         let generation = pageGeneration
         let url = webView.url
         webView.evaluateJavaScript(Self.pageColorScript) { [weak self] result, _ in
