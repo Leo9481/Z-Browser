@@ -1095,8 +1095,10 @@ private struct BackupSettingsPage: View {
                     if backup.hasPassword {
                         SettingsHairline(scheme: scheme)
                         Button {
-                            backup.setPassword(nil)
-                            message = String(localized: "Password removed. Backups from now on leave out the locked data.")
+                            Task {
+                                guard await backup.setPassword(nil) else { return }
+                                message = String(localized: "Password removed. Backups from now on leave out the locked data.")
+                            }
                         } label: {
                             SettingsRow(title: "Remove password", systemImage: "lock.slash", scheme: scheme, color: .red) { EmptyView() }
                         }
@@ -1246,7 +1248,7 @@ private struct BackupSettingsPage: View {
     }
 
     private func savePassword() {
-        guard newPassword.count >= 8 else {
+        guard newPassword.count >= BrowserBackup.minimumPasswordLength else {
             message = String(localized: "The password needs at least 8 characters. Nothing was changed.")
             return
         }
@@ -1254,8 +1256,11 @@ private struct BackupSettingsPage: View {
             message = String(localized: "The two passwords don\u{2019}t match. Nothing was changed.")
             return
         }
-        backup.setPassword(newPassword)
-        message = String(localized: "Password set. Backups from now on include the locked data.")
+        let password = newPassword
+        Task {
+            guard await backup.setPassword(password) else { return }
+            message = String(localized: "Password set. Backups from now on include the locked data.")
+        }
     }
 
     private func restore(_ file: BackupFile, password: String?) {
@@ -1781,6 +1786,7 @@ private struct RaindropSettingsPage: View {
 
     @Bindable private var raindrop = RaindropSettings.shared
     @State private var token = ""
+    private var tokenIsBlank: Bool { token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @State private var checking = false
     @State private var error: String?
 
@@ -1792,7 +1798,8 @@ private struct RaindropSettingsPage: View {
                         title: "Connected",
                         systemImage: "checkmark.circle",
                         scheme: scheme,
-                        subtitle: LocalizedStringKey(raindrop.accountName ?? "Raindrop")
+                        // Interpolated: the name shows as typed, never read as Markdown.
+                        subtitle: "\(raindrop.accountName ?? "Raindrop")"
                     ) { EmptyView() }
 
                     SettingsHairline(scheme: scheme)
@@ -1850,10 +1857,10 @@ private struct RaindropSettingsPage: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .foregroundStyle(Palette.paper(scheme))
-                        .background(Palette.ink(scheme).opacity(token.isEmpty ? 0.3 : 1), in: Capsule())
+                        .background(Palette.ink(scheme).opacity(tokenIsBlank ? 0.3 : 1), in: Capsule())
                     }
                     .buttonStyle(PressedButtonStyle())
-                    .disabled(token.isEmpty || checking)
+                    .disabled(tokenIsBlank || checking)
                 }
                 .padding(16)
                 .liftCard(scheme)

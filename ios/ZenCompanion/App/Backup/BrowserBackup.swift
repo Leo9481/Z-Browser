@@ -9,8 +9,9 @@ import UniformTypeIdentifiers
 /// builds can still read older backups.
 ///
 /// With a backup password, it also holds a locked part (`BackupVault`):
-/// sign-ins, the VPN configs, cookies, history and private tabs. Without
-/// one, those stay out. Caches and thumbnails never go in.
+/// sign-ins, the VPN configs, cookies, history, private tabs, and the open
+/// normal tabs too (an address can carry a sign-in link). Without one, the
+/// locked things stay out. Caches and thumbnails never go in.
 struct BackupFile: Codable {
     static let format = "z-browser-backup"
     static let currentVersion = 1
@@ -30,7 +31,7 @@ struct BackupFile: Codable {
     var sharedSettings: [String: BackupValue]
     /// The site permissions file, as its JSON text.
     var sitePermissions: String?
-    /// Open normal tabs, in their order.
+    /// Open normal tabs, in their order; empty when the locked part has them.
     var tabs: [Tab]
     /// The locked part; nil when no backup password was set.
     var vault: SealedVault?
@@ -242,6 +243,7 @@ final class BrowserBackup {
     /// the app comes to the front. iOS has no reliable timer for apps.
     func start() {
         guard observer == nil else { return }
+        Self.removeLeftoverExports()
         observer = NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { _ in
@@ -296,15 +298,32 @@ final class BrowserBackup {
         }
     }
 
-    func setPassword(_ password: String?) {
+    /// The shortest backup password the app takes.
+    static let minimumPasswordLength = 8
+
+    /// Sets, changes or removes the backup password. Changing or removing
+    /// one asks Face ID or the passcode first, so someone holding the
+    /// unlocked phone can't quietly turn the lock off. False when nothing
+    /// changed.
+    func setPassword(_ password: String?) async -> Bool {
+        if let password, password.count < Self.minimumPasswordLength { return false }
+        if hasPassword, DeviceOwner.hasPasscode {
+            let reason = password == nil
+                ? String(localized: "Remove the backup password")
+                : String(localized: "Change the backup password")
+            guard await DeviceOwner.confirm(reason) != nil else { return false }
+        }
         BackupSecrets.setPassword(password)
         hasPassword = password != nil
+        return true
     }
 
     /// [byHand]: an export the reader started, who can answer Face ID. Only
     /// those may carry passkeys and saved passwords; automatic backups run
     /// unattended, so they never do.
-    func makeBackup(byHand: Bool = false) async -> BackupFile {
+    /// Throws when the locked part couldn't be sealed: a backup without it
+    /// would quietly leave out what the reader asked to keep.
+    func makeBackup(byHand: Bool = false) async throws -> BackupFile {
         var backup = BackupFile(
             createdAt: Date(),
             appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
@@ -324,10 +343,12 @@ final class BrowserBackup {
         // Private tabs are kept only with "Keep private tabs" on; otherwise
         // they were never meant to outlive the app.
         if PrivateTabsSettings.shared.keepTabs { vault.privateTabs = Self.tabs(private: true) }
+        vault.tabs = backup.tabs
+        backup.tabs = []
         if byHand { await addCredentials(to: &vault) }
         let sealed = vault
-        backup.vault = await Task.detached(priority: .userInitiated) {
-            try? SealedVault.seal(sealed, password: password)
+        backup.vault = try await Task.detached(priority: .userInitiated) {
+            try SealedVault.seal(sealed, password: password)
         }.value
         return backup
     }
@@ -369,6 +390,16 @@ final class BrowserBackup {
         }
     }
 
+    /// Export files left in the app's temporary folder by an app that was
+    /// closed while the save screen was up.
+    private static func removeLeftoverExports() {
+        let folder = FileManager.default.temporaryDirectory
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.hasPrefix("Z-Browser-backup-") && name.hasSuffix(".json") {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
+
     nonisolated static func fileName(for date: Date) -> String {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
@@ -380,13 +411,20 @@ final class BrowserBackup {
 
     /// Apple's save screen with a fresh backup file.
     func export(done: @escaping (String?) -> Void) {
-        Task { await export(makeBackup(byHand: true), done: done) }
+        Task {
+            do {
+                let backup = try await makeBackup(byHand: true)
+                await export(backup, done: done)
+            } catch {
+                done(String(localized: "Couldn\u{2019}t lock the backup, so nothing was saved. Try again."))
+            }
+        }
     }
 
     private func export(_ backup: BackupFile, done: @escaping (String?) -> Void) async {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(Self.fileName(for: backup.createdAt))
         do {
-            try Self.encode(backup).write(to: file, options: .atomic)
+            try Self.encode(backup).write(to: file, options: [.atomic, .completeFileProtection])
         } catch {
             done(String(localized: "Couldn\u{2019}t write the backup."))
             return
@@ -423,7 +461,9 @@ final class BrowserBackup {
         let app = Bundle.main.bundleIdentifier ?? ""
         Self.replace(.standard, domain: app, with: backup.settings, sensitive: false)
         Self.replace(AppGroup.defaults, domain: AppGroup.id, with: backup.sharedSettings, sensitive: false)
-        if let permissions = backup.sitePermissions?.data(using: .utf8) {
+        // Only a list that reads back: a damaged one would empty the store.
+        if let permissions = backup.sitePermissions?.data(using: .utf8),
+           (try? JSONDecoder().decode([String: SitePermissionChoice].self, from: permissions)) != nil {
             Self.writeFile(permissions, to: SitePermissionStore.defaultFileURL)
         }
         // The restored "Keep private tabs" decides whether private tabs stay.
@@ -433,12 +473,13 @@ final class BrowserBackup {
         guard let vault else { return }
         Self.replace(.standard, domain: app, with: vault.settings, sensitive: true)
         Self.replace(AppGroup.defaults, domain: AppGroup.id, with: vault.sharedSettings, sensitive: true)
+        OpenPagesStore.shared.addRestoredTabs((vault.tabs ?? []).map { ($0.url, $0.title) }, isPrivate: false)
         BackupSecrets.restore(vault.keychain)
         // Saved usernames and contact info come back with the Keychain.
         UsernameStore.shared.reload()
         ContactInfoStore.shared.reload()
         await BackupSecrets.restoreCookies(vault.cookies)
-        if let history = vault.history {
+        if let history = vault.history, (try? JSONSerialization.jsonObject(with: history)) != nil {
             Self.writeFile(history, to: BrowserHistoryStore.defaultFileURL)
         }
         if PrivateTabsSettings.shared.keepTabs {
@@ -467,7 +508,7 @@ final class BrowserBackup {
         for (key, value) in stored where belongs(key, value) && isSensitive(key) == sensitive && values[key] == nil {
             defaults.removeObject(forKey: key)
         }
-        for (key, value) in values where belongs(key, value.plist) {
+        for (key, value) in values where belongs(key, value.plist) && isSensitive(key) == sensitive {
             defaults.set(value.plist, forKey: key)
         }
     }
@@ -523,7 +564,14 @@ final class BrowserBackup {
             return false
         }
         isRunning = true
-        let backup = await makeBackup()
+        let backup: BackupFile
+        do {
+            backup = try await makeBackup()
+        } catch {
+            isRunning = false
+            problem = String(localized: "Couldn\u{2019}t lock the backup, so it wasn\u{2019}t written.")
+            return false
+        }
         let error = await Task.detached(priority: .utility) { Self.write(backup, into: folder) }.value
         isRunning = false
         if let error {

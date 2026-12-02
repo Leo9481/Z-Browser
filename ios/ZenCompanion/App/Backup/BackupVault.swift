@@ -24,6 +24,10 @@ struct BackupVault: Codable {
     /// The browsing history file.
     var history: Data?
     var privateTabs: [BackupFile.Tab] = []
+    /// Open normal tabs: here rather than in the open part whenever there is
+    /// a password, since an address can carry a sign-in link. Optional:
+    /// older backups kept them in the open part.
+    var tabs: [BackupFile.Tab]?
     /// Keychain passkeys with their keys, when the backup was made by hand
     /// with "Include passkeys" on. Optional: older backups have none.
     var passkeys: [PasskeyBackupItem]?
@@ -34,7 +38,8 @@ struct BackupVault: Codable {
 
     var isEmpty: Bool {
         settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
-            && history == nil && privateTabs.isEmpty && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
+            && history == nil && privateTabs.isEmpty && (tabs ?? []).isEmpty
+            && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
             && (toMove ?? []).isEmpty
     }
 }
@@ -49,37 +54,48 @@ struct SealedVault: Codable {
     var box: Data
 
     static let rounds = 310_000
+    /// What a backup may ask for: fewer is too weak to be one of ours, more
+    /// would keep the phone busy for minutes (a damaged or crafted file).
+    static let acceptedRounds = 100_000...2_000_000
 
     enum Problem: LocalizedError {
-        case wrongPassword, unknownFormat
+        case wrongPassword, unknownFormat, noRandomness
 
         var errorDescription: String? {
             switch self {
             case .wrongPassword: String(localized: "Wrong password. Nothing was changed.")
             case .unknownFormat: String(localized: "This backup\u{2019}s locked part uses a format this version can\u{2019}t read.")
+            case .noRandomness: String(localized: "Couldn\u{2019}t lock the backup. Try again.")
             }
         }
     }
 
     static func seal(_ vault: BackupVault, password: String) throws -> SealedVault {
         var salt = Data(count: 16)
-        _ = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        let random = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard random == errSecSuccess else { throw Problem.noRandomness }
         let key = try deriveKey(password, salt: salt, rounds: rounds)
-        let plain = try JSONEncoder.backup.encode(vault)
+        var plain = try JSONEncoder.backup.encode(vault)
+        defer { plain.resetBytes(in: 0..<plain.count) }
         guard let box = try AES.GCM.seal(plain, using: key).combined else { throw Problem.unknownFormat }
         return SealedVault(rounds: rounds, salt: salt, box: box)
     }
 
     func open(password: String) throws -> BackupVault {
-        guard kdf == "pbkdf2-sha256" else { throw Problem.unknownFormat }
+        guard kdf == "pbkdf2-sha256", Self.acceptedRounds.contains(rounds), salt.count >= 16 else {
+            throw Problem.unknownFormat
+        }
         let key = try Self.deriveKey(password, salt: salt, rounds: rounds)
         guard let sealed = try? AES.GCM.SealedBox(combined: box),
-              let plain = try? AES.GCM.open(sealed, using: key) else { throw Problem.wrongPassword }
+              var plain = try? AES.GCM.open(sealed, using: key) else { throw Problem.wrongPassword }
+        defer { plain.resetBytes(in: 0..<plain.count) }
         return try JSONDecoder.backup.decode(BackupVault.self, from: plain)
     }
 
     private static func deriveKey(_ password: String, salt: Data, rounds: Int) throws -> SymmetricKey {
+        guard acceptedRounds.contains(rounds) else { throw Problem.unknownFormat }
         var key = Data(count: 32)
+        defer { key.resetBytes(in: 0..<key.count) }
         let length = password.utf8.count
         let status = key.withUnsafeMutableBytes { keyBytes in
             salt.withUnsafeBytes { saltBytes in
