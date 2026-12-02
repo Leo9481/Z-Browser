@@ -100,4 +100,15 @@ final class BrowserNavigationPolicyTests: XCTestCase {
         )
         XCTAssertFalse(agent.contains("Mobile"))
     }
+
+    /// Off, only a link counts as a tap; on, a button's script right after
+    /// a touch does too, but not a page acting on its own later.
+    func testAppLinksCountButtonsOnlyWhenOnAndJustTouched() {
+        XCTAssertTrue(AppLinks.isTap(linkActivated: true, opensApps: false, sinceTouch: 100))
+        XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: false, sinceTouch: 0.2))
+        XCTAssertTrue(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 0.2))
+        XCTAssertTrue(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 3))
+        XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 10))
+        XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: -1))
+    }
 }

@@ -111,6 +111,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
     private var ink: Color { inkOverride ?? Palette.ink(scheme) }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied = false
+    @AppStorage(AppLinks.key) private var opensAppLinks = false
     @State private var copyGeneration = 0
 
     private var controlSide: CGFloat {
@@ -622,6 +623,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 rowDivider
                 desktopRow
                 rowDivider
+                appLinksRow
+                rowDivider
                 zoomRow
                 rowDivider
                 historyRow
@@ -1076,6 +1079,26 @@ struct MiniBrowserChrome<NavBar: View>: View {
         }
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
+    }
+
+    /// "Open links in apps": off, pages never open apps; on, a tap opens the
+    /// app that claims a link, buttons included (see `AppLinks`).
+    private var appLinksRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.up.forward.app")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 24)
+            Text("Open links in apps")
+                .zenFont(16, weight: .medium, design: .rounded)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            Toggle("", isOn: $opensAppLinks)
+                .labelsHidden()
+                .tint(ink)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .onChange(of: opensAppLinks) { _, _ in AppServices.haptics.selectionChanged() }
     }
 
     private var zoomRow: some View {

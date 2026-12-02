@@ -221,10 +221,22 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard navigationAction.targetFrame == nil else { return nil }
         let url = navigationAction.request.url
+        // "Open links in apps" on, and the window comes from the reader's tap
+        // (a store's "open the game" button often opens one).
+        let tappedForApp = AppLinks.opensApps && AppLinks.isTap(
+            linkActivated: navigationAction.navigationType == .linkActivated,
+            opensApps: true,
+            sinceTouch: CACurrentMediaTime() - ((webView as? MiniBrowserWebView)?.lastTouchAt ?? 0)
+        )
         if let url, !BrowserNavigationPolicy.loadsInWebView(url) {
             // A popup aimed at an app never opens it by itself (ads do this
-            // to launch shopping apps): a notice offers it instead.
-            MainActor.assumeIsolated { model?.offerAppLink(url) { [weak self] in self?.handOff(url) } }
+            // to launch shopping apps): a notice offers it instead, unless
+            // the reader tapped for it with the switch on.
+            if tappedForApp {
+                handOff(url)
+            } else {
+                MainActor.assumeIsolated { model?.offerAppLink(url) { [weak self] in self?.handOff(url) } }
+            }
             return nil
         }
         // An ad by the filter lists: refused whatever opened it, a sized
@@ -233,6 +245,20 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             ContentBlocker.shared.blocksPopup(url, openerHost: webView.url?.host)
         }) {
             MainActor.assumeIsolated { model?.showBlockedNavigation(to: url, popup: true) }
+            return nil
+        }
+        if tappedForApp, let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            // A web address an app may claim (an ad by the lists is already
+            // refused above): the app if there is one, otherwise the page
+            // opens in a new tab. A blank window keeps the usual path, so
+            // its page can still be given an address afterwards.
+            UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { [weak self] opened in
+                guard !opened else { return }
+                MainActor.assumeIsolated {
+                    guard let model = self?.model else { return }
+                    model.host?.openInNewPage(url, from: model)
+                }
+            }
             return nil
         }
         if let url, MainActor.assumeIsolated({ model?.adBlockingApplies ?? true }), PopupBlocking.blocksPopup(
@@ -539,21 +565,30 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             // see the site's lists and the cookie banner script.
             MainActor.assumeIsolated { model?.prepareBlocking(for: url) }
         }
+        let opensApps = AppLinks.opensApps
         guard let url = navigationAction.request.url, !BrowserNavigationPolicy.loadsInWebView(url) else {
-            // A web address always loads here, even when an installed app
-            // claims it (a universal link): an ad under the finger looks just
-            // like a link the reader meant, so pages never open apps.
-            decisionHandler(Self.allowWithoutAppLink, preferences)
+            // Off: a web address always loads here, even when an installed
+            // app claims it (a universal link): an ad under the finger looks
+            // just like a link the reader meant, so pages never open apps.
+            // On: WebKit opens the app, and only for a navigation the reader
+            // started with a tap, never for a page's own redirect.
+            decisionHandler(opensApps ? .allow : Self.allowWithoutAppLink, preferences)
             return
         }
-        // A link to another app: only from a tap in the main frame, and then
-        // it asks with the small notice, which can be ignored. Mail, phone and
-        // messages open at once; ads don't use them.
+        // A link to another app: only from a tap in the main frame. Off, it
+        // asks with the small notice, which can be ignored; on, it opens, and
+        // a button's script counts as a tap right after a touch. Mail, phone
+        // and messages open at once; ads don't use them.
+        let sinceTouch = CACurrentMediaTime() - ((webView as? MiniBrowserWebView)?.lastTouchAt ?? 0)
         if BrowserNavigationPolicy.opensExternally(
-            userTapped: navigationAction.navigationType == .linkActivated,
+            userTapped: AppLinks.isTap(
+                linkActivated: navigationAction.navigationType == .linkActivated,
+                opensApps: opensApps,
+                sinceTouch: sinceTouch
+            ),
             isMainFrame: navigationAction.targetFrame?.isMainFrame ?? true
         ) {
-            if Self.opensWithoutAsking.contains(url.scheme?.lowercased() ?? "") {
+            if opensApps || Self.opensWithoutAsking.contains(url.scheme?.lowercased() ?? "") {
                 handOff(url)
             } else {
                 MainActor.assumeIsolated { model?.offerAppLink(url) { [weak self] in self?.handOff(url) } }

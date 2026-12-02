@@ -52,3 +52,24 @@ enum BrowserNavigationPolicy {
         userTapped && isMainFrame
     }
 }
+
+/// The menu's "Open links in apps" switch. Off (the default), a web address
+/// always loads in the page, even when an installed app claims it, and a link
+/// to another app asks first. On, a tap opens the app that claims a link,
+/// as in Safari, including taps on buttons that aren't plain links.
+enum AppLinks {
+    static let key = "browser.opensAppLinks"
+
+    static var opensApps: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    /// How recent a touch on the page must be for a navigation without a
+    /// link (a button's script) to count as the reader's own: the same time
+    /// the popup blocker allows, since a store may check something first.
+    static let touchWindow: CFTimeInterval = PopupBlocking.touchWindow
+
+    /// Whether a navigation counts as the reader's tap: a link, or, with the
+    /// switch on, anything right after a touch on the page.
+    static func isTap(linkActivated: Bool, opensApps: Bool, sinceTouch: CFTimeInterval) -> Bool {
+        linkActivated || (opensApps && sinceTouch >= 0 && sinceTouch < touchWindow)
+    }
+}
