@@ -60,6 +60,9 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// While reaching: the page's content goes behind the Dynamic Island too,
     /// instead of keeping clear of it.
     var behindIsland = true
+    /// The strips' colour, read from the page's sides; WebKit's own page
+    /// background until the page has answered.
+    var sideColor: UIColor?
     var onEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
@@ -86,6 +89,7 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         context.coordinator.onSwipe = onEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
         host.setReachesSides(reachesSides, behindIsland: behindIsland)
+        host.setSideColor(sideColor)
         host.show(
             current: model.webView,
             previous: previous,
@@ -163,6 +167,9 @@ final class PageHostView: UIView {
     private let leadingStrip = UIView()
     private let trailingStrip = UIView()
     private var sideColorObservation: NSKeyValueObservation?
+    /// What the page answered for its sides; nil falls back to WebKit's.
+    private var pageSideColor: UIColor?
+    private var webKitSideColor: UIColor?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -277,10 +284,22 @@ final class PageHostView: UIView {
         sideColorObservation = webView?.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] webView, _ in
             let color = webView.underPageBackgroundColor
             DispatchQueue.main.async {
-                self?.leadingStrip.backgroundColor = color
-                self?.trailingStrip.backgroundColor = color
+                self?.webKitSideColor = color
+                self?.paintStrips()
             }
         }
+    }
+
+    func setSideColor(_ color: UIColor?) {
+        guard pageSideColor != color else { return }
+        pageSideColor = color
+        paintStrips()
+    }
+
+    private func paintStrips() {
+        let color = pageSideColor ?? webKitSideColor
+        leadingStrip.backgroundColor = color
+        trailingStrip.backgroundColor = color
     }
 
     private static func screen(_ bounds: CGRect, overflow: CGFloat) -> CGRect {

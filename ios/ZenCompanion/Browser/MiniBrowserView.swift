@@ -900,6 +900,7 @@ struct MiniBrowserView: View {
             // Safari. Not while it flies to a card, which is the page alone.
             reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
             behindIsland: pageBehindIsland,
+            sideColor: model.sideColor,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -408,6 +408,10 @@ final class MiniBrowserModel {
     var canGoBack: Bool = false
     var canGoForward: Bool = false
     var themeColor: Color?
+    /// The colour along the page's sides (see
+    /// `MiniBrowserWebDriver.pageSideColorScript`), for the strips beside it
+    /// sideways.
+    private(set) var sideColor: UIColor?
     /// The page has the camera (a call, say).
     var isUsingCamera = false {
         didSet { if !isUsingCamera { BackFlash.shared.cameraStopped(for: self) } }
@@ -1810,6 +1814,12 @@ final class MiniBrowserModel {
     /// a colour this app reads.
     func updateThemeColor(from string: String?) {
         setThemeColor(Self.parsedThemeColor(string))
+    }
+
+    func updateSideColor(from string: String?) {
+        let color = Self.parsedThemeColor(string).map { UIColor($0) }
+        guard sideColor != color else { return }
+        sideColor = color
     }
 
     /// A colour named in the page's answer, or nil for one it does not name in
