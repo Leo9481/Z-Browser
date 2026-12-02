@@ -898,8 +898,7 @@ struct MiniBrowserView: View {
             // Dynamic Island, or (Settings › Appearance) clear of it, with
             // the strips beside it in the page's own background, as in
             // Safari. Not while it flies to a card, which is the page alone.
-            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen
-                && (pageBehindIsland || SidewaysPageEdges.canFillStrips),
+            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
             behindIsland: pageBehindIsland,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
