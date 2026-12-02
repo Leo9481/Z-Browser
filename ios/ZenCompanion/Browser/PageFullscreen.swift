@@ -266,6 +266,13 @@ enum YouTubeFullscreen {
 final class PageFullscreenOrientation {
     static let shared = PageFullscreenOrientation()
 
+    /// `UIDevice.orientation` stays unknown until something asks iOS for it:
+    /// without this, a video ending with the phone held sideways turned the
+    /// app upright anyway.
+    private init() {
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+    }
+
     /// The browser is on screen.
     private var browserShown = false
     /// A page's video is in the browser's fullscreen.
