@@ -113,6 +113,7 @@ struct MiniBrowserView: View {
     /// The swipe heads past the last page, towards a new one. Stays set until
     /// the page has settled, so the way back animates too.
     @State private var revealingNewPage = false
+    @AppStorage(SidewaysPageEdges.key) private var pageBehindIsland = SidewaysPageEdges.defaultBehindIsland
     /// Set once the browser is closing, so a second tap cannot close it twice.
     @State private var leaving = false
     /// How far the address bar swipe has moved the page.
@@ -291,6 +292,8 @@ struct MiniBrowserView: View {
                 onOpenDownloads: { showDownloads = true },
                 onSendToDevice: { sendTarget = $0 },
                 onSwitchSection: switchSection(toPrivate:),
+                sideways: sideways,
+                overviewColumnHeight: overviewColumnHeight,
                 navBar: {
                     MiniBrowserTopBar(
                         model: model,
@@ -316,10 +319,10 @@ struct MiniBrowserView: View {
             )
             // Page translation borrows Apple's session through the view.
             .modifier(PageTranslationTask(model: model))
-            // On a wide display (iPad, the open iPhone Duo) the bar and the
-            // overview's buttons keep a width the thumbs can span, centred,
-            // instead of running from edge to edge.
-            .frame(maxWidth: MiniBrowserChromeMetrics.maxWidth)
+            // On a wide display (iPad, the open iPhone Duo, an iPhone held
+            // sideways) the bar keeps a width the thumbs can span, centred,
+            // instead of running from edge to edge: the chrome sees to it,
+            // since sideways the overview's buttons stand at the right edge.
             .padding(.horizontal, 16)
             .padding(.bottom, chromeBottomInset + (overviewControls ? MiniBrowserChromeMetrics.overviewDockLift : 0))
             .animation(.spring(response: 0.24, dampingFraction: 0.82), value: overviewControls)
@@ -426,6 +429,9 @@ struct MiniBrowserView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    // Turned sideways or back: the home indicator's strip
+                    // changes height with it.
+                    if $0.size != pageFrame.size { safeBottom = Self.windowSafeBottom() }
                     pageFrame = $0
                     paneWidth = $0.width
                 }
@@ -448,7 +454,7 @@ struct MiniBrowserView: View {
                         .zIndex(5)
                 }
 
-                if fullscreenShown, model.videoFullscreen {
+                if fullscreenShown, model.videoFullscreen || sideways {
                     // Sideways the page stops short of the screen's edge,
                     // where its own edge swipe can't start: this strip, at
                     // the very edge, brings the exit button back instead.
@@ -733,24 +739,35 @@ struct MiniBrowserView: View {
     /// other, so the page flies as itself.
     private static let coversPrivatePagesInFlight = false
 
+    /// An iPhone held sideways: the overview's Essentials and buttons stand
+    /// as columns beside the cards, and the address bar grows a little.
+    private var sideways: Bool { SidewaysLayout.applies(to: screenSize) }
+
+    /// Sideways, how tall the overview's column of buttons may be: from a
+    /// little under the top of the screen down to where the bar sits.
+    private var overviewColumnHeight: CGFloat {
+        screenSize.height - pageFrame.minY - PageGridGeometry.topGap
+            - chromeBottomInset - MiniBrowserChromeMetrics.overviewDockLift
+    }
+
     /// The overview's buttons and section switch, which the grid scrolls clear of.
+    /// Sideways they stand beside the cards instead, which only keep clear
+    /// of the bottom edge.
     private var overviewBottomClearance: CGFloat {
-        MiniBrowserChromeMetrics.overviewDockHeight + MiniBrowserChromeMetrics.overviewDockLift
+        if sideways { return chromeBottomPadding + 10 }
+        return MiniBrowserChromeMetrics.overviewDockHeight + MiniBrowserChromeMetrics.overviewDockLift
             + MiniBrowserChromeMetrics.overviewSectionHeight + MiniBrowserChromeMetrics.overviewSectionSpacing
             + chromeBottomPadding + 10
     }
 
     /// The grid as the overview lays it out, for the page's flights.
     private func gridGeometry(count: Int? = nil) -> PageGridGeometry {
-        PageGridGeometry(
+        .overview(
             screen: screenSize,
             count: count ?? pages.pages.count,
             topInset: pageFrame.minY,
             bottomClearance: overviewBottomClearance,
-            essentialsHeight: EssentialsLayout.height(
-                shown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty,
-                topInset: pageFrame.minY
-            ),
+            essentialsShown: !pages.showsPrivate && !BrowserEssentials.shared.items.isEmpty,
             // The overview's fold, so the page lands where the card really is.
             fold: gridScroll.fold
         )
@@ -877,6 +894,13 @@ struct MiniBrowserView: View {
             clipsTop: pageFloats,
             visibleShare: pageFloats ? pagePose.visible : 1,
             fullscreen: fullscreenShown,
+            // Sideways the page at rest runs from edge to edge: behind the
+            // Dynamic Island, or (Settings › Appearance) clear of it, with
+            // the strips beside it in the page's own background, as in
+            // Safari. Not while it flies to a card, which is the page alone.
+            reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
+            behindIsland: pageBehindIsland,
+            sideColor: model.sideColor,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)

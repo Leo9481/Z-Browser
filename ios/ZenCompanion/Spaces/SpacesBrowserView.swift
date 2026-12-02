@@ -391,6 +391,12 @@ struct SpacesBrowserView: View {
         .zIndex(1)
         }
         }
+        // Only the browser turns sideways; the sidebar stays upright. Said
+        // as the sidebar starts to slide in, so it never shows sideways.
+        .onAppear { PageFullscreenOrientation.shared.browserVisibilityChanged(isBrowserUp) }
+        .onChange(of: sidebarShown) { _, shown in
+            PageFullscreenOrientation.shared.browserVisibilityChanged(!shown)
+        }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
             case .account:

@@ -811,7 +811,61 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
                 self.model?.updateThemeColor(from: result as? String)
             }
         }
+        webView.evaluateJavaScript(Self.pageSideColorScript) { [weak self] result, _ in
+            guard let self else { return }
+            DispatchQueue.main.async {
+                guard generation == self.pageGeneration,
+                      PageTitle.sameDocument(url, self.webView?.url) else { return }
+                self.model?.updateSideColor(from: result as? String)
+            }
+        }
     }
+
+    /// The colour along the page's left and right edges, for the strips
+    /// beside it when the phone is sideways and the page keeps clear of the
+    /// Dynamic Island. Safari fills them with what the page shows at its
+    /// sides, which is often not the colour at its top. Three heights on
+    /// each side, each walking up to the first solid background; the colour
+    /// seen most wins, else the body's or the document's own.
+    static let pageSideColorScript = """
+    (function() {
+        var pixel = document.createElement('canvas');
+        pixel.width = 1;
+        pixel.height = 1;
+        var ctx = pixel.getContext('2d', { willReadFrequently: true });
+        function solid(c) {
+            if (!c || !ctx) return null;
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+            var d = ctx.getImageData(0, 0, 1, 1).data;
+            if (d[3] < 230) return null;
+            return 'rgb(' + d[0] + ', ' + d[1] + ', ' + d[2] + ')';
+        }
+        function backgroundOf(el) {
+            for (; el && el.nodeType === 1; el = el.parentElement) {
+                var c = solid(window.getComputedStyle(el).backgroundColor);
+                if (c) return c;
+            }
+            return null;
+        }
+        if (!document.body) return null;
+        var w = window.innerWidth, h = window.innerHeight;
+        var points = [[1, h * 0.3], [1, h * 0.5], [1, h * 0.7],
+                      [w - 2, h * 0.3], [w - 2, h * 0.5], [w - 2, h * 0.7]];
+        var seen = {}, best = null;
+        for (var i = 0; i < points.length; i++) {
+            var c = backgroundOf(document.elementFromPoint(points[i][0], points[i][1]));
+            if (!c) continue;
+            seen[c] = (seen[c] || 0) + 1;
+            if (!best || seen[c] > seen[best]) best = c;
+        }
+        return best
+            || solid(window.getComputedStyle(document.body).backgroundColor)
+            || solid(window.getComputedStyle(document.documentElement).backgroundColor);
+    })()
+    """
 
     /// The colour at the page's top edge, the way Safari picks its tint:
     /// `theme-color` is ignored, since a site's brand colour often has nothing

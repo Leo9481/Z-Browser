@@ -1,6 +1,14 @@
 import SwiftUI
 import WebKit
 
+/// Settings › Browser › Appearance: whether, sideways on an iPhone, the page
+/// runs behind the Dynamic Island, or stops beside it with its own
+/// background filling the strips at the sides.
+enum SidewaysPageEdges {
+    static let key = "browser.sideways.pageBehindIsland"
+    static let defaultBehindIsland = true
+}
+
 /// A page beside the one on screen while the address bar is being swiped.
 struct PeekingPage {
     let webView: WKWebView?
@@ -47,6 +55,14 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// Fullscreen: the page's back and forward swipes are off, and a swipe in
     /// from the right edge (top half) calls `onEdgeSwipe` instead.
     var fullscreen = false
+    /// The page reaches past the host's sides into the window's safe area.
+    var reachesSides = false
+    /// While reaching: the page's content goes behind the Dynamic Island too,
+    /// instead of keeping clear of it.
+    var behindIsland = true
+    /// The strips' colour, read from the page's sides; WebKit's own page
+    /// background until the page has answered.
+    var sideColor: UIColor?
     var onEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
@@ -72,6 +88,8 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         if model.windowIsWide != wide { model.windowIsWide = wide }
         context.coordinator.onSwipe = onEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
+        host.setReachesSides(reachesSides, behindIsland: behindIsland)
+        host.setSideColor(sideColor)
         host.show(
             current: model.webView,
             previous: previous,
@@ -141,10 +159,26 @@ final class PageHostView: UIView {
     private let nextBacking = UIView()
     private var topOverflow: CGFloat = 0
     private var currentTopOverflow: CGFloat = 0
+    private var reachesSides = false
+    private var behindIsland = true
+    /// Sideways, with the page kept clear of the Dynamic Island: the strips
+    /// beside it, in the colour WebKit gives the page's own background (what
+    /// Safari paints there).
+    private let leadingStrip = UIView()
+    private let trailingStrip = UIView()
+    private var sideColorObservation: NSKeyValueObservation?
+    /// What the page answered for its sides; nil falls back to WebKit's.
+    private var pageSideColor: UIColor?
+    private var webKitSideColor: UIColor?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         clipsToBounds = false
+        for strip in [leadingStrip, trailingStrip] {
+            strip.isHidden = true
+            strip.isUserInteractionEnabled = false
+            addSubview(strip)
+        }
         for backing in [currentBacking, previousBacking, nextBacking] {
             backing.isHidden = true
             addSubview(backing)
@@ -175,6 +209,7 @@ final class PageHostView: UIView {
             view.autoresizingMask = []
             addSubview(view)
         }
+        if self.current !== current { watchSideColor(of: current) }
         self.current = current
         previousPeek = previous
         nextPeek = next
@@ -243,13 +278,67 @@ final class PageHostView: UIView {
         currentBacking.frame = Self.screen(bounds, overflow: overflow)
     }
 
+    /// The strips follow the page's background as it changes: a new page,
+    /// or a site that switches to its dark look.
+    private func watchSideColor(of webView: WKWebView?) {
+        sideColorObservation = webView?.observe(\.underPageBackgroundColor, options: [.initial, .new]) { [weak self] webView, _ in
+            let color = webView.underPageBackgroundColor
+            DispatchQueue.main.async {
+                self?.webKitSideColor = color
+                self?.paintStrips()
+            }
+        }
+    }
+
+    func setSideColor(_ color: UIColor?) {
+        guard pageSideColor != color else { return }
+        pageSideColor = color
+        paintStrips()
+    }
+
+    private func paintStrips() {
+        let color = pageSideColor ?? webKitSideColor
+        leadingStrip.backgroundColor = color
+        trailingStrip.backgroundColor = color
+    }
+
     private static func screen(_ bounds: CGRect, overflow: CGFloat) -> CGRect {
         CGRect(x: 0, y: -overflow, width: bounds.width, height: bounds.height + overflow)
     }
 
+    /// Sideways, at rest: the page reaches out to the screen's edges, past
+    /// the safe area the host stays inside. Behind the Dynamic Island the web
+    /// view itself does; otherwise it keeps its place, and two strips in the
+    /// page's own background fill the sides.
+    func setReachesSides(_ reaches: Bool, behindIsland: Bool) {
+        guard reaches != reachesSides || behindIsland != self.behindIsland else { return }
+        reachesSides = reaches
+        self.behindIsland = behindIsland
+        setNeedsLayout()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        if reachesSides { setNeedsLayout() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        current?.frame = bounds
+        let sides = reachesSides ? (window?.safeAreaInsets ?? .zero) : .zero
+        let widens = behindIsland ? sides : .zero
+        current?.frame = CGRect(
+            x: -widens.left,
+            y: 0,
+            width: bounds.width + widens.left + widens.right,
+            height: bounds.height
+        )
+        let strips = behindIsland || current == nil ? .zero : sides
+        leadingStrip.frame = CGRect(x: -strips.left, y: 0, width: strips.left, height: bounds.height)
+        trailingStrip.frame = CGRect(x: bounds.width, y: 0, width: strips.right, height: bounds.height)
+        leadingStrip.isHidden = strips.left <= 0
+        trailingStrip.isHidden = strips.right <= 0
+        // The neighbours keep the host's width: the swipe moves the host by
+        // exactly one of them, so the next page lands where the current one is.
         let step = bounds.width + Self.pageGap
         previousPeek?.webView?.frame = bounds.offsetBy(dx: -step, dy: 0)
         nextPeek?.webView?.frame = bounds.offsetBy(dx: step, dy: 0)

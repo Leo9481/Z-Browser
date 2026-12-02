@@ -295,6 +295,21 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    AppearanceSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Appearance",
+                        systemImage: "paintbrush",
+                        scheme: scheme
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     PrivacySettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
@@ -760,6 +775,32 @@ private struct PagesSettingsPage: View {
         case 0: return String(localized: "Off")
         case 60: return String(localized: "1 hour")
         default: return String(localized: "\(minutes) minutes")
+        }
+    }
+}
+
+/// Appearance: how a page looks on screen.
+private struct AppearanceSettingsPage: View {
+    let scheme: ColorScheme
+    @AppStorage(SidewaysPageEdges.key) private var pageBehindIsland = SidewaysPageEdges.defaultBehindIsland
+
+    var body: some View {
+        SettingsSubpage(title: "Appearance", scheme: scheme) {
+            VStack(alignment: .leading, spacing: 6) {
+                SettingsToggleRow(
+                    title: "Page behind the Dynamic Island",
+                    systemImage: "iphone.landscape",
+                    scheme: scheme,
+                    subtitle: "Landscape only",
+                    isOn: $pageBehindIsland
+                )
+                .liftCard(scheme)
+
+                Text("Landscape only: with iPhone sideways, the page fills the whole screen. Turned off, it stops beside the Dynamic Island, and the strips at the sides take the page's own background. Upright, nothing changes.")
+                    .zenFont(12, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.5))
+                    .padding(.horizontal, 4)
+            }
         }
     }
 }
