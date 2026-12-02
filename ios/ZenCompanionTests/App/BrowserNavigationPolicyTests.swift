@@ -107,6 +107,7 @@ final class BrowserNavigationPolicyTests: XCTestCase {
         XCTAssertTrue(AppLinks.isTap(linkActivated: true, opensApps: false, sinceTouch: 100))
         XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: false, sinceTouch: 0.2))
         XCTAssertTrue(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 0.2))
+        XCTAssertTrue(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 3))
         XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: 10))
         XCTAssertFalse(AppLinks.isTap(linkActivated: false, opensApps: true, sinceTouch: -1))
     }
