@@ -51,10 +51,16 @@ enum AutofillBridge {
       ];
       var TEXT_TYPES = ['', 'text', 'email', 'tel'];
 
+      // A field the reader can see: not hidden by its style, and not pushed
+      // off the page, where a site could collect what was filled unseen.
       function visible(field) {
         if (field.disabled || field.readOnly || field.type === 'hidden') return false;
         var rect = field.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
+        if (rect.width <= 1 || rect.height <= 1) return false;
+        if (rect.right + window.scrollX <= 0 || rect.bottom + window.scrollY <= 0) return false;
+        var style = window.getComputedStyle(field);
+        if (style.visibility === 'hidden' || style.display === 'none' || parseFloat(style.opacity) < 0.1) return false;
+        return true;
       }
       function tokens(field) {
         return (field.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -225,6 +231,7 @@ enum AutofillBridge {
                     autofill.focusChanged(
                         login: body["login"] as? String,
                         contact: body["contact"] as? String,
+                        scheme: scheme,
                         host: host
                     )
                 case "submit":
@@ -271,9 +278,21 @@ final class PageAutofill {
     /// The host on screen now; a fill for another site is dropped.
     private var currentHost: String? { model?.webView?.url?.host?.lowercased() }
 
-    func focusChanged(login: String?, contact: String?, host: String) {
+    /// The page on screen, only when it is secure (https, or this device):
+    /// nothing is offered or filled on a page anyone on the network can read
+    /// or change.
+    private var securePage: (host: String, origin: String)? {
+        guard let url = model?.webView?.url, let host = url.host?.lowercased(),
+              WebAuthn.isSecure(scheme: url.scheme ?? "", host: host),
+              let origin = WebAuthn.origin(of: url) else { return nil }
+        return (host, origin)
+    }
+
+    func focusChanged(login: String?, contact: String?, scheme: String, host: String) {
         clearTask?.cancel()
-        let suggestion = suggestion(login: login, contact: contact, host: host)
+        let suggestion = WebAuthn.isSecure(scheme: scheme, host: host)
+            ? suggestion(login: login, contact: contact, host: host)
+            : nil
         if suggestion == nil {
             // Focus moving between two fields reports a blur first: wait a
             // moment so the bar doesn't flicker.
@@ -382,24 +401,26 @@ final class PageAutofill {
     // MARK: Filling
 
     private func fill(_ login: SavedLogin, host: String) async {
-        guard let site = BrowsingData.site(of: host), let current = currentHost,
-              BrowsingData.host(current, isIn: site), BrowsingData.host(login.host, isIn: site) else { return }
+        let scope = WebAuthn.credentialScope(forHost: host)
+        guard let page = securePage,
+              BrowsingData.host(page.host, isIn: scope), BrowsingData.host(login.host, isIn: scope) else { return }
         guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")) != nil,
-              currentHost == current,
+              securePage?.origin == page.origin,
               let password = LoginStore.shared.password(for: login) else { return }
-        await run(["login": ["username": login.username, "password": password]])
+        await run(["login": ["username": login.username, "password": password]], origin: page.origin)
     }
 
     private func fillUsername(_ saved: SavedUsername, host: String) async {
-        guard let site = BrowsingData.site(of: host), let current = currentHost,
-              BrowsingData.host(current, isIn: site), BrowsingData.host(saved.host, isIn: site) else { return }
+        let scope = WebAuthn.credentialScope(forHost: host)
+        guard let page = securePage,
+              BrowsingData.host(page.host, isIn: scope), BrowsingData.host(saved.host, isIn: scope) else { return }
         if CredentialSettings.shared.usernameAuth {
             guard await DeviceOwner.confirm(String(localized: "Fill your username for \(saved.site)")) != nil,
-                  currentHost == current else { return }
+                  securePage?.origin == page.origin else { return }
         }
-        await run(["login": ["username": saved.username]])
+        await run(["login": ["username": saved.username]], origin: page.origin)
         if CredentialSettings.shared.copySiteName {
-            copySearchTerm(UsernameStore.searchTerm(forHost: current))
+            copySearchTerm(UsernameStore.searchTerm(forHost: page.host))
         }
     }
 
@@ -412,18 +433,20 @@ final class PageAutofill {
     }
 
     private func fillContact(host: String) async {
-        guard currentHost == host.lowercased() else { return }
+        guard let page = securePage, page.host == host.lowercased() else { return }
         if CredentialSettings.shared.contactLocked {
             guard await DeviceOwner.confirm(String(localized: "Fill your contact info")) != nil,
-                  currentHost == host.lowercased() else { return }
+                  securePage?.origin == page.origin else { return }
         }
-        await run(["contact": ContactInfoStore.shared.info.fillValues()])
+        await run(["contact": ContactInfoStore.shared.info.fillValues()], origin: page.origin)
     }
 
-    private func run(_ data: [String: Any]) async {
+    /// Fills only if the page in the tab is still [origin] when the script
+    /// runs: a navigation in between gets nothing.
+    private func run(_ data: [String: Any], origin: String) async {
         _ = try? await webView?.callAsyncJavaScript(
-            "return window.__zbFill ? window.__zbFill(data) : 0;",
-            arguments: ["data": data],
+            "if (location.origin !== origin) return 0; return window.__zbFill ? window.__zbFill(data) : 0;",
+            arguments: ["data": data, "origin": origin],
             in: nil,
             contentWorld: AutofillBridge.world
         )

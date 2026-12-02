@@ -115,7 +115,8 @@ final class PasskeyStore {
         }
 
         var credentialID = Data(count: 16)
-        _ = credentialID.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        let random = credentialID.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard random == errSecSuccess else { throw PasskeyError.noPasscode }
         let passkey = Passkey(
             credentialID: credentialID,
             rpID: rpID.lowercased(),
@@ -126,10 +127,10 @@ final class PasskeyStore {
             createdAt: Date(),
             lastUsedAt: nil
         )
-        for old in passkeys(for: rpID) where old.userHandle == userHandle {
-            delete(old)
-        }
+        // The new one first: if it can't be saved, the old one stays.
+        let replaced = passkeys(for: rpID).filter { $0.userHandle == userHandle }
         try save(passkey, key: keyData)
+        for old in replaced { delete(old) }
         return (passkey, publicKey)
     }
 
@@ -151,9 +152,14 @@ final class PasskeyStore {
     /// Face ID or the passcode itself, showing [reason]; a Keychain key is
     /// read only after the same question.
     func sign(_ message: Data, with passkey: Passkey, reason: String) async throws -> Data {
-        guard let keyData = CredentialKeychain.get(service: Self.keyService, account: passkey.id) else {
+        // A Keychain key is read only once the owner has answered.
+        if passkey.storage == .keychain {
+            guard await DeviceOwner.confirm(reason) != nil else { throw PasskeyError.cancelled }
+        }
+        guard var keyData = CredentialKeychain.get(service: Self.keyService, account: passkey.id) else {
             throw PasskeyError.notFound
         }
+        defer { keyData.resetBytes(in: 0..<keyData.count) }
         let signature: Data
         switch passkey.storage {
         case .secureEnclave:
@@ -164,7 +170,6 @@ final class PasskeyStore {
                 return try key.signature(for: message).derRepresentation
             }.value
         case .keychain:
-            guard await DeviceOwner.confirm(reason) != nil else { throw PasskeyError.cancelled }
             let key = try P256.Signing.PrivateKey(rawRepresentation: keyData)
             signature = try key.signature(for: message).derRepresentation
         }
@@ -209,8 +214,21 @@ final class PasskeyStore {
         let existing = Set(passkeys.map(\.id))
         var restored = 0
         for item in items where item.passkey.storage == .keychain && !existing.contains(item.passkey.id) {
-            guard (try? P256.Signing.PrivateKey(rawRepresentation: item.privateKey)) != nil else { continue }
-            if (try? save(item.passkey, key: item.privateKey)) != nil { restored += 1 }
+            // A damaged entry is skipped: no site, no ID, or a key that doesn't read.
+            guard !item.passkey.rpID.isEmpty, !item.passkey.credentialID.isEmpty,
+                  (try? P256.Signing.PrivateKey(rawRepresentation: item.privateKey)) != nil else { continue }
+            let saved = item.passkey
+            let passkey = Passkey(
+                credentialID: saved.credentialID,
+                rpID: saved.rpID.lowercased(),
+                userHandle: saved.userHandle,
+                userName: saved.userName,
+                userDisplayName: saved.userDisplayName,
+                storage: saved.storage,
+                createdAt: saved.createdAt,
+                lastUsedAt: saved.lastUsedAt
+            )
+            if (try? save(passkey, key: item.privateKey)) != nil { restored += 1 }
         }
         return restored
     }

@@ -352,8 +352,10 @@ enum PasskeyBridge {
                 }
                 var topOrigin: String?
                 if !isMainFrame {
-                    // A frame of another site never gets an answer.
+                    // A frame of another site never gets an answer, nor one
+                    // inside a page that isn't secure itself.
                     guard let top, let topHost = top.host,
+                          WebAuthn.isSecure(scheme: top.scheme ?? "", host: topHost),
                           PasskeyRequest.isSameSite(frameHost: origin.host, topHost: topHost) else {
                         answer.send(PasskeyBridge.failure("NotAllowedError"))
                         return
@@ -477,12 +479,6 @@ final class PasskeyAuthenticator {
             return
         }
         let rpID = request.rpID
-        let excluded = request.ids("exclude")
-        if store.passkeys(for: rpID).contains(where: { excluded.contains($0.credentialID) }) {
-            model.showNotice(String(localized: "There\u{2019}s already a passkey for this account"), symbol: "key")
-            answer.send(PasskeyBridge.failure("InvalidStateError", "A passkey for this account already exists."))
-            return
-        }
         let userName = request.string("userName")
         let displayName = request.string("userDisplayName")
         let account = userName.isEmpty ? displayName : userName
@@ -512,6 +508,14 @@ final class PasskeyAuthenticator {
         let rpID = request.rpID
         guard await DeviceOwner.confirm(String(localized: "Save a passkey for \(rpID)")) != nil else {
             answer.send(PasskeyBridge.failure("NotAllowedError"))
+            return
+        }
+        // Only now, after the owner said yes: a page must not learn which of
+        // its accounts have a passkey here just by asking (WebAuthn §6.3.2).
+        let excluded = request.ids("exclude")
+        if store.passkeys(for: rpID).contains(where: { excluded.contains($0.credentialID) }) {
+            model.showNotice(String(localized: "There\u{2019}s already a passkey for this account"), symbol: "key")
+            answer.send(PasskeyBridge.failure("InvalidStateError", "A passkey for this account already exists."))
             return
         }
         do {
@@ -583,6 +587,8 @@ final class PasskeyAuthenticator {
     /// in the keyboard bar ("conditional mediation"). One per tab: a newer
     /// one replaces it.
     private struct Waiting {
+        /// The tab; gone when it closed.
+        weak var model: MiniBrowserModel?
         let request: PasskeyRequest
         let challenge: Data
         let candidates: [Passkey]
@@ -600,12 +606,25 @@ final class PasskeyAuthenticator {
         // The page that asked before is gone or asked again: its old request
         // ends unanswered, as it would in Safari.
         waiting[key]?.answer.send(PasskeyBridge.failure("AbortError", "The operation was aborted."))
-        waiting[key] = Waiting(request: request, challenge: challenge, candidates: candidates, answer: answer)
+        // Requests of closed tabs go too (and their pages' reply handlers).
+        for (other, entry) in waiting where entry.model == nil {
+            entry.answer.send(PasskeyBridge.failure("AbortError", "The operation was aborted."))
+            waiting[other] = nil
+        }
+        waiting[key] = Waiting(model: model, request: request, challenge: challenge, candidates: candidates, answer: answer)
+    }
+
+    /// The tab moved to another page: what the old one waited for ends.
+    func pageChanged(in model: MiniBrowserModel) {
+        let key = ObjectIdentifier(model)
+        guard let entry = waiting[key] else { return }
+        waiting[key] = nil
+        entry.answer.send(PasskeyBridge.failure("AbortError", "The operation was aborted."))
     }
 
     /// The passkeys a page of [host] is waiting for in this tab.
     func waitingPasskeys(model: MiniBrowserModel, host: String) -> [Passkey] {
-        guard let entry = waiting[ObjectIdentifier(model)],
+        guard let entry = waiting[ObjectIdentifier(model)], entry.model === model,
               entry.request.host.lowercased() == host.lowercased() else { return [] }
         return entry.candidates
     }
@@ -613,7 +632,7 @@ final class PasskeyAuthenticator {
     /// Signs in with [passkey], picked from the keyboard bar.
     func pick(_ passkey: Passkey, model: MiniBrowserModel, host: String) async {
         let key = ObjectIdentifier(model)
-        guard let entry = waiting[key], entry.request.host.lowercased() == host.lowercased(),
+        guard let entry = waiting[key], entry.model === model, entry.request.host.lowercased() == host.lowercased(),
               entry.candidates.contains(passkey), !busy else { return }
         waiting[key] = nil
         busy = true

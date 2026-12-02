@@ -114,9 +114,15 @@ enum WebAuthn {
 
     // MARK: Relying party
 
-    /// Hosting services where every customer gets a subdomain: one customer
-    /// must not reach the passkeys of another through the shared parent.
+    /// Hosting services where every customer gets a subdomain, and public
+    /// suffixes the country rule in `BrowsingData.site` misses: one owner
+    /// must not reach the passkeys, passwords or usernames of another
+    /// through the shared parent.
     static let sharedHostingSuffixes: Set<String> = [
+        "gouv.fr", "gob.mx", "gob.es", "gob.ar", "gob.pe", "gub.uy", "govt.nz", "gv.at",
+        "me.uk", "ltd.uk", "plc.uk", "nhs.uk", "police.uk", "sch.uk", "nic.in", "gov.in",
+        "myshopify.com", "googleapis.com", "github.dev", "codeberg.page", "readthedocs.io",
+        "pythonanywhere.com", "deno.dev", "railway.app", "web.core.windows.net",
         "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev",
         "herokuapp.com", "blogspot.com", "web.app", "firebaseapp.com", "appspot.com",
         "azurewebsites.net", "cloudfront.net", "glitch.me", "onrender.com", "fly.dev",
@@ -128,13 +134,28 @@ enum WebAuthn {
     /// counting shared hosting services as public.
     static func registrableDomain(of host: String) -> String? {
         let host = host.lowercased()
-        for suffix in sharedHostingSuffixes where host.hasSuffix("." + suffix) {
+        // The longest suffix wins (`web.core.windows.net` over a shorter one).
+        if let suffix = sharedHostingSuffixes.filter({ host.hasSuffix("." + $0) }).max(by: { $0.count < $1.count }) {
             let rest = host.dropLast(suffix.count + 1)
             guard let owner = rest.split(separator: ".").last else { return nil }
             return "\(owner).\(suffix)"
         }
         if sharedHostingSuffixes.contains(host) { return nil }
         return BrowsingData.site(of: host)
+    }
+
+    /// Where a saved password or username may be offered: the owner's
+    /// registrable domain, or the host alone when it is itself a shared
+    /// suffix (`github.io`).
+    static func credentialScope(forHost host: String) -> String {
+        let host = host.lowercased()
+        return registrableDomain(of: host) ?? host
+    }
+
+    /// The origin of the page at [url], as `location.origin` reports it.
+    static func origin(of url: URL?) -> String? {
+        guard let url, let scheme = url.scheme, let host = url.host, !host.isEmpty else { return nil }
+        return origin(scheme: scheme, host: host, port: url.port ?? 0)
     }
 
     /// The relying party a page may name (WebAuthn §5.1.3): the page's own
