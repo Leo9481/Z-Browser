@@ -27,6 +27,10 @@ final class PrivateSignIns {
     @ObservationIgnored private var seeding: [ObjectIdentifier: Task<Void, Never>] = [:]
     @ObservationIgnored private var seeded: Set<ObjectIdentifier> = []
     @ObservationIgnored private var saveTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
+    /// The sites each store speaks for: the ones seeded into it, and the one
+    /// turned on in its tab. A store opened before a site was chosen has none
+    /// of its cookies, so it must never overwrite (or erase) that site's copy.
+    @ObservationIgnored private var trackedSites: [ObjectIdentifier: Set<String>] = [:]
 
     private init() {
         sites = Set(UserDefaults.standard.stringArray(forKey: Self.sitesKey) ?? [])
@@ -43,7 +47,10 @@ final class PrivateSignIns {
         guard let site = BrowsingData.site(of: host) else { return }
         if on {
             sites.insert(site)
-            if let store { Task { await save(from: store) } }
+            if let store {
+                trackedSites[ObjectIdentifier(store), default: []].insert(site)
+                Task { await save(from: store) }
+            }
         } else {
             sites.remove(site)
             CredentialKeychain.delete(service: Self.service, account: site)
@@ -55,6 +62,7 @@ final class PrivateSignIns {
     func forgetAll() {
         CredentialKeychain.delete(service: Self.service)
         sites = []
+        trackedSites = [:]
         UserDefaults.standard.removeObject(forKey: Self.sitesKey)
     }
 
@@ -69,9 +77,11 @@ final class PrivateSignIns {
             seeded.insert(key)
             return
         }
+        let chosen = sites
+        trackedSites[key, default: []].formUnion(chosen)
         seeding[key] = Task { [weak self] in
             guard let self else { return }
-            for site in sites {
+            for site in chosen {
                 for cookie in Self.keptCookies(site: site) {
                     await store.httpCookieStore.setCookie(cookie)
                 }
@@ -113,10 +123,11 @@ final class PrivateSignIns {
         seeded.remove(key)
         seeding[key]?.cancel()
         seeding[key] = nil
+        trackedSites[key] = nil
     }
 
     private func save(from store: WKWebsiteDataStore) async {
-        let chosen = sites
+        let chosen = sites.intersection(trackedSites[ObjectIdentifier(store)] ?? [])
         guard !chosen.isEmpty else { return }
         let cookies = await store.httpCookieStore.allCookies()
         for site in chosen {

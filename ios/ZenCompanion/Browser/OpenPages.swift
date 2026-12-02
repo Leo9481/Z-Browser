@@ -934,7 +934,8 @@ final class OpenPagesStore: MiniBrowserPageHost {
     func addRestoredTabs(_ tabs: [(url: URL, title: String)], isPrivate: Bool) {
         let open = Set(allPages.compactMap(\.url))
         let stamp = now()
-        for tab in tabs where !open.contains(tab.url) {
+        // Web pages only: a backup file could name anything.
+        for tab in tabs where !open.contains(tab.url) && ["http", "https"].contains(tab.url.scheme?.lowercased() ?? "") {
             let model = makeModel(tab.url)
             model.restore(title: tab.title)
             // A restored private tab starts with empty website data.

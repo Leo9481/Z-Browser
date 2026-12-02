@@ -159,12 +159,20 @@ final class CosmeticEngine: @unchecked Sendable {
 
     private let queue = DispatchQueue(label: "io.github.leo9481.zenbrowser.cosmetic", qos: .userInitiated)
     private var engine: OpaquePointer?
+    /// Each load takes a number; an older build finishing after a newer one
+    /// is thrown away instead of replacing it.
+    private var requested = 0
+    private var installed = 0
 
     /// Replaces the engine with one built from `listText` (lists joined by
     /// newlines) and given `resources` (uBO's scriptlets, a JSON array). Built
     /// off the queue and swapped in at the end, so a page asking for its
     /// scriptlets never waits behind a rebuild.
     func load(trusted: String, _ listText: String, resources: String?) {
+        let generation = queue.sync { () -> Int in
+            requested += 1
+            return requested
+        }
         DispatchQueue.global(qos: .utility).async {
             let made = trusted.withCString { trustedText in
                 listText.withCString { zb_engine_new(trusted.isEmpty ? nil : trustedText, $0) }
@@ -175,8 +183,13 @@ final class CosmeticEngine: @unchecked Sendable {
                 if count < 0 { NSLog("Cosmetic engine: scriptlet resources unreadable") }
             }
             self.queue.async {
+                guard generation > self.installed else {
+                    zb_engine_free(built)
+                    return
+                }
                 if let old = self.engine { zb_engine_free(old) }
                 self.engine = built
+                self.installed = generation
             }
         }
     }

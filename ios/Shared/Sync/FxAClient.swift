@@ -399,6 +399,7 @@ private struct RSAKeyPair {
             var len = Int(bytes[i]); i += 1
             if len > 127 {
                 let count = len & 0x7F
+                guard count <= 4 else { throw SyncError.crypto("asn1") }
                 len = 0
                 for _ in 0..<count {
                     guard i < bytes.count else { throw SyncError.crypto("asn1") }
@@ -412,6 +413,7 @@ private struct RSAKeyPair {
                 guard let idx = bytes.firstIndex(of: 0x02) else { throw SyncError.crypto("no int") }
                 var i = idx + 1
                 let len = try skipLength(&i)
+                guard len >= 0, i + len <= bytes.count else { throw SyncError.crypto("asn1") }
                 let slice = Data(bytes[i..<(i + len)])
                 bytes = Array(bytes[(i + len)...])
                 var value = slice

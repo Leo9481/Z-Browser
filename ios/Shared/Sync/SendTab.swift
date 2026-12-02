@@ -108,6 +108,11 @@ actor SendTabService {
         SecItemAdd(entry as CFDictionary, nil)
     }
 
+    /// Signing out: this device's keys and record go with the account.
+    func clear() {
+        SecItemDelete(Self.keychain as CFDictionary)
+    }
+
     private func account() throws -> AccountSnapshot {
         guard let account = AccountStore.load(), !account.isDemo else { throw SendTabError.notSignedIn }
         return account

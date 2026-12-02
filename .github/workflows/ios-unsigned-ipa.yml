@@ -123,8 +123,16 @@ jobs:
         working-directory: go/zbwg
         run: |
           set -euo pipefail
-          # go.sum from the pinned versions in go.mod.
-          go mod tidy
+          # go.mod and go.sum are committed: a build whose modules differ
+          # from them (or that would need tidying) fails instead of
+          # quietly picking up something else.
+          go mod tidy -diff
+          go mod verify
+          if [ "$ROLE" = "tests" ]; then
+            # The bridge's own tests, on this Mac, before cross-compiling.
+            go vet ./...
+            go test ./...
+          fi
           export CGO_ENABLED=1 GOOS=ios GOARCH=arm64
           if [ "$ROLE" = "ipa" ]; then
             SDK="$(xcrun --sdk iphoneos --show-sdk-path)"

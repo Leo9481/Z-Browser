@@ -245,3 +245,85 @@ final class PrivateSignInsTests: XCTestCase {
         XCTAssertFalse(PrivateSignIns.cookie(cookie(".youtube.com"), isFor: "google.com"))
     }
 }
+
+/// Saved passwords and usernames stay with their owner: never offered to a
+/// neighbour on shared hosting or under a public suffix.
+final class CredentialScopeTests: XCTestCase {
+    private func offered(saved: String, on host: String) -> Bool {
+        WebAuthn.offers(savedHost: saved, onHost: host)
+    }
+
+    func testASiteSharesItsLoginsWithItsSubdomains() {
+        XCTAssertTrue(offered(saved: "accounts.google.com", on: "mail.google.com"))
+        XCTAssertTrue(offered(saved: "example.co.uk", on: "www.example.co.uk"))
+    }
+
+    func testNeighboursOnSharedHostingDontSeeEachOthersLogins() {
+        XCTAssertFalse(offered(saved: "alice.github.io", on: "bob.github.io"))
+        XCTAssertFalse(offered(saved: "alice.vercel.app", on: "bob.vercel.app"))
+        XCTAssertFalse(offered(saved: "a.gouv.fr", on: "b.gouv.fr"))
+        XCTAssertFalse(offered(saved: "shop-a.myshopify.com", on: "shop-b.myshopify.com"))
+        XCTAssertTrue(offered(saved: "alice.github.io", on: "alice.github.io"))
+        XCTAssertTrue(offered(saved: "www.alice.github.io", on: "alice.github.io"))
+    }
+
+    func testASharedSuffixItselfMatchesOnlyItself() {
+        XCTAssertTrue(offered(saved: "github.io", on: "github.io"))
+        XCTAssertFalse(offered(saved: "alice.github.io", on: "github.io"))
+        XCTAssertFalse(offered(saved: "github.io", on: "alice.github.io"))
+    }
+
+    func testTheLongestSharedSuffixWins() {
+        XCTAssertEqual(WebAuthn.registrableDomain(of: "a.b.web.core.windows.net"), "b.web.core.windows.net")
+    }
+
+    func testTheOriginOfAPageLeavesOutTheDefaultPort() {
+        XCTAssertEqual(WebAuthn.origin(of: URL(string: "https://Example.com/path?q=1")), "https://example.com")
+        XCTAssertEqual(WebAuthn.origin(of: URL(string: "https://example.com:8443/")), "https://example.com:8443")
+        XCTAssertEqual(WebAuthn.origin(of: URL(string: "http://example.com:80/")), "http://example.com")
+        XCTAssertNil(WebAuthn.origin(of: URL(string: "about:blank")))
+    }
+}
+
+/// The locked part of a backup: it opens with its password, and a damaged or
+/// crafted file is refused instead of crashing or keeping the phone busy.
+final class SealedVaultTests: XCTestCase {
+    private func sample() -> BackupVault {
+        var vault = BackupVault()
+        vault.tabs = [BackupFile.Tab(url: URL(string: "https://example.com/magic?token=1")!, title: "Example")]
+        return vault
+    }
+
+    func testAVaultOpensWithItsPassword() throws {
+        let sealed = try SealedVault.seal(sample(), password: "correct horse")
+        XCTAssertEqual(sealed.salt.count, 16)
+        let opened = try sealed.open(password: "correct horse")
+        XCTAssertEqual(opened.tabs, sample().tabs)
+    }
+
+    func testAWrongPasswordIsRefused() throws {
+        let sealed = try SealedVault.seal(sample(), password: "correct horse")
+        XCTAssertThrowsError(try sealed.open(password: "wrong horse"))
+    }
+
+    func testRoundsOutsideTheAcceptedRangeAreRefused() throws {
+        let sealed = try SealedVault.seal(sample(), password: "pw123456")
+        for rounds in [-1, 0, 1_000, 2_000_001, Int.max] {
+            var tampered = sealed
+            tampered.rounds = rounds
+            XCTAssertThrowsError(try tampered.open(password: "pw123456"), "rounds \(rounds)")
+        }
+    }
+
+    func testAShortSaltIsRefused() throws {
+        var sealed = try SealedVault.seal(sample(), password: "pw123456")
+        sealed.salt = Data()
+        XCTAssertThrowsError(try sealed.open(password: "pw123456"))
+    }
+
+    func testOnlyAccountKeysCountAsSensitive() {
+        XCTAssertTrue(BrowserBackup.isSensitive("signedInEmail"))
+        XCTAssertTrue(BrowserBackup.isSensitive("raindrop.accountName"))
+        XCTAssertFalse(BrowserBackup.isSensitive("browser.opensAppLinks"))
+    }
+}

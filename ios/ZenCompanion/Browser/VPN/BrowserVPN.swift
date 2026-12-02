@@ -81,6 +81,9 @@ final class BrowserVPN {
     private var port: Int?
     private var connectTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
+    /// The session `iconSession()` hands out, for the port it was made for
+    /// (nil: no tunnel, straight out). One is kept, not one per request.
+    private var iconSessionCache: (port: Int?, session: URLSession)?
     /// The server in use, so a failover starts with the one after it.
     private var currentIndex = 0
 
@@ -272,28 +275,32 @@ final class BrowserVPN {
     }
 
     /// Starts the tunnel and checks it carries traffic (a name looked up
-    /// through it). The proxy's port, or nil.
+    /// through it). The proxy's port, or nil. A cancelled attempt (the VPN
+    /// turned off, or another profile chosen) stops between checks instead
+    /// of finishing them.
     private nonisolated static func bringUp(_ config: String, user: String, pass: String) async -> Int? {
-        await Task.detached(priority: .userInitiated) { () -> Int? in
+        let port = await Task.detached(priority: .userInitiated) { () -> Int32 in
             let port = config.withCString { c in
                 user.withCString { u in pass.withCString { p in
                     zbwg_start(UnsafeMutablePointer(mutating: c), UnsafeMutablePointer(mutating: u), UnsafeMutablePointer(mutating: p))
                 } }
             }
-            guard port > 0 else {
-                if let error = zbwg_last_error() {
-                    NSLog("Browser VPN: %@", String(cString: error))
-                    zbwg_free(error)
-                }
-                return nil
+            if port <= 0, let error = zbwg_last_error() {
+                NSLog("Browser VPN: %@", String(cString: error))
+                zbwg_free(error)
             }
-            for _ in 0..<2 {
-                let answered = "www.apple.com".withCString { zbwg_check(UnsafeMutablePointer(mutating: $0), 5000) }
-                if answered == 1 { return Int(port) }
-            }
-            zbwg_stop()
-            return nil
+            return Int32(port)
         }.value
+        guard port > 0 else { return nil }
+        for _ in 0..<2 {
+            if Task.isCancelled { break }
+            let answered = await Task.detached(priority: .userInitiated) {
+                "www.apple.com".withCString { zbwg_check(UnsafeMutablePointer(mutating: $0), 5000) }
+            }.value
+            if answered == 1 { return Int(port) }
+        }
+        await Task.detached { zbwg_stop() }.value
+        return nil
     }
 
     /// Every 30 seconds: a server whose last handshake is older than three
@@ -306,9 +313,17 @@ final class BrowserVPN {
                 guard let self, !Task.isCancelled, case .connected = self.status else { return }
                 let age = await Task.detached { zbwg_last_handshake() }.value
                 if age < 0 || age > 180 {
+                    // Nothing new may pick up the dead tunnel's port while
+                    // the next server comes up.
+                    self.port = nil
                     self.applyProxy(port: nil)
                     let next = self.currentIndex + 1
-                    self.connectTask = Task { await self.connect(startingAt: next) }
+                    let previous = self.connectTask
+                    previous?.cancel()
+                    self.connectTask = Task {
+                        await previous?.value
+                        await self.connect(startingAt: next)
+                    }
                     return
                 }
             }
@@ -331,10 +346,14 @@ final class BrowserVPN {
     /// icon): through the tunnel while the VPN is on, nil while it is on but
     /// not connected, so nothing leaves without it.
     func iconSession() -> URLSession? {
+        if isEnabled, port == nil { return nil }
+        let wanted = isEnabled ? port : nil
+        if let cached = iconSessionCache, cached.port == wanted { return cached.session }
+        iconSessionCache?.session.finishTasksAndInvalidate()
+        iconSessionCache = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
-        if isEnabled {
-            guard let port else { return nil }
+        if isEnabled, let port {
             configuration.connectionProxyDictionary = [
                 kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
                 kCFStreamPropertySOCKSProxyPort as String: port,
@@ -343,7 +362,9 @@ final class BrowserVPN {
                 kCFStreamPropertySOCKSPassword as String: proxyPass,
             ]
         }
-        return URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration)
+        iconSessionCache = (wanted, session)
+        return session
     }
 
     private var stores: [WKWebsiteDataStore] {

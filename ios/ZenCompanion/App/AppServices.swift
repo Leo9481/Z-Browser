@@ -257,17 +257,14 @@ struct LiveSessionSigningOut: SessionSigningOut {
 
     @MainActor
     private static func endAccount() {
-        // Sign-in runs in its own ephemeral (nonPersistent) store, so its
-        // website data is emptied here: the next sign-in starts without the
-        // previous one's Mozilla login. The mini-browser's store is left alone:
-        // it belongs to this phone, not to the account, so its open pages,
+        // Sign-in runs in its own ephemeral (nonPersistent) store, which
+        // nothing outlives: the next sign-in starts without the previous
+        // one's Mozilla login. The mini-browser's store is left alone: it
+        // belongs to this phone, not to the account, so its open pages,
         // history, website data and site permissions all stay. Signing out
-        // removes the account: its stored credentials, its cached spaces and
-        // the icons loaded for them.
-        WKWebsiteDataStore.nonPersistent().removeData(
-            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
-            modifiedSince: Date.distantPast
-        ) {}
+        // removes the account: its stored credentials, its Send Tab keys,
+        // its cached spaces and the icons loaded for them.
+        Task { await SendTabService.shared.clear() }
         if let account = AccountStore.load(), !account.isDemo {
             let transport = AccountStore.transport
             Task.detached(priority: .utility) {

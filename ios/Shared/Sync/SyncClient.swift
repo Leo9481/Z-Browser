@@ -66,12 +66,16 @@ actor SyncClient {
     private static func fetchCollectionKeys(
         creds: TokenServerCreds,
         syncKeys: SyncCrypto.KeyBundle,
-        transport: SyncHTTPTransport
+        transport: SyncHTTPTransport,
+        allowBootstrap: Bool = true
     ) async throws -> (defaultBundle: SyncCrypto.KeyBundle, perCollection: [String: SyncCrypto.KeyBundle]) {
         let record = try await requestJSON(creds: creds, method: "GET", path: "/storage/crypto/keys", allowMissing: true, transport: transport)
         if record["payload"] == nil {
+            // Written once; still missing after that is the server's fault,
+            // not a reason to write (and ask) again forever.
+            guard allowBootstrap else { throw SyncError.crypto("crypto/keys missing after bootstrap") }
             try await bootstrapCryptoKeys(creds: creds, syncKeys: syncKeys, transport: transport)
-            return try await fetchCollectionKeys(creds: creds, syncKeys: syncKeys, transport: transport)
+            return try await fetchCollectionKeys(creds: creds, syncKeys: syncKeys, transport: transport, allowBootstrap: false)
         }
         guard let payload = record["payload"] as? String else { throw SyncError.crypto("crypto/keys") }
         let plain = try SyncCrypto.decryptBSO(payloadJSON: payload, keys: syncKeys)

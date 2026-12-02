@@ -82,12 +82,12 @@ final class LoginStore {
         .sorted { ($0.site, $0.host, $0.username) < ($1.site, $1.host, $1.username) }
     }
 
-    /// The logins offered on [host]: its whole site, the exact host first.
+    /// The logins offered on [host]: its owner's domain (never a neighbour
+    /// on shared hosting), the exact host first.
     func logins(forHost host: String) -> [SavedLogin] {
         let host = host.lowercased()
-        guard let site = BrowsingData.site(of: host) else { return [] }
         return logins
-            .filter { BrowsingData.host($0.host, isIn: site) }
+            .filter { WebAuthn.offers(savedHost: $0.host, onHost: host) }
             .sorted { ($0.host == host ? 0 : 1, $0.username) < ($1.host == host ? 0 : 1, $1.username) }
     }
 

@@ -982,9 +982,11 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         if let scheme = webView.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             MainActor.assumeIsolated { model?.popupOpenerHost = nil }
         }
-        // A new document has no player in fullscreen.
+        // A new document has no player in fullscreen, and no passkey request
+        // of the old one waiting in the keyboard bar.
         MainActor.assumeIsolated {
             if model?.videoFullscreen == true { model?.videoFullscreen = false }
+            if let model { PasskeyAuthenticator.shared.pageChanged(in: model) }
         }
         // A committed document is on screen: the chrome starts over for it,
         // even when it is the previous page coming back. Every commit counts

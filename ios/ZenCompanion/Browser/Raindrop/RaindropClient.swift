@@ -29,9 +29,11 @@ enum RaindropError: LocalizedError {
     case badToken
     case server(Int, String)
     case rateLimited
+    case notKept
 
     var errorDescription: String? {
         switch self {
+        case .notKept: return String(localized: "Couldn\u{2019}t keep the token on this iPhone. Try again.")
         case .noToken: return String(localized: "Add your Raindrop test token in Settings → Raindrop.")
         case .badToken: return String(localized: "Raindrop didn't accept the token. Check it in Settings → Raindrop.")
         case .server(let status, let message): return String(localized: "Raindrop: \(message) (HTTP \(status))")
@@ -54,9 +56,12 @@ enum RaindropAPI {
         token: String? = nil
     ) async throws -> [String: Any] {
         guard let token = token ?? RaindropToken.load() else { throw RaindropError.noToken }
-        var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        guard var components = URLComponents(url: base.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
+            throw URLError(.badURL)
+        }
         if !query.isEmpty { components.queryItems = query }
-        var request = URLRequest(url: components.url!)
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 15
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -130,7 +135,7 @@ enum RaindropAPI {
 
     private static func raindrop(from item: [String: Any]) -> Raindrop? {
         guard let id = (item["_id"] as? NSNumber)?.intValue,
-              let link = (item["link"] as? String).flatMap(URL.init(string:))
+              let link = (item["link"] as? String).flatMap(URL.init(string:)).flatMap(SharedLink.httpURL(from:))
         else { return nil }
         return Raindrop(
             id: id,
@@ -189,16 +194,18 @@ enum RaindropToken {
         return token
     }
 
-    static func save(_ token: String) {
+    /// False when the Keychain wouldn't keep it.
+    @discardableResult
+    static func save(_ token: String) -> Bool {
         let data = Data(token.utf8)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         ]
-        if SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecSuccess { return }
+        if SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecSuccess { return true }
         var entry = query
         entry.merge(attributes) { $1 }
-        SecItemAdd(entry as CFDictionary, nil)
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
     }
 
     static func delete() {
@@ -236,7 +243,7 @@ final class RaindropSettings {
     func connect(token: String) async throws {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = try await RaindropAPI.userName(token: trimmed)
-        RaindropToken.save(trimmed)
+        guard RaindropToken.save(trimmed) else { throw RaindropError.notKept }
         accountName = name
         UserDefaults.standard.set(name, forKey: "raindrop.accountName")
         isConnected = true
@@ -288,16 +295,24 @@ struct RaindropCollectionMenu: View {
     /// nil for the top level.
     var parentID: Int? = nil
     let collections: [RaindropCollection]
+    /// The collections above this level: one listed under itself (or under
+    /// its own child) shows once instead of nesting forever.
+    var above: Set<Int> = []
     let choose: (Int) -> Void
 
     var body: some View {
-        ForEach(collections.filter { $0.parentID == parentID }) { collection in
-            if collections.contains(where: { $0.parentID == collection.id }) {
+        ForEach(collections.filter { $0.parentID == parentID && !above.contains($0.id) }) { collection in
+            if collections.contains(where: { $0.parentID == collection.id && !above.contains($0.id) && $0.id != collection.id }) {
                 Menu(collection.title) {
                     Button("Save here", systemImage: "tray.and.arrow.down") { choose(collection.id) }
                     Divider()
                     // A view inside its own body: erased, so its type can refer to itself.
-                    AnyView(RaindropCollectionMenu(parentID: collection.id, collections: collections, choose: choose))
+                    AnyView(RaindropCollectionMenu(
+                        parentID: collection.id,
+                        collections: collections,
+                        above: above.union([collection.id]),
+                        choose: choose
+                    ))
                 }
             } else {
                 Button(collection.title) { choose(collection.id) }
