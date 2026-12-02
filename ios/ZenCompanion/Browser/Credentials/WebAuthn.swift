@@ -144,12 +144,16 @@ enum WebAuthn {
         return BrowsingData.site(of: host)
     }
 
-    /// Where a saved password or username may be offered: the owner's
-    /// registrable domain, or the host alone when it is itself a shared
-    /// suffix (`github.io`).
-    static func credentialScope(forHost host: String) -> String {
+    /// Whether a password or username saved on [savedHost] may be offered
+    /// on a page of [host]: anywhere in the page owner's registrable domain,
+    /// and on a page that is itself a shared suffix (`github.io`) only when
+    /// saved on that very host.
+    static func offers(savedHost: String, onHost host: String) -> Bool {
         let host = host.lowercased()
-        return registrableDomain(of: host) ?? host
+        let saved = savedHost.lowercased()
+        guard !host.isEmpty else { return false }
+        guard let owner = registrableDomain(of: host) else { return saved == host }
+        return BrowsingData.host(saved, isIn: owner)
     }
 
     /// The origin of the page at [url], as `location.origin` reports it.

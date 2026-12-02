@@ -86,10 +86,8 @@ final class LoginStore {
     /// on shared hosting), the exact host first.
     func logins(forHost host: String) -> [SavedLogin] {
         let host = host.lowercased()
-        guard !host.isEmpty else { return [] }
-        let scope = WebAuthn.credentialScope(forHost: host)
         return logins
-            .filter { BrowsingData.host($0.host, isIn: scope) }
+            .filter { WebAuthn.offers(savedHost: $0.host, onHost: host) }
             .sorted { ($0.host == host ? 0 : 1, $0.username) < ($1.host == host ? 0 : 1, $1.username) }
     }
 

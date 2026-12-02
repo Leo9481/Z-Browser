@@ -43,10 +43,8 @@ final class UsernameStore {
     /// neighbour on shared hosting), the exact host first.
     func usernames(forHost host: String) -> [SavedUsername] {
         let host = host.lowercased()
-        guard !host.isEmpty else { return [] }
-        let scope = WebAuthn.credentialScope(forHost: host)
         return usernames
-            .filter { BrowsingData.host($0.host, isIn: scope) }
+            .filter { WebAuthn.offers(savedHost: $0.host, onHost: host) }
             .sorted { ($0.host == host ? 0 : 1, $0.username) < ($1.host == host ? 0 : 1, $1.username) }
     }
 

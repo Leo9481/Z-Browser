@@ -401,9 +401,9 @@ final class PageAutofill {
     // MARK: Filling
 
     private func fill(_ login: SavedLogin, host: String) async {
-        let scope = WebAuthn.credentialScope(forHost: host)
         guard let page = securePage,
-              BrowsingData.host(page.host, isIn: scope), BrowsingData.host(login.host, isIn: scope) else { return }
+              WebAuthn.offers(savedHost: page.host, onHost: host),
+              WebAuthn.offers(savedHost: login.host, onHost: page.host) else { return }
         guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")) != nil,
               securePage?.origin == page.origin,
               let password = LoginStore.shared.password(for: login) else { return }
@@ -411,9 +411,9 @@ final class PageAutofill {
     }
 
     private func fillUsername(_ saved: SavedUsername, host: String) async {
-        let scope = WebAuthn.credentialScope(forHost: host)
         guard let page = securePage,
-              BrowsingData.host(page.host, isIn: scope), BrowsingData.host(saved.host, isIn: scope) else { return }
+              WebAuthn.offers(savedHost: page.host, onHost: host),
+              WebAuthn.offers(savedHost: saved.host, onHost: page.host) else { return }
         if CredentialSettings.shared.usernameAuth {
             guard await DeviceOwner.confirm(String(localized: "Fill your username for \(saved.site)")) != nil,
                   securePage?.origin == page.origin else { return }

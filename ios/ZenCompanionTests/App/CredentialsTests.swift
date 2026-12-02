@@ -250,7 +250,7 @@ final class PrivateSignInsTests: XCTestCase {
 /// neighbour on shared hosting or under a public suffix.
 final class CredentialScopeTests: XCTestCase {
     private func offered(saved: String, on host: String) -> Bool {
-        BrowsingData.host(saved, isIn: WebAuthn.credentialScope(forHost: host))
+        WebAuthn.offers(savedHost: saved, onHost: host)
     }
 
     func testASiteSharesItsLoginsWithItsSubdomains() {
@@ -268,8 +268,9 @@ final class CredentialScopeTests: XCTestCase {
     }
 
     func testASharedSuffixItselfMatchesOnlyItself() {
-        XCTAssertEqual(WebAuthn.credentialScope(forHost: "github.io"), "github.io")
+        XCTAssertTrue(offered(saved: "github.io", on: "github.io"))
         XCTAssertFalse(offered(saved: "alice.github.io", on: "github.io"))
+        XCTAssertFalse(offered(saved: "github.io", on: "alice.github.io"))
     }
 
     func testTheLongestSharedSuffixWins() {
