@@ -212,6 +212,9 @@ struct MiniBrowserChrome<NavBar: View>: View {
         .overlay(alignment: .bottomTrailing) {
             if !addressEditing, sideways {
                 overviewColumn
+                    // As far past the margin as the Essentials column on
+                    // the other side.
+                    .offset(x: SidewaysLayout.edgeReach)
                     .opacity(overviewShown ? 1 : 0)
                     .allowsHitTesting(overviewShown)
                     .accessibilityHidden(!overviewShown)

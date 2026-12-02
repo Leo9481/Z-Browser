@@ -408,6 +408,10 @@ final class MiniBrowserModel {
     var canGoBack: Bool = false
     var canGoForward: Bool = false
     var themeColor: Color?
+    /// The page's own background, as WebKit paints it past the page's
+    /// edges. Sideways it fills the strips beside the page, as in Safari.
+    private(set) var edgeColor: Color?
+    @ObservationIgnored private var edgeUIColor: UIColor?
     /// The page has the camera (a call, say).
     var isUsingCamera = false {
         didSet { if !isUsingCamera { BackFlash.shared.cameraStopped(for: self) } }
@@ -1798,6 +1802,14 @@ final class MiniBrowserModel {
         guard themeColor != color else { return }
         themeColor = color
         updateRefreshTint()
+    }
+
+    /// WebKit's colour for what lies past the page's edges: the page's own
+    /// background. Read from the web view, so it needs no script.
+    func setEdgeColor(_ color: UIColor?) {
+        guard edgeUIColor != color else { return }
+        edgeUIColor = color
+        edgeColor = color.map { Color(uiColor: $0) }
     }
 
     private func updateRefreshTint() {

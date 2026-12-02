@@ -200,6 +200,21 @@ struct PageGridGeometry: Equatable {
         return first...max(first, high)
     }
 
+    /// The same grid with another number of cards.
+    func with(count: Int) -> PageGridGeometry {
+        PageGridGeometry(
+            screen: screen,
+            count: count,
+            topInset: topInset,
+            bottomClearance: bottomClearance,
+            essentialsHeight: essentialsHeight,
+            fold: fold,
+            leadingInset: leadingInset,
+            trailingInset: trailingInset,
+            fixedColumns: fixedColumns
+        )
+    }
+
     /// Whether a card is on screen, or a row away from it.
     func isNear(index: Int, scroll: CGFloat) -> Bool {
         let card = frame(index: index, scroll: scroll)
@@ -218,6 +233,10 @@ enum SidewaysLayout {
     static let barMaxWidth: CGFloat = 440
     /// Cards across, between the two columns.
     static let columns = 3
+    /// How far both columns reach past the usual margin, into the room
+    /// beside the Dynamic Island (and the same on the other side), so the
+    /// gap between the island and the column is half what it was.
+    static let edgeReach: CGFloat = 12
 
     /// Wider than tall by a clear margin, on a phone: an open iPhone Duo is
     /// nearly square either way, and keeps its own layout.
@@ -228,6 +247,17 @@ enum SidewaysLayout {
     /// The Essentials column: one tile wide, the tile as wide as upright.
     static func essentialsWidth(screen: CGSize) -> CGFloat {
         EssentialsLayout.tileWidth(width: min(screen.width, screen.height)) + EssentialsLayout.padding * 2
+    }
+
+    /// The Essentials column's right edge, in the overview's coordinates.
+    static func essentialsMaxX(screen: CGSize) -> CGFloat {
+        PageGridGeometry.sideInset - edgeReach + essentialsWidth(screen: screen)
+    }
+
+    /// The height the Essentials column may take: the screen's, less the
+    /// same margin above and below it.
+    static func essentialsColumnHeight(screen: CGSize) -> CGFloat {
+        screen.height - PageGridGeometry.topGap * 2
     }
 }
 
@@ -257,8 +287,9 @@ extension PageGridGeometry {
             count: count,
             topInset: topInset,
             bottomClearance: bottomClearance,
-            leadingInset: essentialsShown ? SidewaysLayout.essentialsWidth(screen: screen) + gutter : 0,
-            trailingInset: SidewaysLayout.controlsWidth + gutter,
+            leadingInset: (essentialsShown ? SidewaysLayout.essentialsWidth(screen: screen) + gutter : 0)
+                - SidewaysLayout.edgeReach,
+            trailingInset: SidewaysLayout.controlsWidth + gutter - SidewaysLayout.edgeReach,
             fixedColumns: SidewaysLayout.columns
         )
     }
@@ -544,14 +575,14 @@ struct OpenPagesOverview: View {
                     EssentialsPanel(
                         pages: pages,
                         width: proxy.size.width,
-                        // Sideways a column on the left, as tall as the
-                        // screen leaves, clear of the home indicator.
-                        columnHeight: sideways ? proxy.size.height - top - bottomClearance - 12 : nil,
+                        // Sideways a column on the left, centred top to
+                        // bottom with the same margin above and below.
+                        columnHeight: sideways ? SidewaysLayout.essentialsColumnHeight(screen: proxy.size) : nil,
                         tileWidth: EssentialsLayout.tileWidth(width: min(proxy.size.width, proxy.size.height)),
                         onOpen: onOpenEssential
                     )
-                    .padding(.top, top)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: sideways ? .topLeading : .top)
+                    .padding(.top, sideways ? 0 : top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: sideways ? .leading : .top)
                         .opacity(Double(reveal) * (expandingCardID == nil ? 1 : Double(max(0, 1 - expansion * 3))))
                         .allowsHitTesting(reveal > 0.99 && expandingCardID == nil)
                 }
@@ -730,7 +761,10 @@ struct OpenPagesOverview: View {
         // leaves the grid where it is. It stays put while the grid scrolls.
         if essentialsShown {
             let top = EssentialsLayout.top(topInset: topInset)
-            if (top...(top + EssentialsLayout.barHeight)).contains(value.startLocation.y) {
+            let onPanel = SidewaysLayout.applies(to: grid.screen)
+                ? value.startLocation.x < SidewaysLayout.essentialsMaxX(screen: grid.screen)
+                : (top...(top + EssentialsLayout.barHeight)).contains(value.startLocation.y)
+            if onPanel {
                 dragAxis = .ignored
                 return
             }
@@ -784,14 +818,9 @@ struct OpenPagesOverview: View {
             { position.offset },
             { position.offset = $0 },
             {
-                let now = PageGridGeometry(
-                    screen: grid.screen,
-                    count: pages.pages.filter { $0.id != excluded }.count,
-                    topInset: grid.topInset,
-                    bottomClearance: grid.bottomClearance,
-                    essentialsHeight: grid.essentialsHeight,
-                    fold: grid.fold
-                )
+                // The same grid with today's count: sideways it keeps its
+                // three columns, or the grid stopped short of its last row.
+                let now = grid.with(count: pages.pages.filter { $0.id != excluded }.count)
                 return 0...now.maxScroll
             }
         )

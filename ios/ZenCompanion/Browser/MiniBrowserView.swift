@@ -230,6 +230,16 @@ struct MiniBrowserView: View {
     /// the failed load leaves the previous page's color behind.
     private var sheetBackground: Color { pageColor(of: model) }
 
+    /// Behind everything. Sideways it shows in the strips beside the page,
+    /// which take the page's own background there, as in Safari, rather
+    /// than the colour at its top edge.
+    private var sideBackground: Color {
+        guard sideways, !showOverview, model.pageError == nil, let edge = model.edgeColor else {
+            return sheetBackground
+        }
+        return edge
+    }
+
     private func pageColor(of page: MiniBrowserModel) -> Color {
         if page.pageError != nil { return Palette.background(pageScheme(page)) }
         return page.themeColor ?? Palette.background(pageScheme(page))
@@ -557,7 +567,7 @@ struct MiniBrowserView: View {
             }
             .background {
                 ZStack {
-                    sheetBackground
+                    sideBackground
                     // The status bar goes dark with the private page's cover.
                     if Self.coversPrivatePagesInFlight, model.isPrivate, pageFloats || privateCoverHolds {
                         Palette.background(.dark).opacity(privateCoverFade)

@@ -223,7 +223,7 @@ struct EssentialsPanel: View {
         }
         .padding(EssentialsLayout.padding)
         .background { panelBackground }
-        .padding(.leading, PageGridGeometry.sideInset)
+        .padding(.leading, PageGridGeometry.sideInset - SidewaysLayout.edgeReach)
         .onChange(of: columns.count) { _, count in
             if let row = shownRow, row >= count { shownRow = max(0, count - 1) }
         }
