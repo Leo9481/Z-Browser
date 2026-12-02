@@ -173,6 +173,7 @@ final class PageHostView: UIView {
     ) {
         let wanted = [current, previous?.webView, next?.webView].compactMap { $0 }
         for view in subviews where view is WKWebView && !wanted.contains(where: { $0 === view }) {
+            (view as? MiniBrowserWebView)?.setSideInsets(left: 0, right: 0)
             view.removeFromSuperview()
         }
         for view in wanted where view.superview !== self {
@@ -252,7 +253,8 @@ final class PageHostView: UIView {
     }
 
     /// Sideways: the web view reaches out to the screen's edges, past the
-    /// safe area the host stays inside, so the page fills the whole width.
+    /// safe area the host stays inside; the web view is told those strips
+    /// are covered, so the page's content stays clear of them.
     func setReachesSides(_ reaches: Bool) {
         guard reaches != reachesSides else { return }
         reachesSides = reaches
@@ -274,11 +276,14 @@ final class PageHostView: UIView {
             height: bounds.height
         )
         current?.frame = page
+        (current as? MiniBrowserWebView)?.setSideInsets(left: sides.left, right: sides.right)
         // The neighbours keep the host's width: the swipe moves the host by
         // exactly one of them, so the next page lands where the current one is.
         let step = bounds.width + Self.pageGap
-        previousPeek?.webView?.frame = bounds.offsetBy(dx: -step, dy: 0)
-        nextPeek?.webView?.frame = bounds.offsetBy(dx: step, dy: 0)
+        for (peek, dx) in [(previousPeek, -step), (nextPeek, step)] {
+            peek?.webView?.frame = bounds.offsetBy(dx: dx, dy: 0)
+            (peek?.webView as? MiniBrowserWebView)?.setSideInsets(left: 0, right: 0)
+        }
         let screen = Self.screen(bounds, overflow: topOverflow)
         currentBacking.frame = Self.screen(bounds, overflow: currentTopOverflow)
         previousBacking.frame = screen.offsetBy(dx: -step, dy: 0)

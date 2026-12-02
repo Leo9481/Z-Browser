@@ -191,6 +191,21 @@ final class MiniBrowserWebView: WKWebView {
         }
     }
 
+    /// Sideways the web view reaches past the Dynamic Island to the screen's
+    /// edges (see `PageHostView`). These strips are covered the way the bar
+    /// is, so WebKit keeps the page's content clear of them and extends the
+    /// page's own background into them, as Safari does.
+    func setSideInsets(left: CGFloat, right: CGFloat) {
+        guard #available(iOS 26.0, *) else { return }
+        let left = max(0, left.rounded())
+        let right = max(0, right.rounded())
+        var insets = obscuredContentInsets
+        guard abs(insets.left - left) > 0.5 || abs(insets.right - right) > 0.5 else { return }
+        insets.left = left
+        insets.right = right
+        obscuredContentInsets = insets
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         configureScrollEdgeEffects()
