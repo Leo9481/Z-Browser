@@ -25,21 +25,17 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "2.2",
-        title: "Z-Browser 2.2",
-        subtitle: "Your own passkeys, and pages that keep going.",
+        version: "2.2.1",
+        title: "Z-Browser 2.2.1",
+        subtitle: "Turn it sideways, and let pages open their apps.",
         heroImage: "WhatsNewHero",
         heroAccessibilityLabel: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions",
         featuresHeading: "NEW IN THIS VERSION",
         items: [
-            WhatsNewItem(id: "passkeys", title: "Passkeys and passwords"),
-            WhatsNewItem(id: "private-sign-ins", title: "Stay signed in"),
-            WhatsNewItem(id: "background-playback", title: "Background playback"),
-            WhatsNewItem(id: "keep-pages-open", title: "Pages stay open"),
-            WhatsNewItem(id: "ring-light", title: "Ring light"),
-            WhatsNewItem(id: "back-flash", title: "Back flash"),
-            WhatsNewItem(id: "forget-in-history", title: "Forget in history"),
-            WhatsNewItem(id: "more", title: "and more")
+            WhatsNewItem(id: "landscape", title: "Landscape browsing"),
+            WhatsNewItem(id: "sideways-overview", title: "Sideways tab overview"),
+            WhatsNewItem(id: "edge-to-edge", title: "Edge-to-edge pages"),
+            WhatsNewItem(id: "open-in-apps", title: "Open links in apps")
         ]
     )
 }

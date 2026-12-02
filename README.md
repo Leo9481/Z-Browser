@@ -18,7 +18,7 @@ This part comes from Z-Sync and works the same: Z-Browser syncs your **spaces, t
 
 ### Essentials and the tab overview
 
-The tab overview has Safari-size cards you can drag to rearrange, with separate Private and normal sections. Above them sits the **Essentials** bar: the browser's own pinned sites, separate from Zen's. Tap a tile to open its page, use ⟳ to put it back to its saved address, and they all reset when you quit the app. Up to 20 fit, four to a row on iPhone and more on iPad, paging row by row.
+The tab overview has Safari-size cards you can drag to rearrange, with separate Private and normal sections. Above them sits the **Essentials** bar: the browser's own pinned sites, separate from Zen's. Tap a tile to open its page, use ⟳ to put it back to its saved address, and they all reset when you quit the app. Up to 20 fit, four to a row on iPhone and more on iPad, paging row by row. Turn the iPhone sideways and the Essentials become a column on the left that pages up and down, with the buttons in a column on the right and the cards three across between them.
 
 <img src=".github/assets/z-browser/essentials.webp" alt="Tab overview with the Essentials bar above two tab cards" width="300">
 
@@ -34,6 +34,7 @@ The ☰ button in the address bar opens everything for the current page:
 - **Translate page**, **Dark mode for websites** (with a per-site switch), **Copy Link**, **Reader**, **Request Desktop Site** and **Page Zoom**.
 - **Browsing History**, **Downloads** and **Add to Home Screen**.
 - **Site Settings** for this site's blocking switches, and the **VPN** profile switch.
+- **Open links in apps**: off by default, so pages never open apps. On, tapping a link or a button opens the app that claims it, as in Safari.
 - **Ring light** and **Back flash** for the camera, **Forget in history** for the site on screen, and in private tabs **Stay signed in**.
 - The row at the bottom: **Find** on the page, **Share**, **Open** in another browser, **Send** to your computer, and **Pin** to Essentials.
 
@@ -50,7 +51,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 **Privacy and blocking**
 - **Browser-only VPN.** Only the browser's traffic goes through your WireGuard servers (Proton VPN configs, added from Files, the clipboard or a QR code). The rest of the phone stays on your normal connection. Servers are grouped in profiles, each with automatic fallbacks, and you switch profiles from the page menu. If no server answers, the VPN turns off and tells you, instead of letting traffic out unprotected.
 - **uBlock Origin-grade ad blocking on WebKit.** It uses uBlock Origin's own lists, EasyList, EasyPrivacy, Peter Lowe's and HaGeZi's lists, all converted to WebKit content rules. Hiding rules and uBO's scriptlets run through [Brave's adblock-rust](https://github.com/brave/adblock-rust). The lists update daily in the background.
-- **Popup and redirect blocking.** It blocks windows and redirects that a page opens without a tap, ad popups matched by the lists, and app links that would open another app without asking. Those ask first, in a small notice that's easy to ignore.
+- **Popup and redirect blocking.** It blocks windows and redirects that a page opens without a tap, ad popups matched by the lists, and app links that would open another app without asking. Those ask first, in a small notice that's easy to ignore. If you'd rather have links and store buttons open their apps, turn on ☰ › **Open links in apps**: only your own taps open an app, and ads the lists catch stay blocked.
 - **Per-site switches** for ads, trackers and cookie banners, and a count of what was blocked on the page.
 - **Private tabs** with their own section, separate website data for each tab, and an optional Face ID lock. **Stay signed in** (☰ in a private tab) keeps one site's sign-in for later private tabs, and only that. It stays on the phone, never in a backup, and **Settings › Browsing data › Forget private sign-ins** removes all of them.
 - **Its own passkeys and passwords.** Sideloaded browsers can't use the passkeys and password suggestions in Apple Passwords, because iOS keeps them for apps Apple has granted a special entitlement. So Z-Browser keeps its own.
@@ -69,6 +70,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Essentials:** the browser's own pinned sites, in a bar at the top of the tab overview. A tile opens its page, ⟳ puts it back to its saved address, and they reset when the app quits. Up to 20, paging row by row.
 - **Safari-style tab overview** that you can rearrange by dragging, with live animations that follow the display's refresh rate.
 - **Add to Home Screen** as a fullscreen web app, without Apple's browser entitlement, through a Web Clip profile.
+- **Landscape on iPhone.** The browser and the tab overview turn with the phone; the spaces sidebar stays upright. Sideways, a page runs edge to edge, behind the Dynamic Island. Turn off **Settings › Browser › Appearance › Page behind the Dynamic Island** to keep it clear of the island, with the strips beside it in the page's own colour, as in Safari.
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
 - **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. This is built from Apple's iOS 27.1 layout APIs but hasn't been tried on a real iPhone Duo: there was no device to test it on, so how it behaves around the fold is untested. The rest of the app runs the same on any iPhone.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.

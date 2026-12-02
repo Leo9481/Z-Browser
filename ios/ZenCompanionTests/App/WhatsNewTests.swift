@@ -7,7 +7,7 @@ import XCTest
 final class WhatsNewTests: XCTestCase {
     private func makeStore(
         _ preferences: FakePreferences = FakePreferences(),
-        version: String = "2.2",
+        version: String = "2.2.1",
         release: WhatsNewRelease = .latest
     ) -> WhatsNewStore {
         WhatsNewStore(preferences: preferences, currentVersion: version, release: release)
@@ -15,8 +15,8 @@ final class WhatsNewTests: XCTestCase {
 
     // MARK: - Once per release
 
-    func testReleaseTargetsVersion22() {
-        XCTAssertEqual(WhatsNewRelease.latest.version, "2.2")
+    func testReleaseTargetsVersion221() {
+        XCTAssertEqual(WhatsNewRelease.latest.version, "2.2.1")
     }
 
     func testPresentsOnceForTheReleaseVersion() {
@@ -35,16 +35,16 @@ final class WhatsNewTests: XCTestCase {
 
     func testFreshInstallOfTheReleaseSkipsTheNotes() {
         let preferences = FakePreferences()
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
 
-        XCTAssertEqual(preferences.string(PreferenceKeys.firstLaunchVersion, scope: .standard), "2.2")
+        XCTAssertEqual(preferences.string(PreferenceKeys.firstLaunchVersion, scope: .standard), "2.2.1")
         XCTAssertFalse(makeStore(preferences).shouldPresent)
     }
 
     func testUpdateFromAnEarlierVersionShowsTheNotes() {
         let preferences = FakePreferences()
         preferences.setString("1.5", PreferenceKeys.whatsNewShownVersion, scope: .standard)
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
 
         XCTAssertEqual(
             preferences.string(PreferenceKeys.firstLaunchVersion, scope: .standard),
@@ -56,28 +56,28 @@ final class WhatsNewTests: XCTestCase {
     func testAppGroupFootprintOrStoredAccountCountsAsEarlierUse() {
         let fromCache = FakePreferences()
         fromCache.setString("space-1", PreferenceKeys.lastSpaceId, scope: .appGroup)
-        WhatsNewStore.recordFirstLaunch(preferences: fromCache, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: fromCache, currentVersion: "2.2.1", hasAccount: { false })
         XCTAssertTrue(makeStore(fromCache).shouldPresent)
 
         let fromAccount = FakePreferences()
-        WhatsNewStore.recordFirstLaunch(preferences: fromAccount, currentVersion: "2.2", hasAccount: { true })
+        WhatsNewStore.recordFirstLaunch(preferences: fromAccount, currentVersion: "2.2.1", hasAccount: { true })
         XCTAssertTrue(makeStore(fromAccount).shouldPresent)
     }
 
     func testFirstLaunchIsRecordedOnlyOnce() {
         let preferences = FakePreferences()
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
         // Later launches write preferences of their own; that is not an update.
         preferences.setBool(true, PreferenceKeys.didShowShareExtensionTip, scope: .standard)
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { true })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { true })
 
-        XCTAssertEqual(preferences.string(PreferenceKeys.firstLaunchVersion, scope: .standard), "2.2")
+        XCTAssertEqual(preferences.string(PreferenceKeys.firstLaunchVersion, scope: .standard), "2.2.1")
         XCTAssertFalse(makeStore(preferences).shouldPresent)
     }
 
     func testReaderWhoStartedOnTheReleaseGetsTheNextOne() {
         let preferences = FakePreferences()
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
         let nextRelease = WhatsNewRelease(
             version: "2.3",
             title: WhatsNewRelease.latest.title,
@@ -92,15 +92,15 @@ final class WhatsNewTests: XCTestCase {
 
     func testDoesNotPresentBeforeTheReleaseVersion() {
         XCTAssertFalse(makeStore(FakePreferences(), version: "1.5").shouldPresent)
-        XCTAssertFalse(makeStore(FakePreferences(), version: "2.2.1").shouldPresent)
-        XCTAssertTrue(makeStore(FakePreferences(), version: "2.2").shouldPresent)
+        XCTAssertFalse(makeStore(FakePreferences(), version: "2.2").shouldPresent)
+        XCTAssertTrue(makeStore(FakePreferences(), version: "2.2.1").shouldPresent)
     }
 
     func testPresentsAgainForANewerRelease() {
         let preferences = FakePreferences()
-        makeStore(preferences, version: "2.2").markPresented()
+        makeStore(preferences, version: "2.2.1").markPresented()
 
-        XCTAssertFalse(makeStore(preferences, version: "2.2").shouldPresent)
+        XCTAssertFalse(makeStore(preferences, version: "2.2.1").shouldPresent)
         XCTAssertFalse(makeStore(preferences, version: "2.3").shouldPresent)
 
         let nextRelease = WhatsNewRelease(
@@ -124,7 +124,7 @@ final class WhatsNewTests: XCTestCase {
 
         XCTAssertEqual(
             preferences.string(PreferenceKeys.whatsNewShownVersion, scope: .standard),
-            "2.2"
+            "2.2.1"
         )
     }
 
@@ -133,10 +133,10 @@ final class WhatsNewTests: XCTestCase {
     func testReleaseHasCompleteHeaderContent() {
         let release = WhatsNewRelease.latest
 
-        XCTAssertEqual(release.title, "Z-Browser 2.2")
+        XCTAssertEqual(release.title, "Z-Browser 2.2.1")
         XCTAssertEqual(
             release.subtitle,
-            "Your own passkeys, and pages that keep going."
+            "Turn it sideways, and let pages open their apps."
         )
         XCTAssertEqual(release.featuresHeading, "NEW IN THIS VERSION")
         XCTAssertFalse(release.heroAccessibilityLabel.isEmpty)
@@ -164,8 +164,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(
             WhatsNewRelease.latest.items.map(\.title),
             [
-                "Passkeys and passwords", "Stay signed in", "Background playback", "Pages stay open",
-                "Ring light", "Back flash", "Forget in history", "and more",
+                "Landscape browsing", "Sideways tab overview", "Edge-to-edge pages", "Open links in apps",
             ]
         )
     }
@@ -183,7 +182,7 @@ final class WhatsNewTests: XCTestCase {
 final class OnboardingStoreTests: XCTestCase {
     func testFreshInstallShowsTheOnboardingUntilCompleted() {
         let preferences = FakePreferences()
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
         let store = OnboardingStore(preferences: preferences)
 
         XCTAssertTrue(store.shouldPresent)
@@ -195,7 +194,7 @@ final class OnboardingStoreTests: XCTestCase {
     func testUpdateFromAnEarlierVersionSkipsTheOnboarding() {
         let preferences = FakePreferences()
         preferences.setString("1.5", PreferenceKeys.whatsNewShownVersion, scope: .standard)
-        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2", hasAccount: { false })
+        WhatsNewStore.recordFirstLaunch(preferences: preferences, currentVersion: "2.2.1", hasAccount: { false })
 
         XCTAssertFalse(OnboardingStore(preferences: preferences).shouldPresent)
     }
