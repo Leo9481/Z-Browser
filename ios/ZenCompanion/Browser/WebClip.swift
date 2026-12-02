@@ -211,7 +211,9 @@ final class ProfileServer {
                     break
                 }
             }
-            listener.start(queue: .global(qos: .userInitiated))
+            // A serial queue: its updates come one at a time, so `resumed`
+            // is never read and written at once.
+            listener.start(queue: DispatchQueue(label: "io.github.leo9481.zenbrowser.webclip", qos: .userInitiated))
         }
         guard let port else {
             stop()

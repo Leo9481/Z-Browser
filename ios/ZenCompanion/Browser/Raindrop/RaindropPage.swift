@@ -12,9 +12,14 @@ extension MiniBrowserModel {
         else { return }
         raindropCheckedURL = url
         Task {
-            let ids = (try? await RaindropAPI.savedIDs(for: url)) ?? []
-            guard effectiveURL == url else { return }
-            raindropID = ids.first
+            do {
+                let ids = try await RaindropAPI.savedIDs(for: url)
+                guard effectiveURL == url else { return }
+                raindropID = ids.first
+            } catch {
+                // Asked again next time instead of never.
+                if raindropCheckedURL == url { raindropCheckedURL = nil }
+            }
         }
     }
 
@@ -56,7 +61,8 @@ extension MiniBrowserModel {
             defer { raindropSaving = false }
             do {
                 try await RaindropAPI.remove(id)
-                raindropID = nil
+                // Only if the page still shows that bookmark.
+                if raindropID == id { raindropID = nil }
                 showNotice(String(localized: "Removed from Raindrop"), symbol: "cloud")
             } catch {
                 showNotice(error.localizedDescription, symbol: "exclamationmark.icloud")

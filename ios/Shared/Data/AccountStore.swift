@@ -11,6 +11,22 @@ protocol AccountSecureStore {
     /// True when the most recent `read()` failed for a transient reason
     /// (any OSStatus other than `errSecItemNotFound`).
     var lastReadWasTransientFailure: Bool { get }
+    /// One read and its outcome together, so two threads reading at once
+    /// can't see each other's failure flag.
+    func readResult() -> SecureReadResult
+}
+
+enum SecureReadResult {
+    case found(Data)
+    case notFound
+    case transientFailure
+}
+
+extension AccountSecureStore {
+    func readResult() -> SecureReadResult {
+        if let data = read() { return .found(data) }
+        return lastReadWasTransientFailure ? .transientFailure : .notFound
+    }
 }
 
 extension AccountSecureStore {
@@ -83,7 +99,8 @@ enum AccountStore {
         if let memory { return memory }
 
         // 1. Keychain.
-        if let data = secureStore.read() {
+        switch secureStore.readResult() {
+        case .found(let data):
             guard let snapshot = try? JSONDecoder().decode(AccountSnapshot.self, from: data) else {
                 // Corrupt keychain payload: fail closed rather than trust it.
                 return nil
@@ -91,11 +108,12 @@ enum AccountStore {
             storeInMemory(snapshot)
             scrubLegacyFiles()
             return snapshot
-        }
-        if secureStore.lastReadWasTransientFailure {
+        case .transientFailure:
             // Transient Keychain error: do not touch the legacy files yet.
             os_log("AccountStore: keychain read failed transiently; legacy files kept", log: .default, type: .error)
             return nil
+        case .notFound:
+            break
         }
 
         // 2. One-time legacy migration: account-session.json, then account.json.
@@ -251,24 +269,40 @@ final class KeychainSecureStore: AccountSecureStore {
     private static let service = "de.kjell.zencompanion.account"
     private static let accountKey = "fxa"
 
-    private(set) var lastReadWasTransientFailure = false
+    private let flagLock = NSLock()
+    private var transientFailure = false
+
+    var lastReadWasTransientFailure: Bool {
+        flagLock.lock()
+        defer { flagLock.unlock() }
+        return transientFailure
+    }
 
     func read() -> Data? {
-        lastReadWasTransientFailure = false
+        let result = readResult()
+        if case .found(let data) = result { return data }
+        return nil
+    }
+
+    func readResult() -> SecureReadResult {
         var query = Self.keychainBase
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let result: SecureReadResult
         switch status {
         case errSecSuccess:
-            return item as? Data
+            result = (item as? Data).map { .found($0) } ?? .notFound
         case errSecItemNotFound:
-            return nil
+            result = .notFound
         default:
-            lastReadWasTransientFailure = true
-            return nil
+            result = .transientFailure
         }
+        flagLock.lock()
+        transientFailure = { if case .transientFailure = result { return true } else { return false } }()
+        flagLock.unlock()
+        return result
     }
 
     func write(_ data: Data) -> Bool {

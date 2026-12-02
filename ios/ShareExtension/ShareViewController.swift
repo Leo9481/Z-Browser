@@ -9,7 +9,10 @@ final class ShareViewController: UIViewController {
         let root = ShareChoiceView(
             itemProviders: extensionItemProviders,
             pageTitle: sharedPageTitle,
-            openInApp: { [weak self] url in self?.openContainingApp(url) ?? false }
+            openInApp: { [weak self] url, done in
+                guard let self else { return done(false) }
+                self.openContainingApp(url, done: done)
+            }
         ) { [weak self] in
             self?.extensionContext?.completeRequest(returningItems: nil)
         } cancel: { [weak self] in
@@ -44,7 +47,7 @@ final class ShareViewController: UIViewController {
     /// Objective-C runtime (the method is marked unavailable to extensions).
     /// It may stop working in a later iOS; the caller then keeps the link for
     /// the app to open the next time it comes to the front.
-    private func openContainingApp(_ url: URL) -> Bool {
+    private func openContainingApp(_ url: URL, done: @escaping (Bool) -> Void) {
         let selector = NSSelectorFromString("openURL:options:completionHandler:")
         var responder: UIResponder? = self
         while let current = responder {
@@ -53,12 +56,15 @@ final class ShareViewController: UIViewController {
                     AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?
                 ) -> Void
                 let open = unsafeBitCast(application.method(for: selector), to: Open.self)
-                open(application, selector, url as NSURL, NSDictionary(), nil)
-                return true
+                let completion: @convention(block) (Bool) -> Void = { opened in
+                    DispatchQueue.main.async { done(opened) }
+                }
+                open(application, selector, url as NSURL, NSDictionary(), completion)
+                return
             }
             responder = current.next
         }
-        return false
+        done(false)
     }
 
     private var extensionItems: [NSExtensionItem] {

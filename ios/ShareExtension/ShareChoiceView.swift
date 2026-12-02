@@ -6,8 +6,8 @@ import UIKit
 struct ShareChoiceView: View {
     let itemProviders: [NSItemProvider]
     let pageTitle: String
-    /// Hands the link to the app; false when iOS would not let it.
-    let openInApp: (URL) -> Bool
+    /// Hands the link to the app, then says whether iOS opened it.
+    let openInApp: (URL, @escaping (Bool) -> Void) -> Void
     let finish: () -> Void
     let cancel: () -> Void
 
@@ -16,7 +16,7 @@ struct ShareChoiceView: View {
     init(
         itemProviders: [NSItemProvider],
         pageTitle: String,
-        openInApp: @escaping (URL) -> Bool,
+        openInApp: @escaping (URL, @escaping (Bool) -> Void) -> Void,
         finish: @escaping () -> Void,
         cancel: @escaping () -> Void
     ) {
@@ -131,11 +131,17 @@ struct ShareChoiceView: View {
         components.scheme = "zbrowser"
         components.host = "open"
         components.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
-        if let link = components.url, openInApp(link) {
-            finish()
+        guard let link = components.url else {
+            keepForLater(url)
             return
         }
-        // iOS would not open the app from here: the link waits for it.
+        openInApp(link) { opened in
+            if opened { finish() } else { keepForLater(url) }
+        }
+    }
+
+    /// iOS would not open the app from here: the link waits for it.
+    private func keepForLater(_ url: URL) {
         PendingOpens.add(url)
         phase = .done(String(localized: "Opens next time you open Z-Browser"))
         finishSoon()
