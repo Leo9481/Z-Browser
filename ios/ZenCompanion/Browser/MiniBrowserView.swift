@@ -893,10 +893,9 @@ struct MiniBrowserView: View {
             clipsTop: pageFloats,
             visibleShare: pageFloats ? pagePose.visible : 1,
             fullscreen: fullscreenShown,
-            // Sideways the page at rest reaches under the strips beside it,
-            // as in Safari: WebKit keeps the content clear of them and fills
-            // them with the page's own background. Not while it flies to a
-            // card, which is the page alone.
+            // Sideways the page at rest runs from edge to edge, past the
+            // Dynamic Island, with no strips of another colour beside it.
+            // Not while it flies to a card, which is the page alone.
             reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
             onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
         )

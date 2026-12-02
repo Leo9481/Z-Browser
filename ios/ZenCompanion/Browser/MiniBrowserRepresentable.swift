@@ -251,9 +251,8 @@ final class PageHostView: UIView {
         CGRect(x: 0, y: -overflow, width: bounds.width, height: bounds.height + overflow)
     }
 
-    /// Sideways: the web views reach out to the screen's edges, past the
-    /// safe area the host stays inside. WebKit lays the page out clear of
-    /// the Dynamic Island and paints the sides in the page's background.
+    /// Sideways: the web view reaches out to the screen's edges, past the
+    /// safe area the host stays inside, so the page fills the whole width.
     func setReachesSides(_ reaches: Bool) {
         guard reaches != reachesSides else { return }
         reachesSides = reaches
