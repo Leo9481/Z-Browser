@@ -15,6 +15,11 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
+    # The compiler lists every piece of text the app shows (String(localized:),
+    # every LocalizedStringKey), so the String Catalogs and the translation
+    # check see all of it.
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
   configs:
     Debug:
       ENABLE_TESTABILITY: YES
