@@ -669,7 +669,10 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         // `PageFullscreenOrientation`).
         fullscreenObservation = webView.observe(\.fullscreenState, options: [.new]) { webView, _ in
             let state = webView.fullscreenState
-            DispatchQueue.main.async {
+            DispatchQueue.main.async { [weak webView] in
+                // Back from WebKit's fullscreen: the page holder lays it out
+                // again (it leaves the page alone while WebKit has it).
+                if state == .notInFullscreen { webView?.superview?.setNeedsLayout() }
                 PageFullscreenOrientation.shared.fullscreenChanged(state == .enteringFullscreen || state == .inFullscreen)
             }
         }
