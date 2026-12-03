@@ -205,7 +205,10 @@ final class PageHostView: UIView {
         for view in subviews where view is WKWebView && !wanted.contains(where: { $0 === view }) {
             view.removeFromSuperview()
         }
-        for view in wanted where view.superview !== self {
+        // A page in WebKit's own fullscreen (an iPad's YouTube) lives in
+        // WebKit's fullscreen window until it comes back by itself: pulling it
+        // back here left that window black.
+        for view in wanted where view.superview !== self && !Self.isInPageFullscreen(view) {
             view.autoresizingMask = []
             addSubview(view)
         }
@@ -302,6 +305,12 @@ final class PageHostView: UIView {
         trailingStrip.backgroundColor = color
     }
 
+    /// WebKit has taken the page into its own fullscreen window, or is on
+    /// its way in or out: its place and size are WebKit's meanwhile.
+    static func isInPageFullscreen(_ webView: WKWebView) -> Bool {
+        webView.fullscreenState != .notInFullscreen
+    }
+
     private static func screen(_ bounds: CGRect, overflow: CGFloat) -> CGRect {
         CGRect(x: 0, y: -overflow, width: bounds.width, height: bounds.height + overflow)
     }
@@ -326,12 +335,14 @@ final class PageHostView: UIView {
         super.layoutSubviews()
         let sides = reachesSides ? (window?.safeAreaInsets ?? .zero) : .zero
         let widens = behindIsland ? sides : .zero
-        current?.frame = CGRect(
-            x: -widens.left,
-            y: 0,
-            width: bounds.width + widens.left + widens.right,
-            height: bounds.height
-        )
+        if let current, !Self.isInPageFullscreen(current) {
+            current.frame = CGRect(
+                x: -widens.left,
+                y: 0,
+                width: bounds.width + widens.left + widens.right,
+                height: bounds.height
+            )
+        }
         let strips = behindIsland || current == nil ? .zero : sides
         leadingStrip.frame = CGRect(x: -strips.left, y: 0, width: strips.left, height: bounds.height)
         trailingStrip.frame = CGRect(x: bounds.width, y: 0, width: strips.right, height: bounds.height)
