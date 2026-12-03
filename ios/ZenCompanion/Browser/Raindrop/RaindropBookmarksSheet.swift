@@ -68,7 +68,7 @@ private struct RaindropFolderList: View {
             if parentID == nil || !subfolders.isEmpty {
                 Section {
                     if parentID == nil {
-                        folderLink(id: RaindropCollection.all, title: "All bookmarks", symbol: "tray.full", count: nil)
+                        folderLink(id: RaindropCollection.all, title: String(localized: "All bookmarks"), symbol: "tray.full", count: nil)
                         folderLink(id: RaindropCollection.unsorted, title: "Unsorted", symbol: "tray", count: nil)
                     }
                     ForEach(subfolders) { collection in

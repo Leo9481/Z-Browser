@@ -27,15 +27,15 @@ struct WhatsNewRelease: Equatable {
     static let latest = WhatsNewRelease(
         version: "2.2.1",
         title: "Z-Browser 2.2.1",
-        subtitle: "Turn it sideways, and let pages open their apps.",
+        subtitle: String(localized: "Turn it sideways, and let pages open their apps."),
         heroImage: "WhatsNewHero",
-        heroAccessibilityLabel: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions",
-        featuresHeading: "NEW IN THIS VERSION",
+        heroAccessibilityLabel: String(localized: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions"),
+        featuresHeading: String(localized: "NEW IN THIS VERSION"),
         items: [
-            WhatsNewItem(id: "landscape", title: "Landscape browsing"),
-            WhatsNewItem(id: "sideways-overview", title: "Sideways tab overview"),
-            WhatsNewItem(id: "edge-to-edge", title: "Edge-to-edge pages"),
-            WhatsNewItem(id: "open-in-apps", title: "Open links in apps")
+            WhatsNewItem(id: "landscape", title: String(localized: "Landscape browsing")),
+            WhatsNewItem(id: "sideways-overview", title: String(localized: "Sideways tab overview")),
+            WhatsNewItem(id: "edge-to-edge", title: String(localized: "Edge-to-edge pages")),
+            WhatsNewItem(id: "open-in-apps", title: String(localized: "Open links in apps"))
         ]
     )
 }

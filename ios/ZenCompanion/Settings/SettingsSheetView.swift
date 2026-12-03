@@ -36,7 +36,7 @@ struct SettingsSheet: View {
     private var appVersionString: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "Version \(version) (\(build))"
+        return String(localized: "Version \(version) (\(build))")
     }
 
     /// The picker never shows a choice the capability forbids: a stored
@@ -53,6 +53,7 @@ struct SettingsSheet: View {
                 VStack(spacing: 20) {
                     accountCard
                     saveKindCard
+                    LanguageSettingsSection(scheme: scheme)
                     browserSection
                     layoutSection(model: model)
                     feedbackSection

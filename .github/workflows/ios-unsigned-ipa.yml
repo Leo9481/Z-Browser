@@ -252,7 +252,6 @@ jobs:
             -project ZenCompanion.xcodeproj \
             -localizationPath "$LOC" \
             -sdk iphoneos \
-            -derivedDataPath "$RUNNER_TEMP/DerivedDataLoc" \
             $(python3 ../scripts/localization/languages.py --xcodebuild) \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" \
             > "$RUNNER_TEMP/export.log" 2>&1; then
