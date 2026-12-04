@@ -53,7 +53,8 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// flies to a card shorter than itself; 1 otherwise.
     var visibleShare: CGFloat = 1
     /// Fullscreen: the page's back and forward swipes are off, and a swipe in
-    /// from the right edge (top half) calls `onEdgeSwipe` instead.
+    /// from the right edge (top half) calls `onEdgeSwipe` instead; one from
+    /// the left edge calls `onLeftEdgeSwipe`.
     var fullscreen = false
     /// The page reaches past the host's sides into the window's safe area.
     var reachesSides = false
@@ -64,6 +65,7 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
     /// background until the page has answered.
     var sideColor: UIColor?
     var onEdgeSwipe: () -> Void = {}
+    var onLeftEdgeSwipe: () -> Void = {}
 
     func makeUIView(context: Context) -> PageHostView {
         let host = PageHostView()
@@ -76,6 +78,15 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         edge.isEnabled = false
         host.addGestureRecognizer(edge)
         context.coordinator.recognizer = edge
+        let leftEdge = UIScreenEdgePanGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(EdgeSwipeCoordinator.swiped(_:))
+        )
+        leftEdge.edges = .left
+        leftEdge.delegate = context.coordinator
+        leftEdge.isEnabled = false
+        host.addGestureRecognizer(leftEdge)
+        context.coordinator.leftRecognizer = leftEdge
         return host
     }
 
@@ -87,7 +98,9 @@ struct MiniBrowserRepresentable: UIViewRepresentable {
         let wide = context.environment.horizontalSizeClass == .regular
         if model.windowIsWide != wide { model.windowIsWide = wide }
         context.coordinator.onSwipe = onEdgeSwipe
+        context.coordinator.onLeftSwipe = onLeftEdgeSwipe
         context.coordinator.recognizer?.isEnabled = fullscreen
+        context.coordinator.leftRecognizer?.isEnabled = fullscreen
         host.setReachesSides(reachesSides, behindIsland: behindIsland)
         host.setSideColor(sideColor)
         host.show(
@@ -462,11 +475,13 @@ extension Color {
 @MainActor
 final class EdgeSwipeCoordinator: NSObject, UIGestureRecognizerDelegate {
     weak var recognizer: UIScreenEdgePanGestureRecognizer?
+    weak var leftRecognizer: UIScreenEdgePanGestureRecognizer?
     var onSwipe: () -> Void = {}
+    var onLeftSwipe: () -> Void = {}
 
     @objc func swiped(_ recognizer: UIScreenEdgePanGestureRecognizer) {
         guard recognizer.state == .began else { return }
-        onSwipe()
+        if recognizer.edges == .left { onLeftSwipe() } else { onSwipe() }
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
