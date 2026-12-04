@@ -156,7 +156,8 @@ final class ScreenRecording {
                     // says what sound came in and how loud it got: pieces
                     // that are kept but silent mean iOS sent blank sound.
                     let details = "Sound: page \(sound.pageIn) in, \(sound.pageKept) kept, loudest \(sound.pageLoudest)%"
-                        + " · call \(sound.callIn) in, \(sound.callKept) kept, loudest \(sound.callLoudest)%"
+                        + " · call \(sound.callIn) in, \(sound.callKept) kept, loudest \(sound.callLoudest)%,"
+                        + " \(String(format: "%.1f", sound.callSeconds)) s of a \(String(format: "%.1f", sound.videoSeconds)) s video"
                         + " · mic \(sound.micIn) in, \(sound.micKept) kept, loudest \(sound.micLoudest)%"
                         + " · errors \(sound.errors)"
                     guard saved.ok, sound.pageKept + sound.callKept + sound.micKept == 0 else {
@@ -212,6 +213,7 @@ private final class RecordingWriter: @unchecked Sendable {
     private var appAudio: AudioTrack?
     private var micAudio: AudioTrack?
     private var lastFrameTime: CMTime?
+    private var firstFrameTime: CMTime?
     private var finished = false
     private var sound = SoundCount()
     /// When the page last sent a call's sound. While it does, iOS's own
@@ -228,6 +230,8 @@ private final class RecordingWriter: @unchecked Sendable {
         var callIn = 0, callKept = 0
         /// The loudest moment, 0 to 100 (100 is full scale).
         var pageLoudest = 0, micLoudest = 0, callLoudest = 0
+        /// How much call sound came in, and how long the video is.
+        var callSeconds = 0.0, videoSeconds = 0.0
     }
 
     init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
@@ -266,6 +270,10 @@ private final class RecordingWriter: @unchecked Sendable {
             guard setUp(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image),
                         orientation: Self.orientation(of: buffer)) else { return }
             writer?.startSession(atSourceTime: time)
+            firstFrameTime = time
+            // Sound that starts later than the picture starts at its own time.
+            appAudio?.begin(at: time)
+            micAudio?.begin(at: time)
         }
         // The chosen frame rate: frames in between are left out. A little
         // under the exact gap, so a frame that comes early still counts.
@@ -313,6 +321,7 @@ private final class RecordingWriter: @unchecked Sendable {
             callNext = CMTimeAdd(start, duration)
             lastCallSound = now
             sound.callIn += 1
+            sound.callSeconds += duration.seconds
             guard let buffer = Self.soundBuffer(data, rate: rate, at: start) else {
                 sound.errors += 1
                 return
@@ -523,7 +532,10 @@ private final class RecordingWriter: @unchecked Sendable {
     func finish(_ done: @escaping (URL?, SoundCount) -> Void) {
         queue.async { [self] in
             finished = true
-            let sound = sound
+            var sound = sound
+            if let firstFrameTime, let lastFrameTime {
+                sound.videoSeconds = CMTimeSubtract(lastFrameTime, firstFrameTime).seconds
+            }
             guard let writer, writer.status == .writing, lastFrameTime != nil else {
                 writer?.cancelWriting()
                 try? FileManager.default.removeItem(at: file)
@@ -566,6 +578,12 @@ private final class AudioTrack {
 
     init(_ input: AVAssetWriterInput) { self.input = input }
 
+    /// The video starts at [time]: sound before it is left out, and a
+    /// late start is filled with silence.
+    func begin(at time: CMTime) {
+        if end == nil { end = time }
+    }
+
     deinit {
         if let converter { AudioConverterDispose(converter) }
     }
@@ -594,11 +612,46 @@ private final class AudioTrack {
     }
 
     private func write(_ buffer: CMSampleBuffer) -> Bool {
+        // The file plays sound back to back, so a gap would pull all later
+        // sound early (out of step with the picture): it is filled with
+        // silence instead.
+        if let end {
+            let gap = CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(buffer), end).seconds
+            if gap > 0.02, let silence = silence(at: end, seconds: min(gap, 30)) {
+                _ = input.append(silence)
+            }
+        }
         guard input.append(buffer) else { return false }
         let start = CMSampleBufferGetPresentationTimeStamp(buffer)
         let duration = CMSampleBufferGetDuration(buffer)
         end = duration.isValid ? CMTimeAdd(start, duration) : start
         return true
+    }
+
+    /// [seconds] of silence in the track's own format, starting at [time].
+    private func silence(at time: CMTime, seconds: Double) -> CMSampleBuffer? {
+        guard let target, let targetDescription, target.mFormatID == kAudioFormatLinearPCM,
+              target.mBytesPerFrame > 0, target.mSampleRate > 0
+        else { return nil }
+        let frames = Int(seconds * target.mSampleRate)
+        guard frames > 0 else { return nil }
+        let planar = target.mFormatFlags & kAudioFormatFlagIsNonInterleaved != 0
+        let bytes = frames * Int(target.mBytesPerFrame) * (planar ? Int(target.mChannelsPerFrame) : 1)
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(
+            allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: bytes,
+            blockAllocator: kCFAllocatorDefault, customBlockSource: nil, offsetToData: 0,
+            dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block
+        ) == kCMBlockBufferNoErr, let block,
+            CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
+                == kCMBlockBufferNoErr
+        else { return nil }
+        var out: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: targetDescription,
+            sampleCount: frames, presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &out
+        ) == noErr else { return nil }
+        return out
     }
 
     private static func same(_ a: AudioStreamBasicDescription, _ b: AudioStreamBasicDescription) -> Bool {
