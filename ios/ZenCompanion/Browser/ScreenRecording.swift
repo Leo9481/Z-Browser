@@ -71,6 +71,8 @@ final class ScreenRecording {
     @ObservationIgnored private var writer: RecordingWriter?
     /// The page whose call sound is taken from inside it (see `PageSound`).
     @ObservationIgnored private weak var soundPage: WKWebView?
+    /// How the page listens, for the notice.
+    @ObservationIgnored private var soundMode = "none"
 
     private init() {
         let defaults = UserDefaults.standard
@@ -125,7 +127,9 @@ final class ScreenRecording {
                 self.startedAt = .now
                 if let page {
                     self.soundPage = page
-                    Task { await PageSound.set(true, microphone: self.includesMicrophone, in: page) }
+                    Task {
+                        self.soundMode = await PageSound.set(true, microphone: self.includesMicrophone, in: page)
+                    }
                 }
             }
         })
@@ -137,6 +141,8 @@ final class ScreenRecording {
         isRecording = false
         startedAt = nil
         self.writer = nil
+        let mode = soundMode
+        soundMode = "none"
         if let page = soundPage {
             soundPage = nil
             Task { await PageSound.set(false, microphone: false, in: page) }
@@ -159,7 +165,7 @@ final class ScreenRecording {
                         + " · call \(sound.callIn) in, \(sound.callKept) kept, loudest \(sound.callLoudest)%,"
                         + " \(String(format: "%.1f", sound.callSeconds)) s of a \(String(format: "%.1f", sound.videoSeconds)) s video"
                         + " · mic \(sound.micIn) in, \(sound.micKept) kept, loudest \(sound.micLoudest)%"
-                        + " · errors \(sound.errors)"
+                        + " · errors \(sound.errors) · \(mode)"
                     guard saved.ok, sound.pageKept + sound.callKept + sound.micKept == 0 else {
                         report(saved.message + "\n" + details)
                         return
@@ -171,8 +177,8 @@ final class ScreenRecording {
     }
 
     /// A piece of a call's sound, taken from inside the page.
-    func receivePageSound(_ data: Data, rate: Double) {
-        writer?.appendCallSound(data, rate: rate)
+    func receivePageSound(_ data: Data, rate: Double, time: Double?) {
+        writer?.appendCallSound(data, rate: rate, time: time)
     }
 
     private static func saveToPhotos(_ file: URL) async -> (ok: Bool, message: String) {
@@ -222,6 +228,8 @@ private final class RecordingWriter: @unchecked Sendable {
     private var lastCallSound: CMTime?
     /// Where the next piece of call sound starts, so pieces follow on.
     private var callNext: CMTime?
+    /// ReplayKit's clock minus the page's audio clock.
+    private var callClockOffset: Double?
 
     /// How many pieces of sound came in and went into the file.
     struct SoundCount {
@@ -310,14 +318,24 @@ private final class RecordingWriter: @unchecked Sendable {
 
     /// A piece of a call's sound from the page: 16-bit mono at [rate]. It
     /// is timed by when it arrived, as ReplayKit times by the same clock.
-    func appendCallSound(_ data: Data, rate: Double) {
+    /// [time] is when the page heard it, by the page's audio clock.
+    func appendCallSound(_ data: Data, rate: Double, time: Double?) {
         let now = CMClockGetTime(CMClockGetHostTimeClock())
         queue.async { [self] in
             guard !finished, rate >= 8000, data.count >= 2 else { return }
             let frames = data.count / 2
             let duration = CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(rate))
             var start = CMTimeSubtract(now, duration)
-            if let next = callNext, abs(CMTimeSubtract(start, next).seconds) < 0.25 { start = next }
+            if let time {
+                // The page's clock against ReplayKit's: a piece can only
+                // arrive after it was heard, so the smallest gap seen is
+                // the true one (later ones were held up on the way).
+                let offset = now.seconds - (time + duration.seconds)
+                callClockOffset = min(callClockOffset ?? offset, offset)
+                start = CMTime(seconds: time + (callClockOffset ?? offset), preferredTimescale: CMTimeScale(rate))
+            } else if let next = callNext, abs(CMTimeSubtract(start, next).seconds) < 0.25 {
+                start = next
+            }
             callNext = CMTimeAdd(start, duration)
             lastCallSound = now
             sound.callIn += 1
@@ -1143,10 +1161,18 @@ enum PageSound {
     /// Starts or stops listening in [page]'s main frame and the frames of
     /// the same site inside it.
     @MainActor
-    static func set(_ on: Bool, microphone: Bool, in page: WKWebView) async {
-        _ = try? await page.callAsyncJavaScript(
-            script, arguments: ["on": on, "mic": microphone], in: nil, contentWorld: world
-        )
+    /// Says how it listens: "worklet" (the audio thread), "processor"
+    /// (the page's own thread) or why it can't.
+    @discardableResult
+    static func set(_ on: Bool, microphone: Bool, in page: WKWebView) async -> String {
+        do {
+            let answer = try await page.callAsyncJavaScript(
+                script, arguments: ["on": on, "mic": microphone], in: nil, contentWorld: world
+            )
+            return answer as? String ?? "?"
+        } catch {
+            return "failed"
+        }
     }
 
     private static let script = """
@@ -1157,13 +1183,84 @@ enum PageSound {
     if (!Context) return 'none';
     const context = new Context();
     const mixer = context.createGain();
-    const processor = context.createScriptProcessor(4096, 1, 1);
     const silent = context.createGain();
     silent.gain.value = 0;
-    mixer.connect(processor);
-    processor.connect(silent);
     silent.connect(context.destination);
     const sources = new Map();
+    const send = (time, samples) => {
+        if (sources.size === 0) return;
+        const bytes = new Uint8Array(samples);
+        let text = '';
+        for (let i = 0; i < bytes.length; i += 8192) {
+            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        try {
+            window.webkit.messageHandlers.zbRecordSound.postMessage(
+                { rate: context.sampleRate, time: time, sound: btoa(text) });
+        } catch (e) {}
+    };
+    const toInt16 = (parts, size) => {
+        const out = new Int16Array(size);
+        let o = 0;
+        for (const part of parts) {
+            for (let i = 0; i < part.length; i++) {
+                const v = Math.max(-1, Math.min(1, part[i]));
+                out[o++] = v < 0 ? v * 32768 : v * 32767;
+            }
+        }
+        return out;
+    };
+    // The audio thread collects the sound, so nothing is lost while the
+    // page is busy; each piece carries the time it was heard.
+    const worklet = `
+    class ZBRecordSound extends AudioWorkletProcessor {
+        constructor() { super(); this.parts = []; this.size = 0; this.start = 0; }
+        process(inputs) {
+            const input = inputs[0];
+            if (input && input[0] && input[0].length) {
+                if (this.size === 0) this.start = currentTime;
+                this.parts.push(new Float32Array(input[0]));
+                this.size += input[0].length;
+                if (this.size >= 4096) {
+                    const out = new Int16Array(this.size);
+                    let o = 0;
+                    for (const part of this.parts) {
+                        for (let i = 0; i < part.length; i++) {
+                            const v = Math.max(-1, Math.min(1, part[i]));
+                            out[o++] = v < 0 ? v * 32768 : v * 32767;
+                        }
+                    }
+                    this.port.postMessage({ time: this.start, samples: out.buffer }, [out.buffer]);
+                    this.parts = []; this.size = 0;
+                }
+            }
+            return true;
+        }
+    }
+    registerProcessor('zb-record-sound', ZBRecordSound);
+    `;
+    let node = null;
+    let mode = 'processor';
+    try {
+        const url = URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' }));
+        await context.audioWorklet.addModule(url);
+        URL.revokeObjectURL(url);
+        node = new AudioWorkletNode(context, 'zb-record-sound',
+            { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+        node.port.onmessage = (event) => send(event.data.time, event.data.samples);
+        mode = 'worklet';
+    } catch (e) {
+        // The page's rules may forbid the worklet: the older way, on the
+        // page's own thread, which can lose sound while the page is busy.
+        node = context.createScriptProcessor(4096, 1, 1);
+        node.onaudioprocess = (event) => {
+            const input = event.inputBuffer.getChannelData(0);
+            send(event.playbackTime - input.length / context.sampleRate,
+                toInt16([input], input.length).buffer);
+        };
+    }
+    mixer.connect(node);
+    node.connect(silent);
     const documents = () => {
         const list = [document];
         for (const frame of document.querySelectorAll('iframe')) {
@@ -1195,36 +1292,19 @@ enum PageSound {
             if (!live.has(id)) { source.disconnect(); sources.delete(id); }
         }
     };
-    processor.onaudioprocess = (event) => {
-        if (sources.size === 0) return;
-        const input = event.inputBuffer.getChannelData(0);
-        const samples = new Int16Array(input.length);
-        for (let i = 0; i < input.length; i++) {
-            const value = Math.max(-1, Math.min(1, input[i]));
-            samples[i] = value < 0 ? value * 32768 : value * 32767;
-        }
-        const bytes = new Uint8Array(samples.buffer);
-        let text = '';
-        for (let i = 0; i < bytes.length; i += 8192) {
-            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
-        }
-        try {
-            window.webkit.messageHandlers.zbRecordSound.postMessage({ rate: context.sampleRate, sound: btoa(text) });
-        } catch (e) {}
-    };
     scan();
-    const timer = setInterval(scan, 1000);
+    const timer = setInterval(scan, 500);
     window.__zbRecordSound = {
         stop() {
             clearInterval(timer);
-            processor.onaudioprocess = null;
+            if (node.port) node.port.onmessage = null; else node.onaudioprocess = null;
             for (const source of sources.values()) source.disconnect();
             sources.clear();
-            try { mixer.disconnect(); processor.disconnect(); silent.disconnect(); } catch (e) {}
+            try { mixer.disconnect(); node.disconnect(); silent.disconnect(); } catch (e) {}
             context.close().catch(() => {});
         }
     };
-    return 'on';
+    return mode;
     """
 
     /// Hands each piece to the recorder.
@@ -1235,8 +1315,9 @@ enum PageSound {
                   let rate = (body["rate"] as? NSNumber)?.doubleValue,
                   let data = Data(base64Encoded: text)
             else { return }
+            let time = (body["time"] as? NSNumber)?.doubleValue
             MainActor.assumeIsolated {
-                ScreenRecording.shared.receivePageSound(data, rate: rate)
+                ScreenRecording.shared.receivePageSound(data, rate: rate, time: time)
             }
         }
     }
