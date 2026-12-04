@@ -509,6 +509,10 @@ struct MiniBrowserView: View {
                 BackFlashPill(model: pages.active?.model, hidden: showOverview || model.menuExpanded)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
+                ScreenRecordingPill(hidden: model.menuExpanded) {
+                    ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                }
+                .zIndex(6.6)
 
                 newPageFlightLayer
                     .zIndex(5.5)
@@ -537,6 +541,11 @@ struct MiniBrowserView: View {
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
                 if phase != .active { RingLight.shared.turnOff() }
+                // iOS pauses an app's own recording in the background: it
+                // ends there and is saved.
+                if phase == .background {
+                    ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                }
                 if phase == .background { HistoryAutoDelete.clean(keepingOpen: pages.allPages.map(\.url)) }
             }
             // The ring and the flash button are for the page on screen only.

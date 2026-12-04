@@ -327,49 +327,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Websites, die du im Browser erlaubst, können dein Mikrofon verwenden."
+            "value": "Websites, die du im Browser erlaubst, können dein Mikrofon verwenden, und deine Bildschirmaufnahmen können deine Stimme enthalten."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Websites you allow in the browser can use your microphone."
+            "value": "Websites you allow in the browser can use your microphone, and your screen recordings can include your voice."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los sitios web que permitas en el navegador pueden usar tu micrófono."
+            "value": "Los sitios web que permitas en el navegador pueden usar tu micrófono, y tus grabaciones de pantalla pueden incluir tu voz."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les sites web que vous autorisez dans le navigateur peuvent utiliser votre micro."
+            "value": "Les sites web que vous autorisez dans le navigateur peuvent utiliser votre micro, et vos enregistrements d’écran peuvent inclure votre voix."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I siti web a cui lo consenti nel browser possono usare il microfono."
+            "value": "I siti web a cui lo consenti nel browser possono usare il microfono, e le tue registrazioni dello schermo possono includere la tua voce."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os sites que você permitir no navegador podem usar seu microfone."
+            "value": "Os sites que você permitir no navegador podem usar seu microfone, e suas gravações de tela podem incluir sua voz."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сайты, которым вы разрешите доступ в браузере, смогут использовать микрофон."
+            "value": "Сайты, которым вы разрешите доступ в браузере, смогут использовать микрофон, а ваши записи экрана могут включать ваш голос."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在浏览器中允许的网站可以使用你的麦克风。"
+            "value": "你在浏览器中允许的网站可以使用你的麦克风，你的屏幕录制也可以录入你的声音。"
           }
         }
       }
@@ -380,49 +380,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bilder, die du von einer Website sicherst, landen in deiner Fotomediathek."
+            "value": "Bilder, die du von einer Website sicherst, und deine Bildschirmaufnahmen landen in deiner Fotomediathek."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Images you save from a website go to your photo library."
+            "value": "Images you save from a website and your screen recordings go to your photo library."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Las imágenes que guardes de un sitio web se añaden a tu fototeca."
+            "value": "Las imágenes que guardes de un sitio web y tus grabaciones de pantalla se añaden a tu fototeca."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les images que vous enregistrez depuis un site web sont ajoutées à votre photothèque."
+            "value": "Les images que vous enregistrez depuis un site web et vos enregistrements d’écran sont ajoutés à votre photothèque."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le immagini che salvi da un sito web finiscono nella libreria di Foto."
+            "value": "Le immagini che salvi da un sito web e le tue registrazioni dello schermo finiscono nella libreria di Foto."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "As imagens que você salvar de um site vão para a sua fototeca."
+            "value": "As imagens que você salvar de um site e suas gravações de tela vão para a sua fototeca."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Изображения, которые вы сохраняете с сайтов, попадают в вашу медиатеку."
+            "value": "Изображения, которые вы сохраняете с сайтов, и ваши записи экрана попадают в вашу медиатеку."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你从网站存储的图像会存入你的照片图库。"
+            "value": "你从网站存储的图像和你的屏幕录制会存入你的照片图库。"
           }
         }
       }
