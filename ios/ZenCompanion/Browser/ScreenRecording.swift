@@ -228,8 +228,9 @@ private final class RecordingWriter: @unchecked Sendable {
     private var lastCallSound: CMTime?
     /// Where the next piece of call sound starts, so pieces follow on.
     private var callNext: CMTime?
-    /// ReplayKit's clock minus the page's audio clock.
-    private var callClockOffset: Double?
+    /// Where the last piece ended by the page's audio clock, to tell a
+    /// piece that follows straight on from one after a pause.
+    private var callPageEnd: Double?
 
     /// How many pieces of sound came in and went into the file.
     struct SoundCount {
@@ -331,16 +332,21 @@ private final class RecordingWriter: @unchecked Sendable {
             let frames = data.count / 2
             let duration = CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(rate))
             var start = CMTimeSubtract(now, duration)
-            if let time {
-                // The page's clock against ReplayKit's: a piece can only
-                // arrive after it was heard, so the smallest gap seen is
-                // the true one (later ones were held up on the way).
-                let offset = now.seconds - (time + duration.seconds)
-                callClockOffset = min(callClockOffset ?? offset, offset)
-                start = CMTime(seconds: time + (callClockOffset ?? offset), preferredTimescale: CMTimeScale(rate))
-            } else if let next = callNext, abs(CMTimeSubtract(start, next).seconds) < 0.25 {
+            // Timed by when it arrived, which keeps it in step with the
+            // picture. A piece that follows straight on by the page's clock
+            // goes right after the one before, so arrival jitter doesn't
+            // shake it; after a pause it starts again by its arrival.
+            let followsOn: Bool
+            if let time, let pageEnd = callPageEnd {
+                followsOn = abs(time - pageEnd) < 0.01
+            } else {
+                followsOn = time == nil
+            }
+            if let next = callNext, followsOn,
+               abs(CMTimeSubtract(start, next).seconds) < (time == nil ? 0.25 : 1) {
                 start = next
             }
+            if let time { callPageEnd = time + duration.seconds }
             // A piece a little early for the one before it moves up to
             // follow it, instead of being left out.
             if let next = callNext, CMTimeCompare(start, next) < 0, CMTimeSubtract(next, start).seconds < 0.5 {
