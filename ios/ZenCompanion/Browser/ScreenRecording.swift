@@ -17,6 +17,7 @@ import WebKit
 final class ScreenRecording {
     static let shared = ScreenRecording()
     private static let microphoneKey = "screenRecording.microphone"
+    private static let callSoundKey = "screenRecording.callSound"
     private static let resolutionKey = "screenRecording.resolution"
     private static let frameRateKey = "screenRecording.frameRate"
     private static let formatKey = "screenRecording.format"
@@ -53,6 +54,11 @@ final class ScreenRecording {
     var includesMicrophone: Bool {
         didSet { UserDefaults.standard.set(includesMicrophone, forKey: Self.microphoneKey) }
     }
+    /// A web call's sound, which iOS leaves out of recordings, taken from
+    /// inside the page instead (see `PageSound`). On unless turned off.
+    var includesCallSound: Bool {
+        didSet { UserDefaults.standard.set(includesCallSound, forKey: Self.callSoundKey) }
+    }
     var resolution: Resolution {
         didSet { UserDefaults.standard.set(resolution.rawValue, forKey: Self.resolutionKey) }
     }
@@ -71,12 +77,11 @@ final class ScreenRecording {
     @ObservationIgnored private var writer: RecordingWriter?
     /// The page whose call sound is taken from inside it (see `PageSound`).
     @ObservationIgnored private weak var soundPage: WKWebView?
-    /// How the page listens, for the notice.
-    @ObservationIgnored private var soundMode = "none"
 
     private init() {
         let defaults = UserDefaults.standard
         includesMicrophone = defaults.bool(forKey: Self.microphoneKey)
+        includesCallSound = defaults.object(forKey: Self.callSoundKey) as? Bool ?? true
         resolution = defaults.object(forKey: Self.resolutionKey) == nil
             ? .p720
             : Resolution(rawValue: defaults.integer(forKey: Self.resolutionKey)) ?? .p720
@@ -125,11 +130,9 @@ final class ScreenRecording {
                 }
                 self.isRecording = true
                 self.startedAt = .now
-                if let page {
+                if let page, self.includesCallSound {
                     self.soundPage = page
-                    Task {
-                        self.soundMode = await PageSound.set(true, microphone: self.includesMicrophone, in: page)
-                    }
+                    Task { await PageSound.set(true, microphone: self.includesMicrophone, in: page) }
                 }
             }
         })
@@ -141,8 +144,6 @@ final class ScreenRecording {
         isRecording = false
         startedAt = nil
         self.writer = nil
-        let mode = soundMode
-        soundMode = "none"
         if let page = soundPage {
             soundPage = nil
             Task { await PageSound.set(false, microphone: false, in: page) }
@@ -158,19 +159,7 @@ final class ScreenRecording {
                         return
                     }
                     let saved = await Self.saveToPhotos(file)
-                    // While sound in calls is being looked into, every notice
-                    // says what sound came in and how loud it got: pieces
-                    // that are kept but silent mean iOS sent blank sound.
-                    let details = "Sound: page \(sound.pageIn) in, \(sound.pageKept) kept, loudest \(sound.pageLoudest)%"
-                        + " · call \(sound.callIn) in, \(sound.callKept) kept, loudest \(sound.callLoudest)%,"
-                        + " \(String(format: "%.1f", sound.callSeconds)) s of a \(String(format: "%.1f", sound.videoSeconds)) s video"
-                        + " · mic \(sound.micIn) in, \(sound.micKept) kept, loudest \(sound.micLoudest)%"
-                        + " · errors \(sound.errors) · \(mode)"
-                    guard saved.ok, sound.pageKept + sound.callKept + sound.micKept == 0 else {
-                        report(saved.message + "\n" + details)
-                        return
-                    }
-                    report(String(localized: "Screen recording saved to Photos, but without sound. Sound received from the page: \(sound.pageIn), from the microphone: \(sound.micIn); kept: \(sound.pageKept + sound.micKept); errors: \(sound.errors).") + "\n" + details)
+                    report(saved.message)
                 }
             }
         }
@@ -868,6 +857,27 @@ struct ScreenRecordingMenuRows: View {
                 .frame(minHeight: 44)
 
                 HStack(spacing: 12) {
+                    Image(systemName: recording.includesCallSound ? "phone.fill" : "phone")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 24)
+                        .contentTransition(.symbolEffect(.replace))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Include call sound")
+                            .zenFont(15, weight: .medium, design: .rounded)
+                        Text("The other person in a web call, which iOS leaves out")
+                            .zenFont(13, design: .rounded)
+                            .foregroundStyle(Color.primary.opacity(0.6))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Toggle("Include call sound", isOn: $recording.includesCallSound)
+                        .labelsHidden()
+                        .tint(ink)
+                }
+                .foregroundStyle(Color.primary)
+                .frame(minHeight: 44)
+
+                HStack(spacing: 12) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 14, weight: .semibold))
                         .frame(width: 24)
@@ -1169,7 +1179,7 @@ struct ScreenRecordingAreaPicker: View {
 /// listens to the call's streams itself (the ones its <video> and <audio>
 /// play) and sends their sound here, about ten times a second. The
 /// person's own voice is in the page's muted self-view; it is left out
-/// unless "Include microphone" is on.
+/// unless "Include microphone" is on. "Include call sound" turns it off.
 enum PageSound {
     static let world = WKContentWorld.world(name: "ZBrowserRecordSound")
     static let handlerName = "zbRecordSound"

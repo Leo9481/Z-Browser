@@ -16839,6 +16839,52 @@
         }
       }
     },
+    "Include call sound": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anrufton aufnehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir sonido de la llamada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclure le son de l’appel"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includi audio della chiamata"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluir som da chamada"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записывать звук звонка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包括通话声音"
+          }
+        }
+      }
+    },
     "Include microphone": {
       "localizations": {
         "de": {
@@ -25626,52 +25672,6 @@
         }
       }
     },
-    "Screen recording saved to Photos, but without sound. Sound received from the page: %lld, from the microphone: %lld; kept: %lld; errors: %lld.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirmaufnahme in Fotos gesichert, aber ohne Ton. Ton von der Seite empfangen: %lld, vom Mikrofon: %lld; behalten: %lld; Fehler: %lld."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabación de pantalla guardada en Fotos, pero sin sonido. Sonido recibido de la página: %lld, del micrófono: %lld; conservado: %lld; errores: %lld."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enregistrement d’écran ajouté à Photos, mais sans son. Son reçu de la page : %lld, du micro : %lld ; conservé : %lld ; erreurs : %lld."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registrazione dello schermo salvata in Foto, ma senza audio. Audio ricevuto dalla pagina: %lld, dal microfono: %lld; tenuto: %lld; errori: %lld."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gravação de tela salva no Fotos, mas sem som. Som recebido da página: %lld, do microfone: %lld; mantido: %lld; erros: %lld."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Запись экрана сохранена в «Фото», но без звука. Звук получен со страницы: %lld, с микрофона: %lld; сохранено: %lld; ошибок: %lld."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "屏幕录制已存储到“照片”，但没有声音。从页面收到的声音：%lld，从麦克风收到的：%lld；已保留：%lld；错误：%lld。"
-          }
-        }
-      }
-    },
     "Screen recording saved to Photos.": {
       "localizations": {
         "de": {
@@ -33835,6 +33835,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次下载无法访问“%@”，已改存到 %@ 的文件夹。如果文件夹已移动，请重新选择。"
+          }
+        }
+      }
+    },
+    "The other person in a web call, which iOS leaves out": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die andere Person in einem Webanruf, die iOS weglässt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La otra persona en una llamada web, que iOS deja fuera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’autre personne d’un appel web, qu’iOS laisse de côté"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’altra persona in una chiamata web, che iOS esclude"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A outra pessoa em uma chamada web, que o iOS deixa de fora"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Собеседник в веб-звонке, которого iOS не записывает"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页通话中的对方声音，iOS 会将其排除"
           }
         }
       }
