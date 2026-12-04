@@ -25,6 +25,8 @@ def missing_in(xliff_path):
             if unit.get("translate") == "no":
                 continue
             source = unit.findtext("x:source", default="", namespaces=NS)
+            if not any(c.isalpha() for c in source.replace("%lld", "").replace("%@", "")):
+                continue  # nothing to translate: empty, a number, a placeholder
             target = unit.find("x:target", NS)
             text = target.text if target is not None else None
             state = target.get("state") if target is not None else None
