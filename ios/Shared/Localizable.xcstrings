@@ -104,25 +104,25 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ pestañas"
+            "value": "%@ Pestañas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ onglets"
+            "value": "%@ Onglets"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ schede"
+            "value": "%@ Schede"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ abas"
+            "value": "%@ Abas"
           }
         },
         "ru": {
@@ -1108,13 +1108,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pestaña"
+                  "value": "%lld Pestaña"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld pestañas"
+                  "value": "%lld Pestañas"
                 }
               }
             }
@@ -1126,13 +1126,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld onglet"
+                  "value": "%lld Onglet"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld onglets"
+                  "value": "%lld Onglets"
                 }
               }
             }
@@ -1144,13 +1144,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld scheda"
+                  "value": "%lld Scheda"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld schede"
+                  "value": "%lld Schede"
                 }
               }
             }
@@ -1162,13 +1162,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld aba"
+                  "value": "%lld Aba"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld abas"
+                  "value": "%lld Abas"
                 }
               }
             }
@@ -1180,25 +1180,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld вкладки"
+                  "value": "%lld Вкладки"
                 }
               },
               "many": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld вкладок"
+                  "value": "%lld Вкладок"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld вкладка"
+                  "value": "%lld Вкладка"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld вкладки"
+                  "value": "%lld Вкладки"
                 }
               }
             }
