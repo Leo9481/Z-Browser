@@ -141,13 +141,17 @@ final class ScreenRecording {
                         return
                     }
                     let saved = await Self.saveToPhotos(file)
+                    // While sound in calls is being looked into, every notice
+                    // says what sound came in and how loud it got: pieces
+                    // that are kept but silent mean iOS sent blank sound.
+                    let details = "Sound: page \(sound.pageIn) in, \(sound.pageKept) kept, loudest \(sound.pageLoudest)%"
+                        + " · mic \(sound.micIn) in, \(sound.micKept) kept, loudest \(sound.micLoudest)%"
+                        + " · errors \(sound.errors)"
                     guard saved.ok, sound.pageKept + sound.micKept == 0 else {
-                        report(saved.message)
+                        report(saved.message + "\n" + details)
                         return
                     }
-                    // Saved, but silent: say what sound came in, to tell
-                    // iOS giving none apart from the writer losing it.
-                    report(String(localized: "Screen recording saved to Photos, but without sound. Sound received from the page: \(sound.pageIn), from the microphone: \(sound.micIn); kept: \(sound.pageKept + sound.micKept); errors: \(sound.errors)."))
+                    report(String(localized: "Screen recording saved to Photos, but without sound. Sound received from the page: \(sound.pageIn), from the microphone: \(sound.micIn); kept: \(sound.pageKept + sound.micKept); errors: \(sound.errors).") + "\n" + details)
                 }
             }
         }
@@ -197,6 +201,8 @@ private final class RecordingWriter: @unchecked Sendable {
     /// How many pieces of sound came in and went into the file.
     struct SoundCount {
         var pageIn = 0, pageKept = 0, micIn = 0, micKept = 0, errors = 0
+        /// The loudest moment, 0 to 100 (100 is full scale).
+        var pageLoudest = 0, micLoudest = 0
     }
 
     init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
@@ -216,9 +222,11 @@ private final class RecordingWriter: @unchecked Sendable {
             case .video: appendVideo(buffer)
             case .audioApp:
                 sound.pageIn += 1
+                sound.pageLoudest = max(sound.pageLoudest, Self.loudness(of: buffer))
                 if appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
             case .audioMic:
                 sound.micIn += 1
+                sound.micLoudest = max(sound.micLoudest, Self.loudness(of: buffer))
                 if appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
             @unknown default: break
             }
@@ -259,6 +267,55 @@ private final class RecordingWriter: @unchecked Sendable {
         // Sound before the first frame has nowhere to go.
         guard lastFrameTime != nil, writer?.status == .writing, let track else { return false }
         return track.append(buffer)
+    }
+
+    /// How loud the loudest sample of [buffer] is, 0 to 100.
+    private static func loudness(of buffer: CMSampleBuffer) -> Int {
+        guard let description = CMSampleBufferGetFormatDescription(buffer),
+              let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee,
+              format.mFormatID == kAudioFormatLinearPCM
+        else { return 0 }
+        var size = 0
+        CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            buffer, bufferListSizeNeededOut: &size, bufferListOut: nil, bufferListSize: 0,
+            blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, blockBufferOut: nil
+        )
+        guard size > 0 else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        let list = raw.bindMemory(to: AudioBufferList.self, capacity: 1)
+        var block: CMBlockBuffer?
+        guard CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(
+            buffer, bufferListSizeNeededOut: nil, bufferListOut: list, bufferListSize: size,
+            blockBufferAllocator: nil, blockBufferMemoryAllocator: nil,
+            flags: kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment, blockBufferOut: &block
+        ) == noErr else { return 0 }
+        let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0
+        let bigEndian = format.mFormatFlags & kAudioFormatFlagIsBigEndian != 0
+        var loudest: Double = 0
+        withExtendedLifetime(block) {
+            for item in UnsafeMutableAudioBufferListPointer(list) {
+                guard let data = item.mData else { continue }
+                let bytes = Int(item.mDataByteSize)
+                if isFloat, format.mBitsPerChannel == 32 {
+                    let samples = data.bindMemory(to: Float32.self, capacity: bytes / 4)
+                    for index in 0..<(bytes / 4) { loudest = max(loudest, Double(abs(samples[index]))) }
+                } else if format.mBitsPerChannel == 16 {
+                    let samples = data.bindMemory(to: Int16.self, capacity: bytes / 2)
+                    for index in 0..<(bytes / 2) {
+                        let value = bigEndian ? Int16(bigEndian: samples[index]) : samples[index]
+                        loudest = max(loudest, Double(abs(Int(value))) / 32768)
+                    }
+                } else if format.mBitsPerChannel == 32 {
+                    let samples = data.bindMemory(to: Int32.self, capacity: bytes / 4)
+                    for index in 0..<(bytes / 4) {
+                        let value = bigEndian ? Int32(bigEndian: samples[index]) : samples[index]
+                        loudest = max(loudest, Double(abs(Int64(value))) / 2147483648)
+                    }
+                }
+            }
+        }
+        return min(100, Int((loudest * 100).rounded(.up)))
     }
 
     func noteError() {
