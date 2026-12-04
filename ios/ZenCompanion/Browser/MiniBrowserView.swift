@@ -552,7 +552,7 @@ struct MiniBrowserView: View {
                 ScreenRecordingAreaPicker { area in
                     // A moment for the picker to leave the screen first.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [model] in
-                        ScreenRecording.shared.start(area: area) { model.showNotice($0) }
+                        ScreenRecording.shared.start(area: area, page: model.webView) { model.showNotice($0) }
                     }
                 }
                 .zIndex(11)

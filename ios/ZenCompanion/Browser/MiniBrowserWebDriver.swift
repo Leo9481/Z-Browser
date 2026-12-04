@@ -184,6 +184,12 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: AutofillBridge.handlerName
         )
         MiniBrowserModel.addCredentialScripts(to: configuration.userContentController)
+        // A call's sound for a screen recording, taken from inside the page.
+        configuration.userContentController.add(
+            PageSound.Handler(),
+            contentWorld: PageSound.world,
+            name: PageSound.handlerName
+        )
 
         let webView = MiniBrowserWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = driver

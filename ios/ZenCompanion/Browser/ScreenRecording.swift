@@ -5,6 +5,7 @@ import ReplayKit
 import SwiftUI
 import UIKit
 import VideoToolbox
+import WebKit
 
 /// Records the browser's own screen into a video in Photos. It can do less
 /// work than the system recorder: by default 30 frames a second and a
@@ -68,6 +69,8 @@ final class ScreenRecording {
     }
 
     @ObservationIgnored private var writer: RecordingWriter?
+    /// The page whose call sound is taken from inside it (see `PageSound`).
+    @ObservationIgnored private weak var soundPage: WKWebView?
 
     private init() {
         let defaults = UserDefaults.standard
@@ -83,7 +86,7 @@ final class ScreenRecording {
     /// Starts recording. [report] shows a notice when something goes wrong.
     /// [area] is the part of the screen to keep, from 0 to 1 each way as
     /// the screen shows it; nil keeps all of it.
-    func start(area: CGRect? = nil, report: @escaping (String) -> Void) {
+    func start(area: CGRect? = nil, page: WKWebView? = nil, report: @escaping (String) -> Void) {
         guard !isRecording, !isStarting else { return }
         let recorder = RPScreenRecorder.shared()
         guard recorder.isAvailable else {
@@ -120,6 +123,10 @@ final class ScreenRecording {
                 }
                 self.isRecording = true
                 self.startedAt = .now
+                if let page {
+                    self.soundPage = page
+                    Task { await PageSound.set(true, microphone: self.includesMicrophone, in: page) }
+                }
             }
         })
     }
@@ -130,6 +137,10 @@ final class ScreenRecording {
         isRecording = false
         startedAt = nil
         self.writer = nil
+        if let page = soundPage {
+            soundPage = nil
+            Task { await PageSound.set(false, microphone: false, in: page) }
+        }
         // Saving can take a moment; it carries on if the app leaves the screen.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Save screen recording")
         RPScreenRecorder.shared().stopCapture { _ in
@@ -145,9 +156,10 @@ final class ScreenRecording {
                     // says what sound came in and how loud it got: pieces
                     // that are kept but silent mean iOS sent blank sound.
                     let details = "Sound: page \(sound.pageIn) in, \(sound.pageKept) kept, loudest \(sound.pageLoudest)%"
+                        + " · call \(sound.callIn) in, \(sound.callKept) kept, loudest \(sound.callLoudest)%"
                         + " · mic \(sound.micIn) in, \(sound.micKept) kept, loudest \(sound.micLoudest)%"
                         + " · errors \(sound.errors)"
-                    guard saved.ok, sound.pageKept + sound.micKept == 0 else {
+                    guard saved.ok, sound.pageKept + sound.callKept + sound.micKept == 0 else {
                         report(saved.message + "\n" + details)
                         return
                     }
@@ -155,6 +167,11 @@ final class ScreenRecording {
                 }
             }
         }
+    }
+
+    /// A piece of a call's sound, taken from inside the page.
+    func receivePageSound(_ data: Data, rate: Double) {
+        writer?.appendCallSound(data, rate: rate)
     }
 
     private static func saveToPhotos(_ file: URL) async -> (ok: Bool, message: String) {
@@ -197,12 +214,20 @@ private final class RecordingWriter: @unchecked Sendable {
     private var lastFrameTime: CMTime?
     private var finished = false
     private var sound = SoundCount()
+    /// When the page last sent a call's sound. While it does, iOS's own
+    /// sound of the app is silence (iOS leaves calls out of recordings), so
+    /// it is left out: the call's sound takes its place in the page track.
+    private var lastCallSound: CMTime?
+    /// Where the next piece of call sound starts, so pieces follow on.
+    private var callNext: CMTime?
 
     /// How many pieces of sound came in and went into the file.
     struct SoundCount {
         var pageIn = 0, pageKept = 0, micIn = 0, micKept = 0, errors = 0
+        /// A call's sound, taken from inside the page.
+        var callIn = 0, callKept = 0
         /// The loudest moment, 0 to 100 (100 is full scale).
-        var pageLoudest = 0, micLoudest = 0
+        var pageLoudest = 0, micLoudest = 0, callLoudest = 0
     }
 
     init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
@@ -223,11 +248,12 @@ private final class RecordingWriter: @unchecked Sendable {
             case .audioApp:
                 sound.pageIn += 1
                 sound.pageLoudest = max(sound.pageLoudest, Self.loudness(of: buffer))
-                if appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
+                if !callSoundIsOn(at: buffer), appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
             case .audioMic:
                 sound.micIn += 1
                 sound.micLoudest = max(sound.micLoudest, Self.loudness(of: buffer))
-                if appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
+                // In a call the page's sound already has the microphone in it.
+                if !callSoundIsOn(at: buffer), appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
             @unknown default: break
             }
         }
@@ -267,6 +293,67 @@ private final class RecordingWriter: @unchecked Sendable {
         // Sound before the first frame has nowhere to go.
         guard lastFrameTime != nil, writer?.status == .writing, let track else { return false }
         return track.append(buffer)
+    }
+
+    private func callSoundIsOn(at buffer: CMSampleBuffer) -> Bool {
+        guard let lastCallSound else { return false }
+        return abs(CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(buffer), lastCallSound).seconds) < 1
+    }
+
+    /// A piece of a call's sound from the page: 16-bit mono at [rate]. It
+    /// is timed by when it arrived, as ReplayKit times by the same clock.
+    func appendCallSound(_ data: Data, rate: Double) {
+        let now = CMClockGetTime(CMClockGetHostTimeClock())
+        queue.async { [self] in
+            guard !finished, rate >= 8000, data.count >= 2 else { return }
+            let frames = data.count / 2
+            let duration = CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(rate))
+            var start = CMTimeSubtract(now, duration)
+            if let next = callNext, abs(CMTimeSubtract(start, next).seconds) < 0.25 { start = next }
+            callNext = CMTimeAdd(start, duration)
+            lastCallSound = now
+            sound.callIn += 1
+            guard let buffer = Self.soundBuffer(data, rate: rate, at: start) else {
+                sound.errors += 1
+                return
+            }
+            sound.callLoudest = max(sound.callLoudest, Self.loudness(of: buffer))
+            if appendAudio(buffer, to: appAudio) { sound.callKept += 1 }
+        }
+    }
+
+    private static func soundBuffer(_ data: Data, rate: Double, at time: CMTime) -> CMSampleBuffer? {
+        var format = AudioStreamBasicDescription(
+            mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2,
+            mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0
+        )
+        var description: CMAudioFormatDescription?
+        guard CMAudioFormatDescriptionCreate(
+            allocator: kCFAllocatorDefault, asbd: &format, layoutSize: 0, layout: nil,
+            magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &description
+        ) == noErr, let description else { return nil }
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(
+            allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: data.count,
+            blockAllocator: kCFAllocatorDefault, customBlockSource: nil, offsetToData: 0,
+            dataLength: data.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block
+        ) == kCMBlockBufferNoErr, let block else { return nil }
+        let copied = data.withUnsafeBytes { bytes -> OSStatus in
+            guard let base = bytes.baseAddress else { return -1 }
+            return CMBlockBufferReplaceDataBytes(
+                with: base, blockBuffer: block, offsetIntoDestination: 0, dataLength: data.count
+            )
+        }
+        guard copied == kCMBlockBufferNoErr else { return nil }
+        var out: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: description,
+            sampleCount: data.count / 2, presentationTimeStamp: time,
+            packetDescriptions: nil, sampleBufferOut: &out
+        ) == noErr else { return nil }
+        return out
     }
 
     /// How loud the loudest sample of [buffer] is, 0 to 100.
@@ -472,6 +559,10 @@ private final class AudioTrack {
     private var targetDescription: CMAudioFormatDescription?
     private var converter: AudioConverterRef?
     private var converterSource: AudioStreamBasicDescription?
+    /// Where the last sound written ends. Sound must go forward: a piece
+    /// that starts before it (as when the call's sound takes over from
+    /// iOS's) is left out, as the writer would fail on it.
+    private var end: CMTime?
 
     init(_ input: AVAssetWriterInput) { self.input = input }
 
@@ -485,17 +576,29 @@ private final class AudioTrack {
               let description = CMSampleBufferGetFormatDescription(buffer),
               let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
         else { return false }
+        let start = CMSampleBufferGetPresentationTimeStamp(buffer)
+        if let end, CMTimeCompare(start, CMTimeSubtract(end, CMTime(value: 1, timescale: 1000))) < 0 {
+            return false
+        }
         guard let target else {
             self.target = format
             targetDescription = description
-            return input.append(buffer)
+            return write(buffer)
         }
         if Self.same(format, target) {
-            return input.append(buffer)
+            return write(buffer)
         } else if let converted = convert(buffer, from: format, to: target) {
-            return input.append(converted)
+            return write(converted)
         }
         return false
+    }
+
+    private func write(_ buffer: CMSampleBuffer) -> Bool {
+        guard input.append(buffer) else { return false }
+        let start = CMSampleBufferGetPresentationTimeStamp(buffer)
+        let duration = CMSampleBufferGetDuration(buffer)
+        end = duration.isValid ? CMTimeAdd(start, duration) : start
+        return true
     }
 
     private static func same(_ a: AudioStreamBasicDescription, _ b: AudioStreamBasicDescription) -> Bool {
@@ -971,5 +1074,117 @@ struct ScreenRecordingAreaPicker: View {
         let x = min(max(rect.minX, 0), area.width - width)
         let y = min(max(rect.minY, 0), area.height - height)
         return CGRect(x: x, y: y, width: width, height: height)
+    }
+}
+
+/// A call's sound, taken from inside the page. During a call iOS gives a
+/// recording silence instead of the app's sound, so a script in the page
+/// listens to the call's streams itself (the ones its <video> and <audio>
+/// play) and sends their sound here, about ten times a second. The
+/// person's own voice is in the page's muted self-view; it is left out
+/// unless "Include microphone" is on.
+enum PageSound {
+    static let world = WKContentWorld.world(name: "ZBrowserRecordSound")
+    static let handlerName = "zbRecordSound"
+
+    /// Starts or stops listening in [page]'s main frame and the frames of
+    /// the same site inside it.
+    @MainActor
+    static func set(_ on: Bool, microphone: Bool, in page: WKWebView) async {
+        _ = try? await page.callAsyncJavaScript(
+            script, arguments: ["on": on, "mic": microphone], in: nil, contentWorld: world
+        )
+    }
+
+    private static let script = """
+    const prior = window.__zbRecordSound;
+    if (prior) { prior.stop(); window.__zbRecordSound = null; }
+    if (!on) return 'off';
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return 'none';
+    const context = new Context();
+    const mixer = context.createGain();
+    const processor = context.createScriptProcessor(4096, 1, 1);
+    const silent = context.createGain();
+    silent.gain.value = 0;
+    mixer.connect(processor);
+    processor.connect(silent);
+    silent.connect(context.destination);
+    const sources = new Map();
+    const documents = () => {
+        const list = [document];
+        for (const frame of document.querySelectorAll('iframe')) {
+            try { if (frame.contentDocument) list.push(frame.contentDocument); } catch (e) {}
+        }
+        return list;
+    };
+    const scan = () => {
+        if (context.state === 'suspended') context.resume().catch(() => {});
+        const live = new Set();
+        for (const doc of documents()) {
+            for (const element of doc.querySelectorAll('video, audio')) {
+                const stream = element.srcObject;
+                if (!stream || typeof stream.getAudioTracks !== 'function') continue;
+                if (element.muted && !mic) continue;
+                for (const track of stream.getAudioTracks()) {
+                    if (track.readyState !== 'live') continue;
+                    live.add(track.id);
+                    if (sources.has(track.id)) continue;
+                    try {
+                        const source = context.createMediaStreamSource(new MediaStream([track]));
+                        source.connect(mixer);
+                        sources.set(track.id, source);
+                    } catch (e) {}
+                }
+            }
+        }
+        for (const [id, source] of sources) {
+            if (!live.has(id)) { source.disconnect(); sources.delete(id); }
+        }
+    };
+    processor.onaudioprocess = (event) => {
+        if (sources.size === 0) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const samples = new Int16Array(input.length);
+        for (let i = 0; i < input.length; i++) {
+            const value = Math.max(-1, Math.min(1, input[i]));
+            samples[i] = value < 0 ? value * 32768 : value * 32767;
+        }
+        const bytes = new Uint8Array(samples.buffer);
+        let text = '';
+        for (let i = 0; i < bytes.length; i += 8192) {
+            text += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
+        try {
+            window.webkit.messageHandlers.zbRecordSound.postMessage({ rate: context.sampleRate, sound: btoa(text) });
+        } catch (e) {}
+    };
+    scan();
+    const timer = setInterval(scan, 1000);
+    window.__zbRecordSound = {
+        stop() {
+            clearInterval(timer);
+            processor.onaudioprocess = null;
+            for (const source of sources.values()) source.disconnect();
+            sources.clear();
+            try { mixer.disconnect(); processor.disconnect(); silent.disconnect(); } catch (e) {}
+            context.close().catch(() => {});
+        }
+    };
+    return 'on';
+    """
+
+    /// Hands each piece to the recorder.
+    final class Handler: NSObject, WKScriptMessageHandler {
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any],
+                  let text = body["sound"] as? String,
+                  let rate = (body["rate"] as? NSNumber)?.doubleValue,
+                  let data = Data(base64Encoded: text)
+            else { return }
+            MainActor.assumeIsolated {
+                ScreenRecording.shared.receivePageSound(data, rate: rate)
+            }
+        }
     }
 }
