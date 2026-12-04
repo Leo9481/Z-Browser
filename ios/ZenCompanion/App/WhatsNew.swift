@@ -25,17 +25,17 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "2.2.1",
-        title: "Z-Browser 2.2.1",
-        subtitle: String(localized: "Turn it sideways, and let pages open their apps."),
+        version: "2.3.0",
+        title: "Z-Browser 2.3.0",
+        subtitle: String(localized: "Record the screen, and use Z-Browser in your language."),
         heroImage: "WhatsNewHero",
         heroAccessibilityLabel: String(localized: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions"),
         featuresHeading: String(localized: "NEW IN THIS VERSION"),
         items: [
-            WhatsNewItem(id: "landscape", title: String(localized: "Landscape browsing")),
-            WhatsNewItem(id: "sideways-overview", title: String(localized: "Sideways tab overview")),
-            WhatsNewItem(id: "edge-to-edge", title: String(localized: "Edge-to-edge pages")),
-            WhatsNewItem(id: "open-in-apps", title: String(localized: "Open links in apps"))
+            WhatsNewItem(id: "screen-recorder", title: String(localized: "Screen recorder")),
+            WhatsNewItem(id: "record-area", title: String(localized: "Record a screen area")),
+            WhatsNewItem(id: "call-sound", title: String(localized: "Call sound in recordings")),
+            WhatsNewItem(id: "languages", title: String(localized: "Z-Browser in 8 languages"))
         ]
     )
 }
