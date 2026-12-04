@@ -1,13 +1,127 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "CFBundleDisplayName": {
+      "comment": "Bundle display name",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        }
+      }
+    },
+    "CFBundleName": {
+      "comment": "Bundle name",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser"
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Websites, die du im Browser erlaubst, können deine Kamera verwenden. Außerdem kannst du damit den QR-Code eines VPN-Servers scannen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites you allow in the browser can use your camera, and you can scan a VPN server's QR code with it."
           }
         },
         "es": {
@@ -49,12 +163,18 @@
       }
     },
     "NSFaceIDUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Z-Browser verwendet Face ID, um deine privaten Tabs, Passkeys, gesicherten Passwörter und Kontaktdaten zu entsperren."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser uses Face ID to unlock your private tabs, passkeys, saved passwords and contact info."
           }
         },
         "es": {
@@ -96,12 +216,18 @@
       }
     },
     "NSLocalNetworkUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Z-Browser lädt das Symbol eines synchronisierten Tabs von dessen eigener Adresse, die ein Gerät in deinem lokalen Netzwerk sein kann."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser loads the icon of a synced tab from the tab's own address, which may be a device on your local network."
           }
         },
         "es": {
@@ -143,12 +269,18 @@
       }
     },
     "NSLocationWhenInUseUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Websites, die du im Browser erlaubst, können deinen Standort verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites you allow in the browser can use your location."
           }
         },
         "es": {
@@ -190,12 +322,18 @@
       }
     },
     "NSMicrophoneUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Websites, die du im Browser erlaubst, können dein Mikrofon verwenden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites you allow in the browser can use your microphone."
           }
         },
         "es": {
@@ -237,12 +375,18 @@
       }
     },
     "NSPhotoLibraryAddUsageDescription": {
-      "extractionState": "manual",
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Bilder, die du von einer Website sicherst, landen in deiner Fotomediathek."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images you save from a website go to your photo library."
           }
         },
         "es": {

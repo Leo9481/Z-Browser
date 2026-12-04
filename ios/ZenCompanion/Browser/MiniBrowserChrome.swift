@@ -1805,7 +1805,7 @@ struct MiniBrowserTopBar: View {
         .menuOrder(.fixed)
         .buttonStyle(GlyphPressStyle())
         .disabled(model.isPrivate)
-        .accessibilityLabel(Text(verbatim: saved ? "Remove from Raindrop" : "Save to Raindrop"))
+        .accessibilityLabel(saved ? Text("Remove from Raindrop") : Text("Save to Raindrop"))
         // The collections for the menu, once: Raindrop counts every request.
         .task(id: raindrop.isConnected) {
             if raindrop.collections.isEmpty { await raindrop.refreshCollections() }

@@ -264,8 +264,11 @@ final class BrowserVPN {
         }
         if Task.isCancelled { return }
         // None answered: off, and said so.
-        let profile = activeProfile.map { " in \u{201C}\($0.name)\u{201D}" } ?? ""
-        allFailedMessage = String(localized: "None of the VPN servers\(profile) answered, so the browser VPN was turned off. Pages load without it now.")
+        if let profile = activeProfile {
+            allFailedMessage = String(localized: "None of the VPN servers in \u{201C}\(profile.name)\u{201D} answered, so the browser VPN was turned off. Pages load without it now.")
+        } else {
+            allFailedMessage = String(localized: "None of the VPN servers answered, so the browser VPN was turned off. Pages load without it now.")
+        }
         enabled = false
         UserDefaults.standard.set(false, forKey: Self.enabledKey)
         status = .off

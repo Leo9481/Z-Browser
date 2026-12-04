@@ -1,0 +1,144 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Close": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schließen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Open a sign-in page in Z-Browser and use the suggestion above the keyboard. Settings → Autofill there moves logins to another password app.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne eine Anmeldeseite in Z-Browser und nutze den Vorschlag über der Tastatur. Unter Einstellungen → Automatisch ausfüllen kannst du dort Anmeldedaten in eine andere Passwort-App übertragen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre una página de inicio de sesión en Z-Browser y usa la sugerencia sobre el teclado. Allí, Ajustes → Autorrelleno mueve los inicios de sesión a otra app de contraseñas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez une page de connexion dans Z-Browser et utilisez la suggestion au-dessus du clavier. Là-bas, Réglages → Remplissage auto transfère les identifiants vers une autre app de mots de passe."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri una pagina di accesso in Z-Browser e usa il suggerimento sopra la tastiera. Lì, Impostazioni → Compilazione automatica sposta i login in un’altra app di password."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra uma página de login no Z-Browser e use a sugestão acima do teclado. Lá, Ajustes → Preenchimento automático move os logins para outro app de senhas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте страницу входа в Z-Browser и воспользуйтесь подсказкой над клавиатурой. Там же «Настройки» → «Автозаполнение» переносит данные входа в другое приложение для паролей."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Z-Browser 中打开登录页面，然后使用键盘上方的建议。在那里的“设置”→“自动填充”中可将登录信息移到其他密码 App。"
+          }
+        }
+      }
+    },
+    "Z-Browser fills its logins itself": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser füllt seine Anmeldedaten selbst aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser rellena sus inicios de sesión por sí mismo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser remplit lui-même ses identifiants"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser compila da solo i suoi login"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Z-Browser preenche os próprios logins"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser сам заполняет свои данные входа"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 会自行填充其登录信息"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
