@@ -2175,6 +2175,10 @@ struct SettingsMenuValue: View {
                 .font(.system(size: 10, weight: .semibold))
         }
         .foregroundStyle(Palette.ink(scheme).opacity(0.65))
+        // A bigger target than the words alone, so a tap near them counts.
+        .padding(.vertical, 10)
+        .padding(.leading, 12)
+        .contentShape(Rectangle())
     }
 }
 
