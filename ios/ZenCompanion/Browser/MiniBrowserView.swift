@@ -1852,7 +1852,8 @@ private extension MiniBrowserView {
             Text(text)
                 .zenFont(16, weight: .semibold, design: .rounded)
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                // Most notices take a line or two; a long one keeps all of it.
+                .lineLimit(5)
 
             if let action = model.noticeActionTitle {
                 Spacer(minLength: 4)

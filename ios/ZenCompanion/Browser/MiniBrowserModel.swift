@@ -1759,6 +1759,8 @@ final class MiniBrowserModel {
         pinNotice = text
         pinNoticeSymbol = symbol
         pinNoticeDismissTask?.cancel()
+        // A long notice stays long enough to read: about 15 letters a second.
+        let duration = max(duration, Double(text.count) / 15)
         pinNoticeDismissTask = Task {
             let nanoseconds = UInt64(duration * 1_000_000_000)
             try? await Task.sleep(nanoseconds: nanoseconds)
