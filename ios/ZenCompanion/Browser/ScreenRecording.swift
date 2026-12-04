@@ -100,7 +100,10 @@ final class ScreenRecording {
         isStarting = true
         recorder.isMicrophoneEnabled = includesMicrophone
         recorder.startCapture(handler: { buffer, type, error in
-            guard error == nil else { return }
+            guard error == nil else {
+                writer.noteError()
+                return
+            }
             writer.append(buffer, type: type)
         }, completionHandler: { error in
             Task { @MainActor in
@@ -130,32 +133,39 @@ final class ScreenRecording {
         // Saving can take a moment; it carries on if the app leaves the screen.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Save screen recording")
         RPScreenRecorder.shared().stopCapture { _ in
-            writer.finish { file in
+            writer.finish { file, sound in
                 Task { @MainActor in
                     defer { UIApplication.shared.endBackgroundTask(task) }
                     guard let file else {
                         report(String(localized: "The recording was too short or couldn't be saved."))
                         return
                     }
-                    report(await Self.saveToPhotos(file))
+                    let saved = await Self.saveToPhotos(file)
+                    guard saved.ok, sound.pageKept + sound.micKept == 0 else {
+                        report(saved.message)
+                        return
+                    }
+                    // Saved, but silent: say what sound came in, to tell
+                    // iOS giving none apart from the writer losing it.
+                    report(String(localized: "Screen recording saved to Photos, but without sound. Sound received from the page: \(sound.pageIn), from the microphone: \(sound.micIn); kept: \(sound.pageKept + sound.micKept); errors: \(sound.errors)."))
                 }
             }
         }
     }
 
-    private static func saveToPhotos(_ file: URL) async -> String {
+    private static func saveToPhotos(_ file: URL) async -> (ok: Bool, message: String) {
         defer { try? FileManager.default.removeItem(at: file) }
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            return String(localized: "Z-Browser can't add to Photos, so the recording was lost. Allow it in Settings → Privacy & Security → Photos.")
+            return (false, String(localized: "Z-Browser can't add to Photos, so the recording was lost. Allow it in Settings → Privacy & Security → Photos."))
         }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: file)
             }
-            return String(localized: "Screen recording saved to Photos.")
+            return (true, String(localized: "Screen recording saved to Photos."))
         } catch {
-            return String(localized: "The recording couldn't be saved to Photos: \(error.localizedDescription)")
+            return (false, String(localized: "The recording couldn't be saved to Photos: \(error.localizedDescription)"))
         }
     }
 }
@@ -182,6 +192,12 @@ private final class RecordingWriter: @unchecked Sendable {
     private var micAudio: AudioTrack?
     private var lastFrameTime: CMTime?
     private var finished = false
+    private var sound = SoundCount()
+
+    /// How many pieces of sound came in and went into the file.
+    struct SoundCount {
+        var pageIn = 0, pageKept = 0, micIn = 0, micKept = 0, errors = 0
+    }
 
     init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
         self.file = file
@@ -198,8 +214,12 @@ private final class RecordingWriter: @unchecked Sendable {
             guard !finished else { return }
             switch type {
             case .video: appendVideo(buffer)
-            case .audioApp: appendAudio(buffer, to: appAudio)
-            case .audioMic: appendAudio(buffer, to: micAudio)
+            case .audioApp:
+                sound.pageIn += 1
+                if appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
+            case .audioMic:
+                sound.micIn += 1
+                if appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
             @unknown default: break
             }
         }
@@ -235,10 +255,14 @@ private final class RecordingWriter: @unchecked Sendable {
         }
     }
 
-    private func appendAudio(_ buffer: CMSampleBuffer, to track: AudioTrack?) {
+    private func appendAudio(_ buffer: CMSampleBuffer, to track: AudioTrack?) -> Bool {
         // Sound before the first frame has nowhere to go.
-        guard lastFrameTime != nil, writer?.status == .writing, let track else { return }
-        track.append(buffer)
+        guard lastFrameTime != nil, writer?.status == .writing, let track else { return false }
+        return track.append(buffer)
+    }
+
+    func noteError() {
+        queue.async { [self] in sound.errors += 1 }
     }
 
     private func setUp(width: Int, height: Int, orientation: CGImagePropertyOrientation) -> Bool {
@@ -352,20 +376,21 @@ private final class RecordingWriter: @unchecked Sendable {
     }
 
     /// Closes the file; [done] gets it, or nil when nothing was recorded.
-    func finish(_ done: @escaping (URL?) -> Void) {
+    func finish(_ done: @escaping (URL?, SoundCount) -> Void) {
         queue.async { [self] in
             finished = true
+            let sound = sound
             guard let writer, writer.status == .writing, lastFrameTime != nil else {
                 writer?.cancelWriting()
                 try? FileManager.default.removeItem(at: file)
-                done(nil)
+                done(nil, sound)
                 return
             }
             video?.markAsFinished()
             appAudio?.input.markAsFinished()
             micAudio?.input.markAsFinished()
             writer.finishWriting { [file] in
-                done(writer.status == .completed ? file : nil)
+                done(writer.status == .completed ? file : nil, sound)
             }
         }
     }
@@ -397,22 +422,23 @@ private final class AudioTrack {
         if let converter { AudioConverterDispose(converter) }
     }
 
-    func append(_ buffer: CMSampleBuffer) {
+    /// True when the sound went into the file.
+    func append(_ buffer: CMSampleBuffer) -> Bool {
         guard input.isReadyForMoreMediaData,
               let description = CMSampleBufferGetFormatDescription(buffer),
               let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
-        else { return }
+        else { return false }
         guard let target else {
             self.target = format
             targetDescription = description
-            input.append(buffer)
-            return
+            return input.append(buffer)
         }
         if Self.same(format, target) {
-            input.append(buffer)
+            return input.append(buffer)
         } else if let converted = convert(buffer, from: format, to: target) {
-            input.append(converted)
+            return input.append(converted)
         }
+        return false
     }
 
     private static func same(_ a: AudioStreamBasicDescription, _ b: AudioStreamBasicDescription) -> Bool {
