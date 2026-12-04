@@ -259,8 +259,13 @@ private final class RecordingWriter: @unchecked Sendable {
             case .video: appendVideo(buffer)
             case .audioApp:
                 sound.pageIn += 1
-                sound.pageLoudest = max(sound.pageLoudest, Self.loudness(of: buffer))
-                if !callSoundIsOn(at: buffer), appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
+                let loudness = Self.loudness(of: buffer)
+                sound.pageLoudest = max(sound.pageLoudest, loudness)
+                // Once a call was heard, iOS's blank sound is left out
+                // altogether: written in a pause, it would push out the
+                // call's next words. The pause is filled with silence.
+                let blank = lastCallSound != nil && loudness == 0
+                if !blank, !callSoundIsOn(at: buffer), appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
             case .audioMic:
                 sound.micIn += 1
                 sound.micLoudest = max(sound.micLoudest, Self.loudness(of: buffer))
@@ -334,6 +339,11 @@ private final class RecordingWriter: @unchecked Sendable {
                 callClockOffset = min(callClockOffset ?? offset, offset)
                 start = CMTime(seconds: time + (callClockOffset ?? offset), preferredTimescale: CMTimeScale(rate))
             } else if let next = callNext, abs(CMTimeSubtract(start, next).seconds) < 0.25 {
+                start = next
+            }
+            // A piece a little early for the one before it moves up to
+            // follow it, instead of being left out.
+            if let next = callNext, CMTimeCompare(start, next) < 0, CMTimeSubtract(next, start).seconds < 0.5 {
                 start = next
             }
             callNext = CMTimeAdd(start, duration)
