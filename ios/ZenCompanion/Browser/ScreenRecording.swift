@@ -4,6 +4,7 @@ import Photos
 import ReplayKit
 import SwiftUI
 import UIKit
+import VideoToolbox
 
 /// Records the browser's own screen into a video in Photos. It can do less
 /// work than the system recorder: by default 30 frames a second and a
@@ -44,6 +45,10 @@ final class ScreenRecording {
     private(set) var startedAt: Date?
     /// The small stop button over the page.
     var pillOffset: CGSize = .zero
+    /// The area picker is on screen, before recording starts.
+    var isChoosingArea = false
+    /// The last area picked, from 0 to 1 each way; the picker starts there.
+    var lastArea = CGRect(x: 0.05, y: 0.15, width: 0.9, height: 0.55)
     var includesMicrophone: Bool {
         didSet { UserDefaults.standard.set(includesMicrophone, forKey: Self.microphoneKey) }
     }
@@ -76,7 +81,9 @@ final class ScreenRecording {
     }
 
     /// Starts recording. [report] shows a notice when something goes wrong.
-    func start(report: @escaping (String) -> Void) {
+    /// [area] is the part of the screen to keep, from 0 to 1 each way as
+    /// the screen shows it; nil keeps all of it.
+    func start(area: CGRect? = nil, report: @escaping (String) -> Void) {
         guard !isRecording, !isStarting else { return }
         let recorder = RPScreenRecorder.shared()
         guard recorder.isAvailable else {
@@ -87,7 +94,7 @@ final class ScreenRecording {
             .appendingPathComponent("Z-Browser recording \(UUID().uuidString).mp4")
         let writer = RecordingWriter(
             file: file, microphone: includesMicrophone,
-            shortSide: resolution.rawValue, frameRate: frameRate, format: format
+            shortSide: resolution.rawValue, frameRate: frameRate, format: format, area: area
         )
         self.writer = writer
         isStarting = true
@@ -162,20 +169,27 @@ private final class RecordingWriter: @unchecked Sendable {
     private let shortSide: Int
     private let frameRate: Int
     private let format: ScreenRecording.Format
+    /// The part of the screen to keep (0 to 1, as the screen shows it).
+    private let area: CGRect?
     private let queue = DispatchQueue(label: "ScreenRecording.writer")
     private var writer: AVAssetWriter?
     private var video: AVAssetWriterInput?
+    /// With an area: each frame is cut to it and scaled in a buffer of our own.
+    private var adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private var transfer: VTPixelTransferSession?
+    private var cleanAperture: CFDictionary?
     private var appAudio: AudioTrack?
     private var micAudio: AudioTrack?
     private var lastFrameTime: CMTime?
     private var finished = false
 
-    init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format) {
+    init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
         self.file = file
         self.microphone = microphone
         self.shortSide = shortSide
         self.frameRate = frameRate
         self.format = format
+        self.area = area
     }
 
     func append(_ buffer: CMSampleBuffer, type: RPSampleBufferType) {
@@ -206,7 +220,19 @@ private final class RecordingWriter: @unchecked Sendable {
             return
         }
         guard let video, video.isReadyForMoreMediaData else { return }
-        if video.append(buffer) { lastFrameTime = time }
+        if let adaptor {
+            guard let image = CMSampleBufferGetImageBuffer(buffer), let pool = adaptor.pixelBufferPool,
+                  let transfer, let cleanAperture else { return }
+            // The clean aperture tells the transfer which part to keep.
+            CVBufferSetAttachment(image, kCVImageBufferCleanApertureKey, cleanAperture, .shouldNotPropagate)
+            var cut: CVPixelBuffer?
+            guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &cut) == kCVReturnSuccess, let cut,
+                  VTPixelTransferSessionTransferImage(transfer, from: image, to: cut) == noErr
+            else { return }
+            if adaptor.append(cut, withPresentationTime: time) { lastFrameTime = time }
+        } else if video.append(buffer) {
+            lastFrameTime = time
+        }
     }
 
     private func appendAudio(_ buffer: CMSampleBuffer, to track: AudioTrack?) {
@@ -217,10 +243,14 @@ private final class RecordingWriter: @unchecked Sendable {
 
     private func setUp(width: Int, height: Int, orientation: CGImagePropertyOrientation) -> Bool {
         guard let writer = try? AVAssetWriter(outputURL: file, fileType: .mp4) else { return false }
-        let scale = shortSide == 0 ? 1 : min(1, CGFloat(shortSide) / CGFloat(min(width, height)))
+        // The part kept, in the frame's own pixels.
+        let full = CGRect(x: 0, y: 0, width: width, height: height)
+        let kept = area.map { Self.pixels(of: $0, width: width, height: height, orientation: orientation) } ?? full
+        guard kept.width >= 16, kept.height >= 16 else { return false }
+        let scale = shortSide == 0 ? 1 : min(1, CGFloat(shortSide) / min(kept.width, kept.height))
         // Even sizes, as the encoder wants.
-        let outWidth = Int((CGFloat(width) * scale / 2).rounded()) * 2
-        let outHeight = Int((CGFloat(height) * scale / 2).rounded()) * 2
+        let outWidth = max(16, Int((kept.width * scale / 2).rounded()) * 2)
+        let outHeight = max(16, Int((kept.height * scale / 2).rounded()) * 2)
         // About 0.2 bits a pixel per frame for H.264, a third less for HEVC:
         // 720p at 30 fps comes to about 6 Mbit/s.
         let bitsPerPixel = format == .hevc ? 0.13 : 0.2
@@ -249,6 +279,27 @@ private final class RecordingWriter: @unchecked Sendable {
         }
         guard writer.canAdd(video) else { return false }
         writer.add(video)
+        if kept != full {
+            var session: VTPixelTransferSession?
+            guard VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session) == noErr,
+                  let session else { return false }
+            VTSessionSetProperty(session, key: kVTPixelTransferPropertyKey_ScalingMode,
+                                 value: kVTScalingMode_CropSourceToCleanAperture)
+            transfer = session
+            adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                kCVPixelBufferWidthKey as String: outWidth,
+                kCVPixelBufferHeightKey as String: outHeight,
+                kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+            ])
+            // Width, height, and the offsets of its middle from the frame's middle.
+            cleanAperture = [
+                kCVImageBufferCleanApertureWidthKey as String: kept.width,
+                kCVImageBufferCleanApertureHeightKey as String: kept.height,
+                kCVImageBufferCleanApertureHorizontalOffsetKey as String: kept.midX - CGFloat(width) / 2,
+                kCVImageBufferCleanApertureVerticalOffsetKey as String: kept.midY - CGFloat(height) / 2,
+            ] as CFDictionary
+        }
 
         func audioInput(channels: Int) -> AVAssetWriterInput {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
@@ -270,6 +321,27 @@ private final class RecordingWriter: @unchecked Sendable {
         self.writer = writer
         self.video = video
         return true
+    }
+
+    /// [area] as the screen shows it, in the frame's own pixels: a frame from
+    /// a sideways phone is still upright for the phone held straight.
+    private static func pixels(of area: CGRect, width: Int, height: Int, orientation: CGImagePropertyOrientation) -> CGRect {
+        let w = CGFloat(width), h = CGFloat(height)
+        let a = area.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let rect: CGRect
+        switch orientation {
+        case .right:
+            rect = CGRect(x: a.minY * w, y: (1 - a.maxX) * h, width: a.height * w, height: a.width * h)
+        case .left:
+            rect = CGRect(x: (1 - a.maxY) * w, y: a.minX * h, width: a.height * w, height: a.width * h)
+        case .down:
+            rect = CGRect(x: (1 - a.maxX) * w, y: (1 - a.maxY) * h, width: a.width * w, height: a.height * h)
+        default:
+            rect = CGRect(x: a.minX * w, y: a.minY * h, width: a.width * w, height: a.height * h)
+        }
+        // Whole, even pixels.
+        func even(_ value: CGFloat) -> CGFloat { (value / 2).rounded(.down) * 2 }
+        return CGRect(x: even(rect.minX), y: even(rect.minY), width: even(rect.width), height: even(rect.height))
     }
 
     private static func orientation(of buffer: CMSampleBuffer) -> CGImagePropertyOrientation {
@@ -636,5 +708,185 @@ struct ScreenRecordingPill: View {
             width: min(max(offset.width, -maxX), maxX),
             height: min(max(offset.height, minY), maxY)
         )
+    }
+}
+
+/// Before recording: the screen dims and a box shows what will be
+/// recorded. Drag inside it to move it, drag a corner to size it. It goes
+/// away before recording starts, so it isn't in the video.
+struct ScreenRecordingAreaPicker: View {
+    @Bindable private var recording = ScreenRecording.shared
+    /// Starts recording: the area (0 to 1 each way), or nil for all of it.
+    let onRecord: (CGRect?) -> Void
+    @State private var box: CGRect = .zero
+    @State private var boxAtDragStart: CGRect?
+    @State private var area: CGSize = .zero
+
+    private static let minimumSide: CGFloat = 80
+
+    var body: some View {
+        ZStack {
+            if recording.isChoosingArea {
+                picker
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: recording.isChoosingArea)
+    }
+
+    private var picker: some View {
+        ZStack {
+            boxLayer
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                Text("Drag the box over what you want to record")
+                    .zenFont(15, weight: .semibold, design: .rounded)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .padding(.top, 12)
+                    .allowsHitTesting(false)
+                Spacer()
+                buttons
+                    .padding(.bottom, 16)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    /// The whole screen, edge to edge: the box's points are the screen's.
+    private var boxLayer: some View {
+        ZStack {
+            // The dimmed screen with the box cut out of it.
+            Path { path in
+                path.addRect(CGRect(origin: .zero, size: area))
+                path.addRect(box)
+            }
+            // Touches outside the box stop here, away from the page.
+            .fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+
+            Rectangle()
+                .strokeBorder(Color.white, lineWidth: 2)
+                .frame(width: box.width, height: box.height)
+                .contentShape(Rectangle())
+                .position(x: box.midX, y: box.midY)
+                .gesture(drag { start, move in start.offsetBy(dx: move.width, dy: move.height) })
+                .accessibilityHidden(true)
+
+            ForEach(Corner.allCases, id: \.self) { corner in
+                handle(corner)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            area = size
+            let last = recording.lastArea
+            box = clamped(CGRect(x: last.minX * size.width, y: last.minY * size.height,
+                                 width: last.width * size.width, height: last.height * size.height))
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            pickerButton("Cancel", fill: Color.white.opacity(0.18)) {
+                recording.isChoosingArea = false
+            }
+            pickerButton("Whole screen", fill: Color.white.opacity(0.18)) {
+                finish(with: nil)
+            }
+            pickerButton("Record", systemImage: "record.circle.fill", fill: Color.red) {
+                finish(with: unitBox)
+            }
+        }
+    }
+
+    private func pickerButton(
+        _ title: LocalizedStringKey, systemImage: String? = nil, fill: Color, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let systemImage { Image(systemName: systemImage) }
+                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .zenFont(15, weight: .semibold, design: .rounded)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .background(fill, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The box from 0 to 1 each way.
+    private var unitBox: CGRect? {
+        guard area.width > 0, area.height > 0 else { return nil }
+        return CGRect(x: box.minX / area.width, y: box.minY / area.height,
+                      width: box.width / area.width, height: box.height / area.height)
+    }
+
+    private func finish(with unit: CGRect?) {
+        if let unit { recording.lastArea = unit }
+        // Gone at once, so the dimming isn't in the first frames.
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { recording.isChoosingArea = false }
+        onRecord(unit)
+    }
+
+    private enum Corner: CaseIterable { case topLeft, topRight, bottomLeft, bottomRight }
+
+    private func handle(_ corner: Corner) -> some View {
+        let point: CGPoint = switch corner {
+        case .topLeft: CGPoint(x: box.minX, y: box.minY)
+        case .topRight: CGPoint(x: box.maxX, y: box.minY)
+        case .bottomLeft: CGPoint(x: box.minX, y: box.maxY)
+        case .bottomRight: CGPoint(x: box.maxX, y: box.maxY)
+        }
+        return Circle()
+            .fill(Color.white)
+            .frame(width: 18, height: 18)
+            .shadow(color: .black.opacity(0.3), radius: 3)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .position(point)
+            .gesture(drag { start, move in
+                var minX = start.minX, minY = start.minY, maxX = start.maxX, maxY = start.maxY
+                switch corner {
+                case .topLeft: minX += move.width; minY += move.height
+                case .topRight: maxX += move.width; minY += move.height
+                case .bottomLeft: minX += move.width; maxY += move.height
+                case .bottomRight: maxX += move.width; maxY += move.height
+                }
+                minX = max(0, min(minX, maxX - Self.minimumSide))
+                minY = max(0, min(minY, maxY - Self.minimumSide))
+                maxX = min(area.width, max(maxX, minX + Self.minimumSide))
+                maxY = min(area.height, max(maxY, minY + Self.minimumSide))
+                return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+            })
+            .accessibilityHidden(true)
+    }
+
+    /// A drag that changes the box from where it was when the drag began.
+    private func drag(_ change: @escaping (CGRect, CGSize) -> CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let start = boxAtDragStart ?? box
+                boxAtDragStart = start
+                box = clamped(change(start, value.translation))
+            }
+            .onEnded { _ in boxAtDragStart = nil }
+    }
+
+    /// Keeps the box on screen and at least the smallest size.
+    private func clamped(_ rect: CGRect) -> CGRect {
+        guard area.width > 0, area.height > 0 else { return rect }
+        let width = min(max(rect.width, Self.minimumSide), area.width)
+        let height = min(max(rect.height, Self.minimumSide), area.height)
+        let x = min(max(rect.minX, 0), area.width - width)
+        let y = min(max(rect.minY, 0), area.height - height)
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 }

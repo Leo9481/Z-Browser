@@ -602,7 +602,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 rowDivider
                 ScreenRecordingMenuRows(ink: ink) {
                     withAnimation(motion) { model.collapseMenu() }
-                    ScreenRecording.shared.start { [model] in model.showNotice($0) }
+                    ScreenRecording.shared.isChoosingArea = true
                 } onStop: {
                     ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
                 }

@@ -513,6 +513,13 @@ struct MiniBrowserView: View {
                     ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
                 }
                 .zIndex(6.6)
+                ScreenRecordingAreaPicker { area in
+                    // A moment for the picker to leave the screen first.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [model] in
+                        ScreenRecording.shared.start(area: area) { model.showNotice($0) }
+                    }
+                }
+                .zIndex(11)
 
                 newPageFlightLayer
                     .zIndex(5.5)
