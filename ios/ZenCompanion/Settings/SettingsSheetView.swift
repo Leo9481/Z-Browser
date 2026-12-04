@@ -36,7 +36,7 @@ struct SettingsSheet: View {
     private var appVersionString: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "Version \(version) (\(build))"
+        return String(localized: "Version \(version) (\(build))")
     }
 
     /// The picker never shows a choice the capability forbids: a stored
@@ -53,6 +53,7 @@ struct SettingsSheet: View {
                 VStack(spacing: 20) {
                     accountCard
                     saveKindCard
+                    LanguageSettingsSection(scheme: scheme)
                     browserSection
                     layoutSection(model: model)
                     feedbackSection
@@ -1284,13 +1285,17 @@ private struct BackupSettingsPage: View {
 
     private static func summary(of file: BackupFile) -> String {
         let date = file.createdAt.formatted(date: .abbreviated, time: .shortened)
-        let settings = file.settings.count + file.sharedSettings.count
-        let tabs = file.tabs.count == 1 ? "1 tab" : "\(file.tabs.count) tabs"
-        let permissions = file.sitePermissions == nil ? "" : ", site permissions"
-        let locked = file.vault == nil
-            ? ""
-            : "\n\nIt has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too."
-        return String(localized: "From \(date): \(settings) settings\(permissions) and \(tabs).\(locked)\n\nYour current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again.")
+        let settingsCount = file.settings.count + file.sharedSettings.count
+        let settings = String(localized: "\(settingsCount) settings")
+        let tabs = String(localized: "\(file.tabs.count) tabs")
+        var text = file.sitePermissions == nil
+            ? String(localized: "From \(date): \(settings) and \(tabs).")
+            : String(localized: "From \(date): \(settings), site permissions and \(tabs).")
+        if file.vault != nil {
+            text += "\n\n" + String(localized: "It has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too.")
+        }
+        text += "\n\n" + String(localized: "Your current settings are replaced. The tabs are added to the ones open now. Z-Browser closes afterwards; open it again.")
+        return text
     }
 }
 
@@ -1559,7 +1564,7 @@ private struct BrowserVPNProfilePage: View {
             NavigationStack {
                 VPNConfigScanner { config in
                     scanning = false
-                    add(config, source: "QR code")
+                    add(config, source: .qrCode)
                 }
                 .ignoresSafeArea()
                 .navigationTitle(Text("Scan the config\u{2019}s QR code"))
@@ -1745,19 +1750,28 @@ private struct BrowserVPNProfilePage: View {
             error = String(localized: "The clipboard is empty.")
             return
         }
-        add(text, source: "clipboard")
+        add(text, source: .clipboard)
     }
 
     /// A config that came without a file: named after Proton's device name
     /// or the endpoint, which Rename can change.
-    private func add(_ config: String, source: String) {
+    private enum ConfigSource { case qrCode, clipboard, screenshot }
+
+    private func add(_ config: String, source: ConfigSource) {
         error = nil
         notice = nil
         let name = BrowserVPN.suggestedName(for: config) ?? "Server \((profile?.servers.count ?? 0) + 1)"
         if let problem = vpn.addServer(to: profileID, name: name, config: config) {
             error = problem
         } else {
-            notice = String(localized: "Added \u{201C}\(name)\u{201D} from the \(source). Rename it from its \u{22EF} menu if you like.")
+            switch source {
+            case .qrCode:
+                notice = String(localized: "Added \u{201C}\(name)\u{201D} from the QR code. Rename it from its \u{22EF} menu if you like.")
+            case .clipboard:
+                notice = String(localized: "Added \u{201C}\(name)\u{201D} from the clipboard. Rename it from its \u{22EF} menu if you like.")
+            case .screenshot:
+                notice = String(localized: "Added \u{201C}\(name)\u{201D} from the screenshot. Rename it from its \u{22EF} menu if you like.")
+            }
         }
     }
 
@@ -1772,7 +1786,7 @@ private struct BrowserVPNProfilePage: View {
             error = String(localized: "No WireGuard QR code in that picture.")
             return
         }
-        add(config, source: "screenshot")
+        add(config, source: .screenshot)
         if error == nil {
             notice = (notice ?? "") + " You can delete the screenshot now: it holds the server\u{2019}s private key."
         }

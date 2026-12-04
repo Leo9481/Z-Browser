@@ -340,7 +340,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
         HStack(spacing: 2) {
             sectionSide(title: "Private", selected: pages.showsPrivate) { onSwitchSection(true) }
             sectionSide(
-                title: pages.normalPageCount == 1 ? "1 Tab" : "\(pages.normalPageCount) Tabs",
+                title: "\(pages.normalPageCount) Tabs",
                 selected: !pages.showsPrivate
             ) { onSwitchSection(false) }
         }
@@ -361,7 +361,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
             VStack(spacing: 2) {
                 sectionSide(title: "Private", selected: pages.showsPrivate, stacked: true) { onSwitchSection(true) }
                 sectionSide(
-                    title: pages.normalPageCount == 1 ? "1 Tab" : "\(pages.normalPageCount) Tabs",
+                    title: "\(pages.normalPageCount) Tabs",
                     selected: !pages.showsPrivate,
                     stacked: true
                 ) { onSwitchSection(false) }
@@ -393,13 +393,13 @@ struct MiniBrowserChrome<NavBar: View>: View {
     }
 
     private func sectionSide(
-        title: String,
+        title: LocalizedStringKey,
         selected: Bool,
         stacked: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(verbatim: title)
+            Text(title)
                 .zenFont(15, weight: .semibold, design: .rounded)
                 .foregroundStyle(ink.opacity(selected ? 1 : 0.5))
                 .lineLimit(1)
@@ -444,7 +444,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
     private func overviewCircle(
         systemName: String,
-        label: String,
+        label: LocalizedStringKey,
         enabled: Bool = true,
         side: CGFloat? = nil,
         action: @escaping () -> Void
@@ -460,7 +460,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
         }
         .buttonStyle(GlassPressStyle())
         .disabled(!enabled)
-        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityLabel(Text(label))
     }
 
     /// A new page. A long press closes everything.
@@ -1276,7 +1276,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
     }
 
     private func vpnStatusText(_ vpn: BrowserVPN, current: String?) -> String {
-        guard let current else { return "Off" }
+        guard let current else { return String(localized: "Off") }
         if case .connecting = vpn.status { return "\(current)\u{2026}" }
         return current
     }
@@ -1805,7 +1805,7 @@ struct MiniBrowserTopBar: View {
         .menuOrder(.fixed)
         .buttonStyle(GlyphPressStyle())
         .disabled(model.isPrivate)
-        .accessibilityLabel(Text(verbatim: saved ? "Remove from Raindrop" : "Save to Raindrop"))
+        .accessibilityLabel(saved ? Text("Remove from Raindrop") : Text("Save to Raindrop"))
         // The collections for the menu, once: Raindrop counts every request.
         .task(id: raindrop.isConnected) {
             if raindrop.collections.isEmpty { await raindrop.refreshCollections() }

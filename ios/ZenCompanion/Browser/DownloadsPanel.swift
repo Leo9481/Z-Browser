@@ -198,7 +198,7 @@ struct DownloadsPanel: View {
                 }
             }
         case .failed(let reason):
-            Text(verbatim: reason ?? "Failed")
+            reason.map { Text(verbatim: $0) } ?? Text("Failed")
                 .font(.caption)
                 .foregroundStyle(.red)
         }
