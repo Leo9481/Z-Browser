@@ -1064,11 +1064,16 @@ struct ScreenRecordingAreaPicker: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+            // On a resize (rotation, iPad window, a fold) the box keeps its
+            // place as a share of the screen; the first time it starts where
+            // the last recording's was.
+            let unit = unitBox ?? recording.lastArea
             area = size
-            let last = recording.lastArea
-            box = clamped(CGRect(x: last.minX * size.width, y: last.minY * size.height,
-                                 width: last.width * size.width, height: last.height * size.height))
+            box = clamped(CGRect(x: unit.minX * size.width, y: unit.minY * size.height,
+                                 width: unit.width * size.width, height: unit.height * size.height))
         }
+        // A fresh pick starts from the last area, not from the one before.
+        .onDisappear { area = .zero }
     }
 
     private var buttons: some View {

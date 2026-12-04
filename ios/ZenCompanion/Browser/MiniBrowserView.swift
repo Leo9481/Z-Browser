@@ -2145,7 +2145,8 @@ private struct FullscreenRecordButton: View {
     /// Bumped by each edge swipe.
     let reveals: Int
     let action: () -> Void
-    @State private var recording = ScreenRecording.shared
+    /// The app-wide recorder; reading it is enough for the view to follow it.
+    private let recording = ScreenRecording.shared
     @State private var shown = false
     @State private var hideTask: Task<Void, Never>?
 
