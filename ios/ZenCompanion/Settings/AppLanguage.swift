@@ -17,17 +17,20 @@ enum AppLanguage {
     /// The language chosen for Z-Browser, or nil when it follows the
     /// iPhone's languages.
     static var chosen: String? {
-        guard let domain = Bundle.main.bundleIdentifier,
-              let list = UserDefaults.standard.persistentDomain(forName: domain)?[key] as? [String],
+        // Only the app's own domain: UserDefaults would fall back to the
+        // iPhone's list. Read the one key, not a copy of the whole domain.
+        guard let list = CFPreferencesCopyValue(
+                key as CFString, kCFPreferencesCurrentApplication,
+                kCFPreferencesCurrentUser, kCFPreferencesAnyHost
+              ) as? [String],
               let first = list.first
         else { return nil }
         return supported(first)
     }
 
-    /// The language the app shows now.
-    static var current: String {
+    /// The language the app shows now. It only changes on a fresh launch.
+    static let current: String =
         supported(Bundle.main.preferredLocalizations.first ?? "en") ?? "en"
-    }
 
     /// The language the app will show next time it opens.
     static var upcoming: String {
@@ -71,10 +74,24 @@ enum AppLanguage {
             ?? code
     }
 
-    /// Every language, in alphabetical order of its name as shown now.
-    static var sorted: [String] {
-        codes.sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
+    /// One row of the menu, its names worked out once.
+    struct Choice: Identifiable {
+        let code: String
+        let name: String
+        /// The name in the language itself, when it differs ("Italiano").
+        let nativeName: String?
+        var id: String { code }
     }
+
+    /// Every language, in alphabetical order of its name as shown now. The
+    /// names never change while the app runs, so they are made once.
+    static let choices: [Choice] = codes
+        .map { code in
+            let shown = name(code)
+            let native = nativeName(code)
+            return Choice(code: code, name: shown, nativeName: native == shown ? nil : native)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 }
 
 /// Settings › Language: one menu with the iPhone's language first, then every
@@ -84,6 +101,9 @@ struct LanguageSettingsSection: View {
     /// What the menu shows as picked: the stored choice, re-read when the
     /// settings open, so a change made in iOS Settings shows here too.
     @State private var chosen: String? = AppLanguage.chosen
+    /// The language the next launch shows, kept so the body never re-reads
+    /// the stored preferences.
+    @State private var upcoming: String = AppLanguage.upcoming
 
     var body: some View {
         SettingsSection(title: "Language", scheme: scheme) {
@@ -100,17 +120,17 @@ struct LanguageSettingsSection: View {
                             }
                         }
                         Divider()
-                        ForEach(AppLanguage.sorted, id: \.self) { code in
+                        ForEach(AppLanguage.choices) { choice in
                             Button {
-                                pick(code)
+                                pick(choice.code)
                             } label: {
-                                if chosen == code {
-                                    Label(AppLanguage.name(code), systemImage: "checkmark")
+                                if chosen == choice.code {
+                                    Label(choice.name, systemImage: "checkmark")
                                 } else {
-                                    Text(AppLanguage.name(code))
+                                    Text(choice.name)
                                 }
-                                if AppLanguage.nativeName(code) != AppLanguage.name(code) {
-                                    Text(AppLanguage.nativeName(code))
+                                if let native = choice.nativeName {
+                                    Text(native)
                                 }
                             }
                         }
@@ -120,24 +140,31 @@ struct LanguageSettingsSection: View {
                 }
                 .liftCard(scheme)
 
-                if AppLanguage.upcoming != AppLanguage.current {
-                    Text("Z-Browser switches to \(AppLanguage.name(AppLanguage.upcoming)) the next time it opens. Close it from the app switcher and open it again.")
+                if upcoming != AppLanguage.current {
+                    Text("Z-Browser switches to \(AppLanguage.name(upcoming)) the next time it opens. Close it from the app switcher and open it again.")
                         .zenFont(12, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.5))
                         .padding(.horizontal, 4)
                 }
             }
         }
-        .onAppear { chosen = AppLanguage.chosen }
+        .onAppear {
+            chosen = AppLanguage.chosen
+            upcoming = AppLanguage.upcoming
+        }
     }
 
     private var valueText: String {
         guard let chosen else { return String(localized: "Same as iPhone") }
-        return AppLanguage.name(chosen)
+        return AppLanguage.choices.first { $0.code == chosen }?.name ?? AppLanguage.name(chosen)
     }
 
     private func pick(_ code: String?) {
-        AppLanguage.choose(code)
-        chosen = AppLanguage.chosen
+        // Close the menu first; the save and redraw follow a moment later.
+        DispatchQueue.main.async {
+            AppLanguage.choose(code)
+            chosen = AppLanguage.chosen
+            upcoming = AppLanguage.upcoming
+        }
     }
 }
