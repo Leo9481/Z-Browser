@@ -101,6 +101,8 @@ Z-Browser isn't on the App Store. Releases are unsigned `.ipa` files, so you sig
 
 The app needs iOS 17 or later. CI builds with Xcode 27.1.
 
+Updates without downloading: add https://github.com/Leo9481/Z-Browser/releases/latest/download/source.json as a source in FlareStore (or another app that reads AltStore sources), and new versions show up there.
+
 ## Sideloading
 
 This is a complete walkthrough for installing Z-Browser with **FlareStore**, starting from nothing. It takes about 15 minutes the first time. Updates later take a minute.
