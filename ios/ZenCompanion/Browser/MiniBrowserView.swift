@@ -131,6 +131,8 @@ struct MiniBrowserView: View {
     @State private var fullscreen = false
     /// Bumped by each right-edge swipe in fullscreen: the exit button slides back.
     @State private var exitButtonReveals = 0
+    /// Bumped by each left-edge swipe in fullscreen: the record button slides in.
+    @State private var recordButtonReveals = 0
     private var pageSwipe: CGFloat {
         get { swipe.x }
         nonmutating set { swipe.x = newValue }
@@ -472,6 +474,38 @@ struct MiniBrowserView: View {
                         .zIndex(6.9)
                 }
 
+                if fullscreenShown, model.videoFullscreen || sideways {
+                    // The same strip on the left edge: a swipe right brings
+                    // the record button.
+                    Color.clear
+                        .frame(width: 24)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 12).onEnded { value in
+                            if value.translation.width > 20 { recordButtonReveals += 1 }
+                        })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .ignoresSafeArea()
+                        .accessibilityHidden(true)
+                        .zIndex(6.9)
+                }
+
+                if fullscreenShown {
+                    FullscreenRecordButton(reveals: recordButtonReveals) {
+                        if ScreenRecording.shared.isRecording {
+                            ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                        } else {
+                            ScreenRecording.shared.isChoosingArea = true
+                        }
+                    }
+                    .padding(.top, max(90, screenSize.height * 0.3))
+                    .padding(.leading, 16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .environment(\.colorScheme, barScheme)
+                    .transition(.opacity)
+                    .zIndex(7)
+                }
+
                 if fullscreenShown {
                     // A third of the way down the right edge: in reach of the
                     // thumb that swipes it back, and clear of the sheet's top
@@ -509,6 +543,19 @@ struct MiniBrowserView: View {
                 BackFlashPill(model: pages.active?.model, hidden: showOverview || model.menuExpanded)
                     .environment(\.colorScheme, barScheme)
                     .zIndex(6.5)
+                // In fullscreen the page has the screen; a swipe in from the
+                // left edge brings the record button, with the time, instead.
+                ScreenRecordingPill(hidden: model.menuExpanded || fullscreenShown) {
+                    ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                }
+                .zIndex(6.6)
+                ScreenRecordingAreaPicker { area in
+                    // A moment for the picker to leave the screen first.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [model] in
+                        ScreenRecording.shared.start(area: area, page: model.webView) { model.showNotice($0) }
+                    }
+                }
+                .zIndex(11)
 
                 newPageFlightLayer
                     .zIndex(5.5)
@@ -537,6 +584,11 @@ struct MiniBrowserView: View {
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()
                 if phase != .active { RingLight.shared.turnOff() }
+                // iOS pauses an app's own recording in the background: it
+                // ends there and is saved.
+                if phase == .background {
+                    ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                }
                 if phase == .background { HistoryAutoDelete.clean(keepingOpen: pages.allPages.map(\.url)) }
             }
             // The ring and the flash button are for the page on screen only.
@@ -901,7 +953,8 @@ struct MiniBrowserView: View {
             reachesSides: sideways && !pageFloats && !showOverview && !revealingNewPage && !model.videoFullscreen,
             behindIsland: pageBehindIsland,
             sideColor: model.sideColor,
-            onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } }
+            onEdgeSwipe: { if fullscreenShown { exitButtonReveals += 1 } },
+            onLeftEdgeSwipe: { if fullscreenShown { recordButtonReveals += 1 } }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -1799,7 +1852,8 @@ private extension MiniBrowserView {
             Text(text)
                 .zenFont(16, weight: .semibold, design: .rounded)
                 .foregroundStyle(.primary)
-                .lineLimit(2)
+                // Most notices take a line or two; a long one keeps all of it.
+                .lineLimit(5)
 
             if let action = model.noticeActionTitle {
                 Spacer(minLength: 4)
@@ -2067,6 +2121,68 @@ private struct FullscreenExitButton: View {
         .allowsHitTesting(shown)
         .accessibilityLabel(Text("Exit fullscreen"))
         .onAppear { hide(after: 2) }
+        .onChange(of: reveals) { _, _ in
+            shown = true
+            hide(after: 3)
+        }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    private func hide(after seconds: Double) {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            shown = false
+        }
+    }
+}
+
+/// Fullscreen's record button, on the left edge: hidden until a swipe in
+/// from that edge, then there for a few seconds. While recording it is the
+/// red stop button with the time.
+private struct FullscreenRecordButton: View {
+    /// Bumped by each edge swipe.
+    let reveals: Int
+    let action: () -> Void
+    /// The app-wide recorder; reading it is enough for the view to follow it.
+    private let recording = ScreenRecording.shared
+    @State private var shown = false
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        Button {
+            action()
+            hide(after: 1.5)
+        } label: {
+            if recording.isRecording, let startedAt = recording.startedAt {
+                HStack(spacing: 6) {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 11, weight: .bold))
+                    Text(startedAt, style: .timer)
+                        .zenFont(14, weight: .semibold, design: .rounded)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.white)
+                .frame(width: 92, height: 44)
+                .background(Color.red, in: Capsule())
+                .contentShape(Capsule())
+            } else {
+                Image(systemName: "record.circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
+                    .floatingGlassCapsule()
+            }
+        }
+        .buttonStyle(.plain)
+        .offset(x: shown ? 0 : -110)
+        .opacity(shown ? 1 : 0)
+        .animation(.spring(response: 0.35, dampingFraction: 0.86), value: shown)
+        .allowsHitTesting(shown)
+        .accessibilityLabel(recording.isRecording ? Text("Stop recording") : Text("Record screen"))
         .onChange(of: reveals) { _, _ in
             shown = true
             hide(after: 3)

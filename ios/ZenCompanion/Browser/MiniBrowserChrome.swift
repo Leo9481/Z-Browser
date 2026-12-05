@@ -600,6 +600,13 @@ struct MiniBrowserChrome<NavBar: View>: View {
                     BackFlash.shared.showsPill = true
                 }
                 rowDivider
+                ScreenRecordingMenuRows(ink: ink) {
+                    withAnimation(motion) { model.collapseMenu() }
+                    ScreenRecording.shared.isChoosingArea = true
+                } onStop: {
+                    ScreenRecording.shared.stop { [model] in model.showNotice($0, symbol: "record.circle") }
+                }
+                rowDivider
                 if model.isPrivate {
                     PrivateSignInRow(model: model, ink: ink)
                 } else {

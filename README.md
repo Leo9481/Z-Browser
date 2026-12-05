@@ -6,6 +6,8 @@ Z-Browser is a private iOS browser that stays in sync with [Zen Browser](https:/
 
 There is no App Store build. CI builds an **unsigned `.ipa`** on every push, and you sign and sideload it yourself. See [Installing](#installing).
 
+<img src=".github/assets/z-browser/overview.webp" alt="Z-Browser at a glance: the Essentials bar, the page menu, the browser-only VPN, the screen recorder with its quality options and area picker, and Raindrop bookmarks" width="880">
+
 ## A look around
 
 ### Your Zen, on the phone
@@ -20,13 +22,9 @@ This part comes from Z-Sync and works the same: Z-Browser syncs your **spaces, t
 
 The tab overview has Safari-size cards you can drag to rearrange, with separate Private and normal sections. Above them sits the **Essentials** bar: the browser's own pinned sites, separate from Zen's. Tap a tile to open its page, use ⟳ to put it back to its saved address, and they all reset when you quit the app. Up to 20 fit, four to a row on iPhone and more on iPad, paging row by row. Turn the iPhone sideways and the Essentials become a column on the left that pages up and down, with the buttons in a column on the right and the cards three across between them.
 
-<img src=".github/assets/z-browser/essentials.webp" alt="Tab overview with the Essentials bar above two tab cards" width="300">
-
 ### Browser-only VPN
 
 WireGuard servers grouped into profiles, for example one per country. The servers in the profile in use are tried in order: if one stops answering, the next takes over, and if none answers the VPN turns off and tells you. Only Z-Browser's pages go through the VPN; the rest of the phone doesn't. Configs stay on the device, in the Keychain.
-
-<img src=".github/assets/z-browser/vpn.webp" alt="Browser VPN settings with two profiles of three servers each" width="300">
 
 ### The page menu
 
@@ -35,10 +33,15 @@ The ☰ button in the address bar opens everything for the current page:
 - **Browsing History**, **Downloads** and **Add to Home Screen**.
 - **Site Settings** for this site's blocking switches, and the **VPN** profile switch.
 - **Open links in apps**: off by default, so pages never open apps. On, tapping a link or a button opens the app that claims it, as in Safari.
+- **Record screen**, with its quality options (see below).
 - **Ring light** and **Back flash** for the camera, **Forget in history** for the site on screen, and in private tabs **Stay signed in**.
 - The row at the bottom: **Find** on the page, **Share**, **Open** in another browser, **Send** to your computer, and **Pin** to Essentials.
 
-<img src=".github/assets/z-browser/menu.webp" alt="The page menu open over a web page" width="300">
+### Screen recorder
+
+☰ › **Record screen** records Z-Browser itself, more smoothly than iOS's own recorder: by default 720p at 30 frames a second in HEVC, and you can pick 1080p or the screen's own size, 60 fps, or H.264. Before it starts, you drag a box over the part you want to keep, or choose **Whole screen**. A small red button with a timer stops it, and in a fullscreen tab a swipe in from the left edge brings the record button back. Videos go straight to Photos.
+
+It records the page's sound, including a web call's, which iOS's recorder leaves silent. **Include microphone** adds your own voice and is off by default.
 
 ### Share from any app
 
