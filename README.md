@@ -99,6 +99,12 @@ Z-Browser isn't on the App Store. Releases are unsigned `.ipa` files, so you sig
 1. Download `Z-Browser-<version>-unsigned.ipa` from the latest [release](../../releases/latest). Newer, untested builds are in [Actions](../../actions) under **iOS unsigned IPA**.
 2. Sign and install it with a sideloading tool. [Sideloading](#sideloading) walks through every step with FlareStore, from getting a certificate to updating.
 
+To get updates in your sideloading app instead, add this address as a source (repo) in FlareStore or any app that reads AltStore-style sources (see [Or add the Z-Browser source](#or-add-the-z-browser-source)):
+
+```
+https://github.com/Leo9481/Z-Browser/releases/latest/download/source.json
+```
+
 The app needs iOS 17 or later. CI builds with Xcode 27.1.
 
 ## Sideloading
