@@ -41,7 +41,11 @@ The ☰ button in the address bar opens everything for the current page:
 
 ☰ › **Record screen** records Z-Browser itself, more smoothly than iOS's own recorder: by default 720p at 30 frames a second in HEVC, and you can pick 1080p or the screen's own size, 60 fps, or H.264. Before it starts, you drag a box over the part you want to keep, or choose **Whole screen**. A small red button with a timer stops it, and in a fullscreen tab a swipe in from the left edge brings the record button back. Videos go straight to Photos.
 
-It records the page's sound, including a web call's, which iOS's recorder leaves silent. **Include microphone** adds your own voice and is off by default.
+It records the page's sound, including a web call's, which iOS's recorder leaves silent: Z-Browser takes the call's sound from inside the page, so the other person is in the video, in sync. **Include call sound** turns that off. **Include microphone** adds your own voice and is off by default.
+
+### Languages
+
+Z-Browser speaks English, German, Spanish, French, Italian, Brazilian Portuguese, Russian and Simplified Chinese. It follows the iPhone's language, or you pick one in **Settings › Language** (the same choice as iOS's Settings › Z-Browser › Language). The new language shows the next time the app opens.
 
 ### Share from any app
 
@@ -77,6 +81,8 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Fullscreen mode**, and on iPad desktop sites by default, keyboard shortcuts and pointer hover.
 - **iPhone Duo compatible.** Layouts follow the window, and on iOS 27.1 the tab grid lays its columns out around the fold. This is built from Apple's iOS 27.1 layout APIs but hasn't been tried on a real iPhone Duo: there was no device to test it on, so how it behaves around the fold is untested. The rest of the app runs the same on any iPhone.
 - **Translate pages** with Apple's on-device translation, **dark mode for websites** with Dark Reader, a reader view, page zoom and history.
+- **Screen recorder that hears web calls.** It records just the browser, or a box you drag over part of the screen, at the quality you pick, straight to Photos. Unlike iOS's own recorder, it keeps the other person's voice in a web call. See [Screen recorder](#screen-recorder).
+- **Eight languages**, chosen in **Settings › Language** or following the iPhone. See [Languages](#languages).
 - **Videos keep playing in the background.** Videos and live streams keep going with the app closed or the phone locked, and you can pause them from the lock screen. Sites that pause themselves when you leave are told the page is still on screen, while it plays.
 - **Pages stay open when you switch apps.** iOS normally freezes a browser as soon as you leave it, and may end the page to free memory, so you come back to a reload. Z-Browser stays awake for a while instead, so the page is exactly as you left it. You choose how long in **Settings › Browser › Keep pages open**: Off, 5 to 30 minutes, or an hour (20 minutes by default). It uses a little battery meanwhile.
 - **Ring light.** I got this idea from a camera app I use (I think Snapchat does something similar) and wanted to improve the experience of in-browser camera use, since it usually sucks. ☰ › **Ring light** lights your face on the front camera with a white ring around the screen, at full brightness. You can set its thickness and opacity, and pop the slider out onto the page.
