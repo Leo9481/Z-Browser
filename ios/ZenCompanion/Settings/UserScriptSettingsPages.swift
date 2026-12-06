@@ -11,6 +11,7 @@ struct UserScriptSettingsPage: View {
     @State private var working = false
     @State private var message: String?
     @State private var importing = false
+    @State private var review: UserScriptDraft?
 
     var body: some View {
         SettingsSubpage(title: "Userscripts", scheme: scheme) {
@@ -96,6 +97,14 @@ struct UserScriptSettingsPage: View {
             guard case .success(let url) = result else { return }
             importFile(url)
         }
+        .sheet(item: $review) { draft in
+            UserScriptReviewView(draft: draft, scheme: scheme) {
+                review = nil
+                install(draft)
+            } cancel: {
+                review = nil
+            }
+        }
     }
 
     private func addFromLink() {
@@ -106,10 +115,8 @@ struct UserScriptSettingsPage: View {
         Task {
             defer { working = false }
             do {
-                let draft = try await UserScriptStore.draft(from: url)
-                let script = try await store.install(draft)
+                review = try await UserScriptStore.draft(from: url)
                 link = ""
-                message = String(localized: "\u{201C}\(script.metadata.displayName(language: AppLanguage.current))\u{201D} installed.")
             } catch {
                 message = error.localizedDescription
             }
@@ -128,7 +135,19 @@ struct UserScriptSettingsPage: View {
         Task {
             defer { working = false }
             do {
-                let draft = try UserScriptStore.draft(source: source, url: nil)
+                review = try UserScriptStore.draft(source: source, url: nil)
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func install(_ draft: UserScriptDraft) {
+        working = true
+        message = nil
+        Task {
+            defer { working = false }
+            do {
                 let script = try await store.install(draft)
                 message = String(localized: "\u{201C}\(script.metadata.displayName(language: AppLanguage.current))\u{201D} installed.")
             } catch {
@@ -141,11 +160,18 @@ struct UserScriptSettingsPage: View {
         working = true
         message = nil
         Task {
-            let count = await store.updateAll()
+            let result = await store.updateAll()
             working = false
-            message = count == 0
-                ? String(localized: "Every userscript is up to date.")
-                : String(localized: "Updated \(count) userscripts.")
+            var lines: [String] = [
+                result.updated == 0
+                    ? String(localized: "Every userscript is up to date.")
+                    : String(localized: "Updated \(result.updated) userscripts.")
+            ]
+            if !result.needReview.isEmpty {
+                let names = result.needReview.formatted(.list(type: .and))
+                lines.append(String(localized: "New versions of \(names) ask for more. Open each one and tap Check for update to review it."))
+            }
+            message = lines.joined(separator: "\n")
         }
     }
 }
@@ -206,6 +232,7 @@ private struct UserScriptDetailPage: View {
     @State private var confirmingDelete = false
     @State private var updating = false
     @State private var message: String?
+    @State private var review: UserScriptDraft?
 
     var body: some View {
         if let script = store.script(id) {
@@ -246,6 +273,17 @@ private struct UserScriptDetailPage: View {
                     isOn: Binding(
                         get: { store.script(id)?.enabled ?? false },
                         set: { store.setEnabled($0, for: id) }
+                    )
+                )
+                SettingsHairline(scheme: scheme)
+                SettingsToggleRow(
+                    title: "Run in private tabs",
+                    systemImage: "eyeglasses",
+                    scheme: scheme,
+                    subtitle: "What it saves there is forgotten",
+                    isOn: Binding(
+                        get: { store.script(id)?.runsInPrivateTabs ?? false },
+                        set: { store.setRunsInPrivateTabs($0, for: id) }
                     )
                 )
             }
@@ -322,6 +360,14 @@ private struct UserScriptDetailPage: View {
         } message: {
             Text("The script and the values it saved are removed.")
         }
+        .sheet(item: $review) { draft in
+            UserScriptReviewView(draft: draft, scheme: scheme) {
+                review = nil
+                installUpdate(draft)
+            } cancel: {
+                review = nil
+            }
+        }
     }
 
     private func rulesCard(_ lines: [String], empty: String) -> some View {
@@ -350,9 +396,24 @@ private struct UserScriptDetailPage: View {
         Task {
             defer { updating = false }
             do {
-                message = try await store.update(id)
-                    ? String(localized: "Updated to the latest version.")
-                    : String(localized: "Already the latest version.")
+                switch try await store.update(id) {
+                case .updated: message = String(localized: "Updated to the latest version.")
+                case .upToDate: message = String(localized: "Already the latest version.")
+                case .needsReview(let draft, _): review = draft
+                }
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func installUpdate(_ draft: UserScriptDraft) {
+        updating = true
+        Task {
+            defer { updating = false }
+            do {
+                try await store.install(draft)
+                message = String(localized: "Updated to the latest version.")
             } catch {
                 message = error.localizedDescription
             }
@@ -377,5 +438,110 @@ private struct UserScriptCodePage: View {
         .background(Palette.background(scheme).ignoresSafeArea())
         .navigationTitle(Text("Code"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What a script will do, shown before it's installed or updated: where it
+/// comes from, where it runs, what it may use and reach, and what code it
+/// pulls in. Installing happens only from here.
+struct UserScriptReviewView: View {
+    let draft: UserScriptDraft
+    let scheme: ColorScheme
+    let install: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        let metadata = draft.metadata
+        let language = AppLanguage.current
+        let replaced = UserScriptStore.shared.replaced(by: draft)
+        let otherSite = replaced.map { !$0.isSameScript(as: metadata, from: draft.url) } ?? false
+        let added = replaced.map { $0.metadata.addedPermissions(in: metadata) } ?? []
+        NavigationStack {
+            SettingsSubpage(title: "Review userscript", scheme: scheme) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: metadata.displayName(language: language))
+                        .zenFont(20, weight: .semibold, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme))
+                    let byline = [metadata.version.map { "v\($0)" }, metadata.author].compactMap { $0 }.joined(separator: " · ")
+                    if !byline.isEmpty {
+                        Text(verbatim: byline)
+                            .zenFont(13, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    }
+                    if let description = metadata.displayDescription(language: language) {
+                        Text(verbatim: description)
+                            .zenFont(14, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.75))
+                            .padding(.top, 4)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if otherSite, let replaced {
+                    Text("This replaces \u{201C}\(replaced.metadata.displayName(language: language))\u{201D}, which came from another site. What it saved is cleared.")
+                        .zenFont(14, weight: .medium, design: .rounded)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                section("From", [draft.url?.host ?? String(localized: "A file on this device")])
+                section("Runs on", metadata.matches + metadata.includes, empty: String(localized: "Every website"))
+                if !metadata.excludes.isEmpty {
+                    section("Not on", metadata.excludes)
+                }
+                section(
+                    "Permissions",
+                    metadata.grants.filter { $0 != "none" },
+                    empty: String(localized: "None: it runs as part of the page")
+                )
+                if !metadata.connects.isEmpty {
+                    section("Can contact", metadata.connects)
+                } else if metadata.hasGrant(UserScriptBridge.grantsByOperation["xhr"] ?? []) {
+                    section("Can contact", [String(localized: "Any public website")])
+                }
+                if !metadata.requires.isEmpty {
+                    section("Loads code from", metadata.requires.map { $0.host ?? $0.absoluteString })
+                }
+                if replaced != nil, !added.isEmpty {
+                    section("New in this version", added)
+                }
+
+                Text("A userscript can read and change everything on the sites it runs on. Only install scripts you trust.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", action: cancel)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(replaced == nil ? LocalizedStringKey("Install") : LocalizedStringKey("Update"), action: install)
+                        .fontWeight(.semibold)
+                }
+            }
+        }
+    }
+
+    private func section(_ title: LocalizedStringKey, _ lines: [String], empty: String = "") -> some View {
+        SettingsSection(title: title, scheme: scheme) {
+            VStack(alignment: .leading, spacing: 6) {
+                if lines.isEmpty {
+                    Text(verbatim: empty)
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                } else {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(verbatim: line)
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.8))
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .liftCard(scheme)
+        }
     }
 }

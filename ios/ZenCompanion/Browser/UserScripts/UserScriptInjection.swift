@@ -10,10 +10,12 @@ import WebKit
 /// - Any other runs in a content world of its own, where only it and
 ///   Z-Browser can see its `GM_*` functions and the bridge behind them. The
 ///   page shares the DOM with it but can't reach its code, its saved values
-///   or its network requests.
+///   or its network requests, and the bridge only answers the calls its
+///   `@grant` lines ask for.
 ///
 /// Each script checks its own frame's address against its `@match`,
-/// `@include` and `@exclude` rules before anything runs.
+/// `@include` and `@exclude` rules before anything runs. Its data reaches
+/// the page script as arguments, never pasted into its text.
 enum UserScriptInjection {
     static let handlerName = "zbUserScript"
 
@@ -21,23 +23,42 @@ enum UserScriptInjection {
         .world(name: "ZBUserScript-\(id.uuidString)")
     }
 
+    /// The bridges on one content controller.
+    struct Bridges {
+        var controller: ObjectIdentifier?
+        var ids: Set<UUID> = []
+    }
+
     /// Adds [scripts] to [controller], with the bridge each isolated one
-    /// needs. Safe to call again: old bridges are replaced.
+    /// needs, and removes the bridges of scripts no longer there.
     @MainActor
-    static func add(_ scripts: [UserScript], store: UserScriptStore, to controller: WKUserContentController, model: MiniBrowserModel) {
+    static func add(
+        _ scripts: [UserScript], store: UserScriptStore, to controller: WKUserContentController,
+        model: MiniBrowserModel, bridges: inout Bridges
+    ) {
+        if bridges.controller != ObjectIdentifier(controller) {
+            bridges = Bridges(controller: ObjectIdentifier(controller))
+        }
+        let needed = Set(scripts.filter { !$0.metadata.runsInPage }.map(\.id))
+        for id in bridges.ids.subtracting(needed) {
+            controller.removeScriptMessageHandler(forName: handlerName, contentWorld: world(for: id))
+        }
+        for id in needed.subtracting(bridges.ids) {
+            controller.addScriptMessageHandler(
+                UserScriptBridge(scriptID: id, model: model),
+                contentWorld: world(for: id),
+                name: handlerName
+            )
+        }
+        bridges.ids = needed
         for script in scripts {
             let inPage = script.metadata.runsInPage
-            if !inPage {
-                let scriptWorld = world(for: script.id)
-                controller.removeScriptMessageHandler(forName: handlerName, contentWorld: scriptWorld)
-                controller.addScriptMessageHandler(
-                    UserScriptBridge(scriptID: script.id, model: model),
-                    contentWorld: scriptWorld,
-                    name: handlerName
-                )
-            }
             controller.addUserScript(WKUserScript(
-                source: source(for: script, values: inPage ? [:] : store.values(for: script.id), bridged: !inPage),
+                source: source(
+                    for: script,
+                    values: inPage ? [:] : store.values(for: script.id, isPrivate: model.isPrivate),
+                    bridged: !inPage
+                ),
                 injectionTime: script.metadata.runAt == .documentStart ? .atDocumentStart : .atDocumentEnd,
                 forMainFrameOnly: script.metadata.noFrames,
                 in: inPage ? .page : world(for: script.id)
@@ -74,10 +95,9 @@ enum UserScriptInjection {
             }
             """
         }
+        // One pass, nothing replaced: the script's own text and its data
+        // are joined as they are, and the data goes in as arguments.
         return prelude
-            .replacingOccurrences(of: "__INFO__", with: json(info))
-            .replacingOccurrences(of: "__VALUES__", with: json(values))
-            .replacingOccurrences(of: "__BRIDGED__", with: bridged ? "true" : "false")
             + "\n  function run() {\n    try {\n      (function (" + apiNames.joined(separator: ", ") + ") {\n"
             + script.requires.joined(separator: "\n;\n")
             + "\n;\n"
@@ -85,7 +105,7 @@ enum UserScriptInjection {
             + "\n      }).call(window, " + apiNames.joined(separator: ", ") + ");\n"
             + "    } catch (e) { console.error('[' + meta.name + ']', e); }\n  }\n"
             + start
-            + "\n})();\n"
+            + "\n})(" + json(info) + ", " + json(values) + ", " + (bridged ? "true" : "false") + ");\n"
     }
 
     /// `GM_info`, as Tampermonkey shapes it.
@@ -122,7 +142,7 @@ enum UserScriptInjection {
         return String(source[start.lowerBound..<end.upperBound])
     }
 
-    private static func json(_ value: Any) -> String {
+    static func json(_ value: Any) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]),
               let text = String(data: data, encoding: .utf8)
         else { return "{}" }
@@ -142,9 +162,12 @@ enum UserScriptInjection {
         "GM_getResourceText", "GM_getResourceURL", "GM_log", "unsafeWindow",
     ]
 
-    private static let prelude = #"""
-    (function () {
-      var meta = __INFO__;
+    /// The start of every page script; the script's data comes in as
+    /// `meta`, `saved` and `bridged`.
+    static let prelude = #"""
+    (function (meta, saved, bridged) {
+      var own = Object.prototype.hasOwnProperty;
+      function has(table, key) { return own.call(table, key); }
       var address = String(location.href).split('#')[0];
       function hit(rule) {
         try { return new RegExp(rule[0], rule[1] ? 'i' : '').test(address); } catch (e) { return false; }
@@ -154,7 +177,6 @@ enum UserScriptInjection {
       if (window[flag]) return;
       try { Object.defineProperty(window, flag, { value: true }); } catch (e) {}
 
-      var bridged = __BRIDGED__;
       var handler = bridged && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.zbUserScript;
       function send(body) {
         if (!handler) return Promise.reject(new Error('Not available to scripts with @grant none'));
@@ -162,12 +184,16 @@ enum UserScriptInjection {
       }
       function quiet(promise) { promise.catch(function () {}); }
 
-      var store = __VALUES__;
+      // No inherited keys: "toString" or "__proto__" are values like any other.
+      var store = Object.create(null);
+      Object.keys(saved || {}).forEach(function (key) { store[key] = saved[key]; });
+      var resources = Object.create(null);
+      Object.keys(meta.resources || {}).forEach(function (key) { resources[key] = meta.resources[key]; });
       function parse(text, fallback) {
         if (text === undefined || text === null) return fallback;
         try { return JSON.parse(text); } catch (e) { return fallback; }
       }
-      var listeners = {}, nextListener = 0;
+      var listeners = Object.create(null), nextListener = 0;
       function changed(key, oldText, newText) {
         Object.keys(listeners).forEach(function (id) {
           var listener = listeners[id];
@@ -176,19 +202,22 @@ enum UserScriptInjection {
           }
         });
       }
-      function GM_getValue(key, fallback) { return parse(store[key], fallback); }
+      function GM_getValue(key, fallback) {
+        key = String(key);
+        return has(store, key) ? parse(store[key], fallback) : fallback;
+      }
       function GM_setValue(key, value) {
         key = String(key);
         var text = JSON.stringify(value);
         if (text === undefined) { GM_deleteValue(key); return; }
-        var old = store[key];
+        var old = has(store, key) ? store[key] : undefined;
         store[key] = text;
         quiet(send({ op: 'set', key: key, value: text }));
         if (old !== text) changed(key, old, text);
       }
       function GM_deleteValue(key) {
         key = String(key);
-        var old = store[key];
+        var old = has(store, key) ? store[key] : undefined;
         delete store[key];
         quiet(send({ op: 'set', key: key, value: null }));
         if (old !== undefined) changed(key, old, undefined);
@@ -197,9 +226,9 @@ enum UserScriptInjection {
       function GM_getValues(keys) {
         var out = {};
         if (Array.isArray(keys)) {
-          keys.forEach(function (key) { if (key in store) out[key] = parse(store[key]); });
+          keys.forEach(function (key) { if (has(store, key)) out[key] = parse(store[key]); });
         } else {
-          Object.keys(keys || {}).forEach(function (key) { out[key] = key in store ? parse(store[key]) : keys[key]; });
+          Object.keys(keys || {}).forEach(function (key) { out[key] = has(store, key) ? parse(store[key]) : keys[key]; });
         }
         return out;
       }
@@ -247,7 +276,7 @@ enum UserScriptInjection {
         send({ op: 'notify', text: String(text), title: String(heading), action: !!tap })
           .then(function (tapped) { if (tapped && tap) tap(); }, function () {});
       }
-      var commands = {}, nextCommand = 0;
+      var commands = Object.create(null), nextCommand = 0;
       function GM_registerMenuCommand(name, fn) {
         var id = ++nextCommand;
         commands[id] = { name: String(name), fn: fn };
@@ -255,12 +284,12 @@ enum UserScriptInjection {
       }
       function GM_unregisterMenuCommand(id) { delete commands[id]; }
       function GM_getResourceText(name) {
-        var text = meta.resources[name];
-        return text === undefined ? null : text;
+        name = String(name);
+        return has(resources, name) ? resources[name] : null;
       }
       function GM_getResourceURL(name) {
-        var text = meta.resources[name];
-        if (text === undefined) return null;
+        var text = GM_getResourceText(name);
+        if (text === null) return null;
         return 'data:text/plain;charset=utf-8;base64,' + btoa(unescape(encodeURIComponent(text)));
       }
 
@@ -290,9 +319,11 @@ enum UserScriptInjection {
         }
         return Promise.resolve({ text: String(data) });
       }
+      var nextRequest = 0;
       function GM_xmlhttpRequest(details) {
         details = details || {};
         var aborted = false;
+        var id = meta.key + '-' + (++nextRequest);
         var type = details.responseType || '';
         var url;
         try { url = new URL(details.url, location.href).href; } catch (e) { url = String(details.url); }
@@ -302,8 +333,9 @@ enum UserScriptInjection {
           }
         }
         var promise = body(details.data).then(function (payload) {
+          if (aborted) return { error: 'abort' };
           return send({
-            op: 'xhr', method: String(details.method || 'GET').toUpperCase(), url: url,
+            op: 'xhr', id: id, method: String(details.method || 'GET').toUpperCase(), url: url,
             headers: details.headers || {}, body: payload, timeout: Number(details.timeout) || 0,
             binary: type === 'arraybuffer' || type === 'blob'
           });
@@ -351,7 +383,12 @@ enum UserScriptInjection {
         });
         quiet(promise);
         return {
-          abort: function () { if (!aborted) { aborted = true; call('onabort', {}); } },
+          abort: function () {
+            if (aborted) return;
+            aborted = true;
+            quiet(send({ op: 'abort', id: id }));
+            call('onabort', {});
+          },
           __promise: promise
         };
       }
@@ -385,13 +422,35 @@ enum UserScriptInjection {
 }
 
 /// Answers one isolated script's `GM_*` calls. It knows which script it
-/// serves, so a message can't speak for another one.
+/// serves, so a message can't speak for another one, and it only answers
+/// what that script's `@grant` lines ask for.
 final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
     let scriptID: UUID
     private weak var model: MiniBrowserModel?
+    /// Requests under way, by the page script's id, so `abort()` stops them.
+    @MainActor private var transfers: [String: UserScriptTransfer] = [:]
 
-    /// Biggest response handed to a script.
-    static let maxResponseBytes = 20 * 1024 * 1024
+    /// The `@grant` names that allow each call.
+    static let grantsByOperation: [String: Set<String>] = [
+        "set": [
+            "GM_setValue", "GM_deleteValue", "GM_setValues", "GM_deleteValues",
+            "GM.setValue", "GM.deleteValue", "GM.setValues", "GM.deleteValues",
+        ],
+        "open": ["GM_openInTab", "GM.openInTab"],
+        "clipboard": ["GM_setClipboard", "GM.setClipboard"],
+        "notify": ["GM_notification", "GM.notification"],
+        "xhr": ["GM_xmlhttpRequest", "GM.xmlHttpRequest", "GM.xmlhttpRequest"],
+        "abort": ["GM_xmlhttpRequest", "GM.xmlHttpRequest", "GM.xmlhttpRequest"],
+    ]
+
+    /// Whether a script with [metadata] may make the call [operation].
+    static func allows(_ operation: String, for metadata: UserScriptMetadata) -> Bool {
+        guard let grants = grantsByOperation[operation] else { return false }
+        return metadata.hasGrant(grants)
+    }
+
+    /// Biggest value a script may keep under one key, and in all.
+    static let maxValueBytes = 2 * 1024 * 1024
 
     init(scriptID: UUID, model: MiniBrowserModel) {
         self.scriptID = scriptID
@@ -404,7 +463,9 @@ final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
         replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
     ) {
         let worldName = UserScriptInjection.world(for: scriptID).name
-        guard message.world.name == worldName, let body = message.body as? [String: Any] else {
+        guard message.world.name == worldName, let body = message.body as? [String: Any],
+              let operation = body["op"] as? String
+        else {
             replyHandler(nil, "Not allowed")
             return
         }
@@ -415,10 +476,23 @@ final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
                 replyHandler(nil, "This userscript is off")
                 return
             }
-            switch body["op"] as? String {
+            guard Self.allows(operation, for: script.metadata) else {
+                replyHandler(nil, "Not in this script\u{2019}s @grant list")
+                return
+            }
+            let isPrivate = model?.isPrivate ?? false
+            switch operation {
             case "set":
                 guard let key = body["key"] as? String else { replyHandler(nil, nil); return }
-                store.setValue(body["value"] as? String, forKey: key, script: scriptID)
+                let value = body["value"] as? String
+                if let value, value.utf8.count > Self.maxValueBytes {
+                    replyHandler(nil, "The value is too big")
+                    return
+                }
+                guard store.setValue(value, forKey: key, script: scriptID, isPrivate: isPrivate) else {
+                    replyHandler(nil, "This script has saved too much")
+                    return
+                }
                 replyHandler(true, nil)
             case "open":
                 guard let text = body["url"] as? String, let url = URL(string: text),
@@ -431,58 +505,87 @@ final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
                 UIPasteboard.general.string = body["text"] as? String ?? ""
                 replyHandler(true, nil)
             case "notify":
-                let text = (body["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                let title = (body["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                let shown = [title, text].filter { !$0.isEmpty }.joined(separator: ": ")
-                guard let model, !shown.isEmpty else { replyHandler(false, nil); return }
-                let name = script.metadata.displayName(language: AppLanguage.current)
-                let line = "\(name) · \(shown)"
-                if body["action"] as? Bool == true {
-                    var answered = false
-                    model.showNotice(
-                        line, symbol: "curlybraces", actionTitle: String(localized: "Open"),
-                        action: { answered = true; replyHandler(true, nil) },
-                        onIgnore: { if !answered { replyHandler(false, nil) } }
-                    )
-                } else {
-                    model.showNotice(line, symbol: "curlybraces")
-                    replyHandler(false, nil)
-                }
+                notify(body, script: script, reply: replyHandler)
             case "xhr":
                 request(body, script: script, pageURL: pageURL, reply: replyHandler)
+            case "abort":
+                if let id = body["id"] as? String { transfers.removeValue(forKey: id)?.cancel() }
+                replyHandler(true, nil)
             default:
                 replyHandler(nil, "Unknown call")
             }
         }
     }
 
+    @MainActor
+    private func notify(_ body: [String: Any], script: UserScript, reply: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        let text = (body["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (body["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = String([title, text].filter { !$0.isEmpty }.joined(separator: ": ").prefix(200))
+        guard let model, !shown.isEmpty else { reply(false, nil); return }
+        let line = "\(script.metadata.displayName(language: AppLanguage.current)) · \(shown)"
+        if body["action"] as? Bool == true {
+            var answered = false
+            model.showNotice(
+                line, symbol: "curlybraces", actionTitle: String(localized: "Open"),
+                action: { answered = true; reply(true, nil) },
+                onIgnore: { if !answered { reply(false, nil) } }
+            )
+        } else {
+            model.showNotice(line, symbol: "curlybraces")
+            reply(false, nil)
+        }
+    }
+
     /// `GM_xmlhttpRequest`: made by the app, so the page's own rules about
     /// other sites don't apply, through the Browser VPN while it's on. No
-    /// cookies go with it. A script that lists `@connect` hosts may only
-    /// reach those and the page's own site.
+    /// cookies go with it or come back. Every redirect is checked against
+    /// the same rules as the first address, and the answer stops at
+    /// `UserScriptNetwork.maxResponseBytes`.
     @MainActor
     private func request(
         _ body: [String: Any], script: UserScript, pageURL: URL?,
         reply: @escaping @MainActor @Sendable (Any?, String?) -> Void
     ) {
-        guard let text = body["url"] as? String, let url = URL(string: text),
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = url.host?.lowercased()
+        let connects = script.metadata.connects
+        let pageHost = pageURL?.host?.lowercased()
+        let allows: @Sendable (URL) -> Bool = { url in
+            guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+                  let host = url.host
+            else { return false }
+            return UserScriptNetwork.mayConnect(to: host, connects: connects, pageHost: pageHost)
+        }
+        guard let text = body["url"] as? String, let url = URL(string: text), url.host != nil,
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http"
         else { reply(["error": "Only web addresses can be requested"], nil); return }
-        guard Self.mayConnect(to: host, connects: script.metadata.connects, pageHost: pageURL?.host?.lowercased()) else {
-            reply(["error": "\(host) isn\u{2019}t in this script\u{2019}s @connect list"], nil)
+        guard allows(url) else {
+            reply(["error": "\(url.host ?? "") isn\u{2019}t allowed by this script\u{2019}s @connect list"], nil)
             return
         }
-        guard let session = BrowserVPN.shared.iconSession() else {
+        let method = (body["method"] as? String ?? "GET").uppercased()
+        guard UserScriptNetwork.allowedMethods.contains(method) else {
+            reply(["error": "The method \(method) isn\u{2019}t allowed"], nil)
+            return
+        }
+        guard let configuration = BrowserVPN.shared.userScriptConfiguration() else {
             reply(["error": "The Browser VPN isn\u{2019}t connected"], nil)
             return
         }
         var request = URLRequest(url: url)
-        request.httpMethod = body["method"] as? String ?? "GET"
+        request.httpMethod = method
         let timeout = (body["timeout"] as? Double ?? 0) / 1000
-        request.timeoutInterval = timeout > 0 ? timeout : 30
+        request.timeoutInterval = timeout > 0 ? min(timeout, 300) : 30
         for (name, value) in body["headers"] as? [String: Any] ?? [:] {
-            request.setValue("\(value)", forHTTPHeaderField: name)
+            let field = name.trimmingCharacters(in: .whitespaces)
+            let lowered = field.lowercased()
+            let text = "\(value)"
+            guard !field.isEmpty,
+                  !UserScriptNetwork.forbiddenHeaders.contains(lowered),
+                  !lowered.hasPrefix("proxy-"), !lowered.hasPrefix("sec-"),
+                  field.rangeOfCharacter(from: .newlines) == nil, !field.contains(":"),
+                  text.rangeOfCharacter(from: .newlines) == nil
+            else { continue }
+            request.setValue(text, forHTTPHeaderField: field)
         }
         if let payload = body["body"] as? [String: Any] {
             if let text = payload["text"] as? String {
@@ -490,18 +593,19 @@ final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
             } else if let base64 = payload["base64"] as? String {
                 request.httpBody = Data(base64Encoded: base64)
             }
-            if let type = payload["type"] as? String, request.value(forHTTPHeaderField: "Content-Type") == nil {
+            if let type = payload["type"] as? String, request.value(forHTTPHeaderField: "Content-Type") == nil,
+               type.rangeOfCharacter(from: .newlines) == nil {
                 request.setValue(type, forHTTPHeaderField: "Content-Type")
             }
         }
         let binary = body["binary"] as? Bool ?? false
-        Task {
+        let id = body["id"] as? String ?? UUID().uuidString
+        let transfer = UserScriptTransfer(maxBytes: UserScriptNetwork.maxResponseBytes, allows: allows)
+        transfers[id] = transfer
+        Task { [weak self] in
+            defer { self?.transfers.removeValue(forKey: id) }
             do {
-                let (data, response) = try await session.data(for: request)
-                guard data.count <= Self.maxResponseBytes else {
-                    reply(["error": "The response is too big"], nil)
-                    return
-                }
+                let (data, response) = try await transfer.run(request, configuration: configuration)
                 let http = response as? HTTPURLResponse
                 let headers = (http?.allHeaderFields ?? [:])
                     .map { "\($0.key): \($0.value)" }
@@ -516,32 +620,29 @@ final class UserScriptBridge: NSObject, WKScriptMessageHandlerWithReply {
                 if binary {
                     result["base64"] = data.base64EncodedString()
                 } else {
-                    let encoding = response.textEncodingName
-                        .map { CFStringConvertIANACharSetNameToEncoding($0 as CFString) }
-                        .map { String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding($0)) }
-                    result["text"] = String(data: data, encoding: encoding ?? .utf8)
-                        ?? String(decoding: data, as: UTF8.self)
+                    result["text"] = Self.text(data, encodingName: response.textEncodingName)
                 }
                 reply(result, nil)
             } catch let error as URLError where error.code == .timedOut {
                 reply(["error": "timeout"], nil)
+            } catch let error as URLError where error.code == .cancelled {
+                reply(["error": "abort"], nil)
             } catch {
                 reply(["error": error.localizedDescription], nil)
             }
         }
     }
 
-    /// Whether a script may reach [host]. With no `@connect` lines it may
-    /// reach any site, as in Violentmonkey; with some, only those (and their
-    /// subdomains), `self` (the page's site) and the page's own host.
-    static func mayConnect(to host: String, connects: [String], pageHost: String?) -> Bool {
-        if connects.isEmpty || connects.contains("*") { return true }
-        if let pageHost, host == pageHost { return true }
-        return connects.contains { rule in
-            if rule == "self" { return pageHost == host }
-            if rule == "localhost" { return host == "localhost" || host == "127.0.0.1" }
-            let bare = rule.hasPrefix("*.") ? String(rule.dropFirst(2)) : rule
-            return host == bare || host.hasSuffix("." + bare)
+    /// [data] as text, in the charset the response names when it is one
+    /// the system knows, or else UTF-8.
+    static func text(_ data: Data, encodingName: String?) -> String {
+        if let encodingName {
+            let cfEncoding = CFStringConvertIANACharSetNameToEncoding(encodingName as CFString)
+            if cfEncoding != kCFStringEncodingInvalidId {
+                let encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cfEncoding))
+                if let text = String(data: data, encoding: encoding) { return text }
+            }
         }
+        return String(decoding: data, as: UTF8.self)
     }
 }

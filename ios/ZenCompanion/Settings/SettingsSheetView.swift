@@ -1306,6 +1306,11 @@ private struct BackupSettingsPage: View {
         var text = file.sitePermissions == nil
             ? String(localized: "From \(date): \(settings) and \(tabs).")
             : String(localized: "From \(date): \(settings), site permissions and \(tabs).")
+        if let scripts = UserScriptStore.scripts(inBackup: file.userScripts), !scripts.isEmpty {
+            let names = scripts.map { $0.metadata.displayName(language: AppLanguage.current) }
+                .formatted(.list(type: .and))
+            text += "\n\n" + String(localized: "Userscripts: \(names). They come back turned off: look at each one in Settings › Browser › Userscripts before you turn it on.")
+        }
         if file.vault != nil {
             text += "\n\n" + String(localized: "It has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too.")
         }

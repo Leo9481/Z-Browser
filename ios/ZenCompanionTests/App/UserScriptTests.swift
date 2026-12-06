@@ -91,18 +91,11 @@ final class UserScriptTests: XCTestCase {
         XCTAssertTrue(UserScriptStore.isNewer("0.1", than: nil))
     }
 
-    func testConnectRules() {
-        XCTAssertTrue(UserScriptBridge.mayConnect(to: "any.site", connects: [], pageHost: nil))
-        XCTAssertTrue(UserScriptBridge.mayConnect(to: "v1.api.example.net", connects: ["api.example.net"], pageHost: nil))
-        XCTAssertTrue(UserScriptBridge.mayConnect(to: "page.org", connects: ["api.example.net"], pageHost: "page.org"))
-        XCTAssertFalse(UserScriptBridge.mayConnect(to: "evil.net", connects: ["api.example.net"], pageHost: "page.org"))
-        XCTAssertFalse(UserScriptBridge.mayConnect(to: "notapi.example.net.evil", connects: ["api.example.net"], pageHost: nil))
-    }
-
     func testInstallLinks() {
         XCTAssertTrue(UserScriptLinks.isInstallLink(URL(string: "https://update.greasyfork.org/scripts/1/Name.user.js")!))
         XCTAssertFalse(UserScriptLinks.isInstallLink(URL(string: "https://greasyfork.org/scripts/1-name")!))
         XCTAssertFalse(UserScriptLinks.isInstallLink(URL(string: "file:///a.user.js")!))
+        XCTAssertFalse(UserScriptLinks.isInstallLink(URL(string: "http://example.org/a.user.js")!))
     }
 
     @MainActor
@@ -145,8 +138,160 @@ final class UserScriptTests: XCTestCase {
         XCTAssertTrue(source.contains("console.log('hi');"))
         XCTAssertTrue(source.contains("var lib = 1;"))
         XCTAssertTrue(source.contains("\"count\":\"1\""))
-        XCTAssertFalse(source.contains("__INFO__"))
-        XCTAssertFalse(source.contains("__VALUES__"))
-        XCTAssertTrue(source.hasPrefix("(function () {"))
+        XCTAssertTrue(source.hasPrefix("(function (meta, saved, bridged) {"))
+    }
+
+    // MARK: - Review fixes
+
+    func testMatchHostCannotBeAQueryOrSignInPart() throws {
+        let metadata = try XCTUnwrap(UserScriptMetadata.parse(sample))
+        XCTAssertFalse(metadata.runs(on: URL(string: "https://evil.com?x=.example.com/watch")!))
+        XCTAssertFalse(metadata.runs(on: URL(string: "https://evil.com#.example.com/watch")!))
+        XCTAssertFalse(metadata.runs(on: URL(string: "https://example.com@evil.com/watch")!))
+        XCTAssertTrue(metadata.runs(on: URL(string: "HTTPS://WWW.EXAMPLE.COM/watch")!))
+        let any = try XCTUnwrap(UserScriptMetadata.parse("// ==UserScript==\n// @name A\n// @match *://*/watch*\n// ==/UserScript=="))
+        XCTAssertFalse(any.runs(on: URL(string: "https://evil.com?x=/watch")!))
+    }
+
+    func testOverlongIncludeExpressionsAreLeftOut() {
+        let long = "/" + String(repeating: "a", count: UserScriptMetadata.maxRegexLength + 1) + "/"
+        XCTAssertNil(UserScriptMetadata.includePattern(long))
+    }
+
+    func testDataInTheHeaderOrValuesIsNeverPastedIntoTheScript() throws {
+        let source = """
+        // ==UserScript==
+        // @name         __VALUES__ __BRIDGED__ </script>
+        // @description  "__VALUES__" '__BRIDGED__' \u{2028}
+        // @grant        GM_setValue
+        // ==/UserScript==
+        GM_log(GM_info.script.description, GM_getValue('k'));
+        """
+        let script = UserScript(source: source, metadata: try XCTUnwrap(UserScriptMetadata.parse(source)))
+        let page = UserScriptInjection.source(for: script, values: ["k": "\"__BRIDGED__ __VALUES__\""], bridged: true)
+        // Exactly one copy of each placeholder-like text, as written.
+        XCTAssertTrue(page.contains("\"k\":\"\\\"__BRIDGED__ __VALUES__\\\"\""))
+        XCTAssertFalse(UserScriptInjection.json(["a": "\u{2028}"]).contains("\u{2028}"))
+        XCTAssertTrue(page.hasSuffix(", true);\n"))
+        // The prelude itself has no placeholders left to fill.
+        XCTAssertFalse(UserScriptInjection.prelude.contains("__INFO__"))
+    }
+
+    func testBridgeOnlyAnswersGrantedCalls() throws {
+        let style = try XCTUnwrap(UserScriptMetadata.parse("// ==UserScript==\n// @name S\n// @grant GM_addStyle\n// ==/UserScript=="))
+        for operation in ["set", "open", "clipboard", "notify", "xhr", "abort"] {
+            XCTAssertFalse(UserScriptBridge.allows(operation, for: style), operation)
+        }
+        let full = try XCTUnwrap(UserScriptMetadata.parse("""
+        // ==UserScript==
+        // @name F
+        // @grant GM_setValue
+        // @grant GM.xmlHttpRequest
+        // @grant GM_openInTab
+        // @grant GM_setClipboard
+        // @grant GM_notification
+        // ==/UserScript==
+        """))
+        for operation in ["set", "open", "clipboard", "notify", "xhr", "abort"] {
+            XCTAssertTrue(UserScriptBridge.allows(operation, for: full), operation)
+        }
+        XCTAssertFalse(UserScriptBridge.allows("unknown", for: full))
+    }
+
+    func testConnectRulesAndLocalAddresses() {
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "any.site", connects: [], pageHost: nil))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "v1.api.example.net", connects: ["api.example.net"], pageHost: nil))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "page.org", connects: ["api.example.net"], pageHost: "page.org"))
+        XCTAssertFalse(UserScriptNetwork.mayConnect(to: "evil.net", connects: ["api.example.net"], pageHost: "page.org"))
+        XCTAssertFalse(UserScriptNetwork.mayConnect(to: "notapi.example.net.evil", connects: ["api.example.net"], pageHost: nil))
+        XCTAssertFalse(UserScriptNetwork.mayConnect(to: "a.b", connects: ["*."], pageHost: nil))
+        // Local addresses: never by default, not even with `*`.
+        for host in ["localhost", "127.0.0.1", "::1", "[::1]", "10.0.0.5", "172.20.1.1", "192.168.1.1", "169.254.1.1",
+                     "fe80::1", "fd00::1", "printer.local", "::ffff:192.168.0.1"] {
+            XCTAssertTrue(UserScriptNetwork.isLocal(host), host)
+            XCTAssertFalse(UserScriptNetwork.mayConnect(to: host, connects: [], pageHost: nil), host)
+            XCTAssertFalse(UserScriptNetwork.mayConnect(to: host, connects: ["*"], pageHost: nil), host)
+        }
+        XCTAssertFalse(UserScriptNetwork.isLocal("8.8.8.8"))
+        XCTAssertFalse(UserScriptNetwork.isLocal("172.32.0.1"))
+        XCTAssertFalse(UserScriptNetwork.isLocal("2001:4860::8888"))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "127.0.0.1", connects: ["localhost"], pageHost: nil))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "::1", connects: ["localhost"], pageHost: nil))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "192.168.1.1", connects: ["192.168.1.1"], pageHost: nil))
+        XCTAssertTrue(UserScriptNetwork.mayConnect(to: "192.168.1.1", connects: [], pageHost: "192.168.1.1"))
+    }
+
+    func testIntegrityHashes() {
+        let data = Data("hello".utf8)
+        let hex = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        XCTAssertTrue(UserScriptNetwork.matchesIntegrity(data, url: URL(string: "https://a.test/l.js")!))
+        XCTAssertTrue(UserScriptNetwork.matchesIntegrity(data, url: URL(string: "https://a.test/l.js#sha256=\(hex)")!))
+        XCTAssertTrue(UserScriptNetwork.matchesIntegrity(data, url: URL(string: "https://a.test/l.js#sha256=LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=")!))
+        XCTAssertFalse(UserScriptNetwork.matchesIntegrity(data, url: URL(string: "https://a.test/l.js#sha256=00")!))
+    }
+
+    func testUpdatesThatAskForMoreAreListed() throws {
+        let old = try XCTUnwrap(UserScriptMetadata.parse(sample))
+        let same = try XCTUnwrap(UserScriptMetadata.parse(sample.replacingOccurrences(of: "1.2.3", with: "1.3")))
+        XCTAssertTrue(old.addedPermissions(in: same).isEmpty)
+        let wider = try XCTUnwrap(UserScriptMetadata.parse(sample
+            .replacingOccurrences(of: "// @connect      api.example.net", with: "// @connect      *")
+            .replacingOccurrences(of: "// @grant        GM_getValue", with: "// @grant        GM_getValue\n// @grant        GM_setClipboard")))
+        XCTAssertEqual(Set(old.addedPermissions(in: wider)), ["GM_setClipboard", "@connect *"])
+    }
+
+    @MainActor
+    func testAnotherSitesScriptWithTheSameNameGetsNoValues() throws {
+        let store = UserScriptStore.inMemory()
+        let first = store.add(try UserScriptStore.draft(source: sample, url: URL(string: "https://greasyfork.org/a.user.js")))
+        store.setValue("\"token\"", forKey: "secret", script: first.id)
+        let sameSite = store.add(try UserScriptStore.draft(source: sample, url: URL(string: "https://greasyfork.org/b.user.js")))
+        XCTAssertEqual(sameSite.id, first.id)
+        XCTAssertEqual(store.values(for: first.id)["secret"], "\"token\"")
+        let other = store.add(try UserScriptStore.draft(source: sample, url: URL(string: "https://evil.test/a.user.js")))
+        XCTAssertNotEqual(other.id, first.id)
+        XCTAssertTrue(store.values(for: other.id).isEmpty)
+        XCTAssertTrue(store.values(for: first.id).isEmpty)
+        XCTAssertEqual(store.scripts.count, 1)
+    }
+
+    @MainActor
+    func testPrivateTabsKeepValuesInMemoryAndNeedTheSwitch() throws {
+        let store = UserScriptStore.inMemory()
+        let script = store.add(try UserScriptStore.draft(source: sample, url: nil))
+        let page = URL(string: "https://example.com/watch")!
+        XCTAssertTrue(store.scripts(forPageAt: page, isPrivate: true).isEmpty)
+        store.setRunsInPrivateTabs(true, for: script.id)
+        XCTAssertEqual(store.scripts(forPageAt: page, isPrivate: true).count, 1)
+        store.setValue("1", forKey: "a", script: script.id)
+        store.setValue("2", forKey: "a", script: script.id, isPrivate: true)
+        XCTAssertEqual(store.values(for: script.id)["a"], "1")
+        XCTAssertEqual(store.values(for: script.id, isPrivate: true)["a"], "2")
+    }
+
+    @MainActor
+    func testValueSizeIsCapped() throws {
+        let store = UserScriptStore.inMemory()
+        let script = store.add(try UserScriptStore.draft(source: sample, url: nil))
+        let big = String(repeating: "x", count: UserScriptStore.maxValuesBytesPerScript / 2)
+        XCTAssertTrue(store.setValue(big, forKey: "a", script: script.id))
+        XCTAssertFalse(store.setValue(big + "yy", forKey: "b", script: script.id))
+        XCTAssertNil(store.values(for: script.id)["b"])
+    }
+
+    @MainActor
+    func testRestoreFromAnOpenBackupTurnsScriptsOffAndSavesValuesAtOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let valuesURL = folder.appendingPathComponent("values.json")
+        let store = UserScriptStore(fileURL: folder.appendingPathComponent("scripts.json"), valuesURL: valuesURL)
+        let script = UserScript(source: sample, metadata: try XCTUnwrap(UserScriptMetadata.parse(sample)))
+        let text = String(data: try JSONEncoder().encode([script]), encoding: .utf8)
+        let values = String(data: try JSONEncoder().encode([script.id: ["k": "1"]]), encoding: .utf8)
+        store.restore(scriptsText: text, trusted: false, valuesText: values)
+        XCTAssertEqual(store.scripts.first?.enabled, false)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: valuesURL.path))
+        store.restore(scriptsText: text, trusted: true, valuesText: nil)
+        XCTAssertEqual(store.scripts.first?.enabled, true)
+        try? FileManager.default.removeItem(at: folder)
     }
 }

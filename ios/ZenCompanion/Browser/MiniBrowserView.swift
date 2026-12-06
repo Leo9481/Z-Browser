@@ -658,6 +658,17 @@ struct MiniBrowserView: View {
             // lists them.
             .background { keyCommands }
             .sheet(item: $sendTarget) { SendToDeviceSheet(target: $0) }
+            // A userscript to look at before it's installed.
+            .sheet(item: Binding(
+                get: { model.userScriptReview },
+                set: { model.userScriptReview = $0 }
+            )) { draft in
+                UserScriptReviewView(draft: draft, scheme: scheme) {
+                    model.installReviewedUserScript(draft)
+                } cancel: {
+                    model.userScriptReview = nil
+                }
+            }
             .sheet(isPresented: $showDownloads) {
                 DownloadsPanel()
             }

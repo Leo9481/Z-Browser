@@ -31,8 +31,9 @@ struct BackupFile: Codable {
     var sharedSettings: [String: BackupValue]
     /// The site permissions file, as its JSON text.
     var sitePermissions: String?
-    /// The installed userscripts, as JSON text. Their saved values go in the
-    /// locked part. Optional: older backups have none.
+    /// The installed userscripts, as JSON text, when there's no backup
+    /// password (with one, they're in the locked part, where nobody can
+    /// change them unseen). Optional: older backups have none.
     var userScripts: String?
     /// Open normal tabs, in their order; empty when the locked part has them.
     var tabs: [Tab]
@@ -335,7 +336,7 @@ final class BrowserBackup {
             sitePermissions: (try? Data(contentsOf: SitePermissionStore.defaultFileURL)).flatMap { String(data: $0, encoding: .utf8) },
             tabs: Self.tabs(private: false)
         )
-        backup.userScripts = UserScriptStore.shared.scripts.isEmpty ? nil : UserScriptStore.shared.backupText()
+        backup.userScripts = UserScriptStore.shared.backupText()
         guard let password = BackupSecrets.password() else { return backup }
         BrowserHistoryStore.shared.saveNow()
         var vault = BackupVault()
@@ -345,6 +346,8 @@ final class BrowserBackup {
         vault.cookies = await BackupSecrets.cookies()
         vault.history = try? Data(contentsOf: BrowserHistoryStore.defaultFileURL)
         vault.userScriptValues = UserScriptStore.shared.valuesBackupText()
+        vault.userScripts = backup.userScripts
+        backup.userScripts = nil
         // Private tabs are kept only with "Keep private tabs" on; otherwise
         // they were never meant to outlive the app.
         if PrivateTabsSettings.shared.keepTabs { vault.privateTabs = Self.tabs(private: true) }
@@ -471,7 +474,9 @@ final class BrowserBackup {
            (try? JSONDecoder().decode([String: SitePermissionChoice].self, from: permissions)) != nil {
             Self.writeFile(permissions, to: SitePermissionStore.defaultFileURL)
         }
-        UserScriptStore.shared.restore(scriptsText: backup.userScripts, valuesText: nil)
+        // Scripts from the open part could have been changed by anyone who
+        // had the file: they come back turned off.
+        UserScriptStore.shared.restore(scriptsText: backup.userScripts, trusted: false, valuesText: nil)
         // The restored "Keep private tabs" decides whether private tabs stay.
         PrivateTabsSettings.shared.keepTabs = UserDefaults.standard.bool(forKey: "privateTabs.keep")
         OpenPagesStore.shared.addRestoredTabs(backup.tabs.map { ($0.url, $0.title) }, isPrivate: false)
@@ -480,7 +485,7 @@ final class BrowserBackup {
         Self.replace(.standard, domain: app, with: vault.settings, sensitive: true)
         Self.replace(AppGroup.defaults, domain: AppGroup.id, with: vault.sharedSettings, sensitive: true)
         OpenPagesStore.shared.addRestoredTabs((vault.tabs ?? []).map { ($0.url, $0.title) }, isPrivate: false)
-        UserScriptStore.shared.restore(scriptsText: nil, valuesText: vault.userScriptValues)
+        UserScriptStore.shared.restore(scriptsText: vault.userScripts, trusted: true, valuesText: vault.userScriptValues)
         BackupSecrets.restore(vault.keychain)
         // Saved usernames and contact info come back with the Keychain.
         UsernameStore.shared.reload()

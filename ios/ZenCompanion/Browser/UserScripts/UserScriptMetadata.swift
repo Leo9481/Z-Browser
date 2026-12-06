@@ -60,6 +60,26 @@ struct UserScriptMetadata: Equatable {
     /// Where the script would like to be updated from, if anywhere.
     var updateSource: URL? { updateURL ?? downloadURL }
 
+    /// Whether the script asked for any of [names] with `@grant`.
+    func hasGrant(_ names: Set<String>) -> Bool {
+        grants.contains { names.contains($0) }
+    }
+
+    /// What [newer] asks for that this version doesn't: more sites, more
+    /// `GM_*` functions, more hosts to reach, or more code pulled in. An
+    /// update that asks for more waits for the reader to look at it.
+    func addedPermissions(in newer: UserScriptMetadata) -> [String] {
+        func added(_ new: [String], _ old: [String]) -> [String] {
+            let known = Set(old)
+            return new.filter { !known.contains($0) }
+        }
+        return added(newer.matches + newer.includes, matches + includes)
+            + added(newer.grants.filter { $0 != "none" }, grants)
+            + added(newer.connects.map { "@connect \($0)" }, connects.map { "@connect \($0)" })
+            + added(newer.requires.map(\.absoluteString), requires.map(\.absoluteString))
+            + (newer.injectInto == "page" && injectInto != "page" ? ["@inject-into page"] : [])
+    }
+
     // MARK: - Reading
 
     /// The header of [source], or nil when it has none or no name.
@@ -155,10 +175,7 @@ struct UserScriptMetadata: Equatable {
     static func runs(_ rules: Rules, on url: URL) -> Bool {
         let address = withoutFragment(url)
         func hit(_ pattern: Rules.Pattern) -> Bool {
-            guard let regex = try? NSRegularExpression(
-                pattern: pattern.source,
-                options: pattern.ignoresCase ? [.caseInsensitive] : []
-            ) else { return false }
+            guard let regex = RegexCache.shared.regex(for: pattern) else { return false }
             return regex.firstMatch(in: address, range: NSRange(address.startIndex..., in: address)) != nil
         }
         return rules.include.contains(where: hit) && !rules.exclude.contains(where: hit)
@@ -173,7 +190,7 @@ struct UserScriptMetadata: Equatable {
     /// A Chrome-style `@match` pattern (`*://*.example.com/path*`).
     static func matchPattern(_ pattern: String) -> Rules.Pattern? {
         if pattern == "<all_urls>" || pattern == "*" {
-            return Rules.Pattern(source: "^(https?|file|ftp)://.*$", ignoresCase: false)
+            return Rules.Pattern(source: "^(https?|file|ftp)://.*$", ignoresCase: true)
         }
         guard let schemeEnd = pattern.range(of: "://") else { return nil }
         let scheme = String(pattern[..<schemeEnd.lowerBound])
@@ -196,9 +213,11 @@ struct UserScriptMetadata: Equatable {
             host = String(host[..<colon])
         }
         if host == "*" {
-            hostRegex = "[^/]*"
+            // Host characters only: never `/`, `?`, `#` or `@`, so a query or
+            // a sign-in part can't pass for the host (`https://evil.com?x=.example.com/`).
+            hostRegex = "[^/?#@]*"
         } else if host.hasPrefix("*.") {
-            hostRegex = "([^/]*\\.)?" + escape(String(host.dropFirst(2)))
+            hostRegex = "([^/?#@:]*\\.)?" + escape(String(host.dropFirst(2)))
         } else if host.contains("*") {
             return nil
         } else {
@@ -211,7 +230,7 @@ struct UserScriptMetadata: Equatable {
             .map { escape(String($0)) }
             .joined(separator: ".*")
         return Rules.Pattern(
-            source: "^" + schemeRegex + "://" + (scheme == "file" ? "" : "([^/@]*@)?" + hostRegex + "(:[0-9]+)?") + pathRegex + "$",
+            source: "^" + schemeRegex + "://" + (scheme == "file" ? "" : "([^/?#@]*@)?" + hostRegex + "(:[0-9]+)?") + pathRegex + "$",
             ignoresCase: true
         )
     }
@@ -222,6 +241,8 @@ struct UserScriptMetadata: Equatable {
         if rule.count > 2, rule.hasPrefix("/"), let close = rule.lastIndex(of: "/"), close != rule.startIndex {
             let body = String(rule[rule.index(after: rule.startIndex)..<close])
             let flags = rule[rule.index(after: close)...]
+            // A very long expression could stall every page load: left out.
+            guard body.count <= maxRegexLength else { return nil }
             return Rules.Pattern(source: body, ignoresCase: flags.contains("i"))
         }
         var regex = rule.split(separator: "*", omittingEmptySubsequences: false)
@@ -230,6 +251,8 @@ struct UserScriptMetadata: Equatable {
         regex = regex.replacingOccurrences(of: "\\.tld", with: tld)
         return Rules.Pattern(source: "^" + regex + "$", ignoresCase: true)
     }
+
+    static let maxRegexLength = 1_000
 
     /// `.tld`: one label, or two short ones (`.co.uk`).
     private static let tld = "\\.([a-z]{2,63}|[a-z]{2,3}\\.[a-z]{2,3})"
@@ -248,10 +271,37 @@ struct UserScriptMetadata: Equatable {
 
 /// Addresses that hold a userscript to install.
 enum UserScriptLinks {
-    /// A web address ending in `.user.js`, as Greasy Fork's and OpenUserJS's
-    /// Install buttons link to.
+    /// A secure web address ending in `.user.js`, as Greasy Fork's and
+    /// OpenUserJS's Install buttons link to.
     static func isInstallLink(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return false }
+        guard url.scheme?.lowercased() == "https" else { return false }
         return url.path.lowercased().hasSuffix(".user.js")
+    }
+}
+
+/// Compiled address rules, kept: pages load often and the rules rarely
+/// change.
+final class RegexCache: @unchecked Sendable {
+    static let shared = RegexCache()
+    private let lock = NSLock()
+    private var table: [String: NSRegularExpression] = [:]
+    private var broken: Set<String> = []
+
+    func regex(for pattern: UserScriptMetadata.Rules.Pattern) -> NSRegularExpression? {
+        let key = (pattern.ignoresCase ? "i:" : "s:") + pattern.source
+        lock.lock()
+        defer { lock.unlock() }
+        if let regex = table[key] { return regex }
+        if broken.contains(key) { return nil }
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern.source,
+            options: pattern.ignoresCase ? [.caseInsensitive] : []
+        ) else {
+            broken.insert(key)
+            return nil
+        }
+        if table.count > 2_000 { table.removeAll() }
+        table[key] = regex
+        return regex
     }
 }

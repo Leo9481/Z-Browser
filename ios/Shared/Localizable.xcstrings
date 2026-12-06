@@ -47,6 +47,52 @@
         }
       }
     },
+    "%@ isn’t a secure (https) address, so it wasn’t downloaded.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist keine sichere (https-)Adresse und wurde daher nicht heruntergeladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no es una dirección segura (https), así que no se descargó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’est pas une adresse sécurisée (https) : rien n’a été téléchargé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è un indirizzo sicuro (https), quindi non è stato scaricato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ não é um endereço seguro (https), então não foi baixado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ — небезопасный адрес (не https), поэтому он не загружен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 不是安全（https）地址，因此没有下载。"
+          }
+        }
+      }
+    },
     "%@ on the Home Screen": {
       "localizations": {
         "de": {
@@ -1458,6 +1504,52 @@
         }
       }
     },
+    "A file on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Datei auf diesem Gerät"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo de este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un fichier sur cet appareil"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un file su questo dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um arquivo neste dispositivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл на этом устройстве"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上的文件"
+          }
+        }
+      }
+    },
     "A profile is a set of servers for one purpose, like “Fast” with nearby servers for low latency, or one for each country you want to browse from. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser’s menu.\n\nOnly Z-Browser’s pages go through the VPN; the rest of the phone doesn’t. The configs stay on this phone, in the Keychain.": {
       "localizations": {
         "de": {
@@ -1500,6 +1592,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "配置文件是一组用于同一用途的服务器，比如用附近服务器降低延迟的“快速”，或为每个你想从那里浏览的国家各建一个。正在使用的配置文件中的服务器会按顺序尝试：一个停止响应时，由下一个接替。如果都没有响应，VPN 会关闭并通知你。可以在这里或浏览器菜单中切换配置文件。\n\n只有 Z-Browser 的页面经过 VPN，iPhone 的其他流量不经过。配置保存在这台 iPhone 的钥匙串中。"
+          }
+        }
+      }
+    },
+    "A userscript can read and change everything on the sites it runs on. Only install scripts you trust.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Userscript kann alles auf den Websites lesen und ändern, auf denen es läuft. Installiere nur Skripte, denen du vertraust."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un userscript puede leer y cambiar todo en los sitios donde se ejecuta. Instala solo scripts de confianza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un script utilisateur peut lire et modifier tout ce qui se trouve sur les sites où il s’exécute. N’installez que des scripts de confiance."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uno userscript può leggere e modificare tutto sui siti in cui viene eseguito. Installa solo script di cui ti fidi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um userscript pode ler e alterar tudo nos sites em que é executado. Instale apenas scripts confiáveis."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательский скрипт может читать и менять всё на сайтах, где он работает. Устанавливайте только скрипты, которым доверяете."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户脚本可以读取并更改它所运行网站上的一切内容。只安装你信任的脚本。"
           }
         }
       }
@@ -3010,6 +3148,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看用户名时也需要"
+          }
+        }
+      }
+    },
+    "Any public website": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede öffentliche Website"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquier sitio web público"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "N’importe quel site public"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualsiasi sito pubblico"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qualquer site público"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Любой публичный сайт"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何公开网站"
           }
         }
       }
@@ -10065,6 +10249,52 @@
         }
       }
     },
+    "Can contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kann kontaktieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede contactar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peut contacter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Può contattare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode contatar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Может обращаться к"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以联系"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "de": {
@@ -15983,6 +16213,52 @@
         }
       }
     },
+    "From": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Provenance"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Источник"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来源"
+          }
+        }
+      }
+    },
     "From %@: %@ and %@.": {
       "localizations": {
         "de": {
@@ -17483,48 +17759,48 @@
         }
       }
     },
-    "Install the userscript “%@”?": {
+    "Install the userscript “%@” from %@?": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Das Userscript „%@“ installieren?"
+            "value": "Das Userscript „%@“ von %@ installieren?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Instalar el userscript “%@”?"
+            "value": "¿Instalar el userscript “%@” de %@?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installer le script utilisateur « %@ » ?"
+            "value": "Installer le script utilisateur « %@ » de %@ ?"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installare lo userscript “%@”?"
+            "value": "Installare lo userscript “%@” da %@?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Instalar o userscript “%@”?"
+            "value": "Instalar o userscript “%@” de %@?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Установить пользовательский скрипт «%@»?"
+            "value": "Установить пользовательский скрипт «%@» с %@?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装用户脚本“%@”？"
+            "value": "安装来自 %2$@ 的用户脚本“%1$@”？"
           }
         }
       }
@@ -19282,6 +19558,52 @@
         }
       }
     },
+    "Loads code from": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt Code von"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carga código de"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Charge du code depuis"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carica codice da"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carrega código de"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загружает код с"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从以下位置加载代码"
+          }
+        }
+      }
+    },
     "Lock private tabs": {
       "localizations": {
         "de": {
@@ -20142,6 +20464,52 @@
         }
       }
     },
+    "New in this version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu in dieser Version"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo en esta versión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau dans cette version"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novità di questa versione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Novo nesta versão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новое в этой версии"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此版本新增"
+          }
+        }
+      }
+    },
     "New profile": {
       "localizations": {
         "de": {
@@ -20230,6 +20598,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "新标签页"
+          }
+        }
+      }
+    },
+    "New versions of %@ ask for more. Open each one and tap Check for update to review it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Versionen von %@ verlangen mehr. Öffne jedes und tippe auf „Nach Update suchen“, um es zu prüfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las nuevas versiones de %@ piden más. Abre cada uno y toca Buscar actualización para revisarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les nouvelles versions de %@ demandent davantage. Ouvrez chacun et touchez Rechercher une mise à jour pour l’examiner."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le nuove versioni di %@ chiedono di più. Aprili uno alla volta e tocca Cerca aggiornamento per controllarli."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As novas versões de %@ pedem mais. Abra cada um e toque em Procurar atualização para revisar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые версии %@ запрашивают больше. Откройте каждый скрипт и нажмите «Проверить обновление», чтобы просмотреть его."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的新版本请求了更多权限。打开每个脚本并轻点“检查更新”进行查看。"
           }
         }
       }
@@ -25304,6 +25718,98 @@
         }
       }
     },
+    "Review": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examiner"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看"
+          }
+        }
+      }
+    },
+    "Review userscript": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar userscript"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examiner le script"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla userscript"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar userscript"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка скрипта"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看用户脚本"
+          }
+        }
+      }
+    },
     "Ring light": {
       "localizations": {
         "de": {
@@ -25484,6 +25990,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %1$lld 行，共 %2$lld 行"
+          }
+        }
+      }
+    },
+    "Run in private tabs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In privaten Tabs ausführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar en pestañas privadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter dans les onglets privés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui nelle schede private"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar em abas privadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускать в частных вкладках"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在隐私标签页中运行"
           }
         }
       }
@@ -35679,6 +36231,52 @@
         }
       }
     },
+    "This replaces “%@”, which came from another site. What it saved is cleared.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dies ersetzt „%@“, das von einer anderen Website stammt. Was es gespeichert hat, wird gelöscht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto sustituye a “%@”, que venía de otro sitio. Se borra lo que guardó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ceci remplace « %@ », qui venait d’un autre site. Ce qu’il avait enregistré est effacé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce “%@”, che proveniva da un altro sito. Ciò che aveva salvato viene cancellato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto substitui “%@”, que veio de outro site. O que ele salvou é apagado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это заменит «%@» с другого сайта. Сохранённые им данные будут удалены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这会替换来自其他网站的“%@”。它保存的内容会被清除。"
+          }
+        }
+      }
+    },
     "This site's camera can't use the flash.": {
       "localizations": {
         "de": {
@@ -37121,6 +37719,52 @@
         }
       }
     },
+    "Userscripts: %@. They come back turned off: look at each one in Settings › Browser › Userscripts before you turn it on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts: %@. Sie kommen ausgeschaltet zurück: Sieh dir jedes unter Einstellungen › Browser › Userscripts an, bevor du es einschaltest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts: %@. Vuelven desactivados: revisa cada uno en Ajustes › Navegador › Userscripts antes de activarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scripts utilisateur : %@. Ils reviennent désactivés : examinez chacun dans Réglages › Navigateur › Scripts utilisateur avant de l’activer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript: %@. Tornano disattivati: controllali uno per uno in Impostazioni › Browser › Userscript prima di attivarli."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts: %@. Eles voltam desativados: revise cada um em Ajustes › Navegador › Userscripts antes de ativá-lo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательские скрипты: %@. Они восстанавливаются выключенными: проверьте каждый в Настройки › Браузер › Пользовательские скрипты, прежде чем включать."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户脚本：%@。它们恢复后处于关闭状态：请先在“设置 › 浏览器 › 用户脚本”中查看每一个，再将其打开。"
+          }
+        }
+      }
+    },
     "Version %@ (%@)": {
       "localizations": {
         "de": {
@@ -37301,6 +37945,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "网站"
+          }
+        }
+      }
+    },
+    "What it saves there is forgotten": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was es dort speichert, wird vergessen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que guarde allí se olvida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce qu’il y enregistre est oublié"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ciò che salva lì viene dimenticato"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que ele salvar lá é esquecido"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённое там будет забыто"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它在那里保存的内容会被忘记"
           }
         }
       }

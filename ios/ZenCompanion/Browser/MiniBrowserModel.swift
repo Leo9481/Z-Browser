@@ -590,6 +590,10 @@ final class MiniBrowserModel {
     @ObservationIgnored private var userScriptPageURL: URL?
     /// A `.user.js` address the reader chose to see as code.
     @ObservationIgnored var userScriptShownAsCode: URL?
+    /// The userscript bridges on the web view's content controller.
+    @ObservationIgnored var userScriptBridges = UserScriptInjection.Bridges()
+    /// A userscript waiting on the review sheet.
+    var userScriptReview: UserScriptDraft?
     @ObservationIgnored let blocker: ContentBlocker
 
     /// Scroll offset captured when the reader asked for a reload.
@@ -769,13 +773,22 @@ final class MiniBrowserModel {
         guard let webView else { return nil }
         let history = webView.interactionState
         webView.stopLoading()
-        webView.configuration.userContentController.removeAllScriptMessageHandlers()
+        let controller = webView.configuration.userContentController
+        controller.removeAllScriptMessageHandlers()
+        // The handlers in Z-Browser's own worlds too, so none keeps the page.
+        controller.removeAllScriptMessageHandlers(from: PageSound.world)
+        for id in userScriptBridges.ids {
+            controller.removeAllScriptMessageHandlers(from: UserScriptInjection.world(for: id))
+        }
+        userScriptBridges = UserScriptInjection.Bridges()
         webView.removeFromSuperview()
         self.webView = nil
         driver = nil
         // The next web view starts without the lists and without the zoom.
         appliedBlocking = nil
         appliedDarkMode = nil
+        appliedScriptlets = nil
+        appliedUserScripts = nil
         zoomedWebView = nil
         appliedPageZoom = nil
         reloadScrollY = nil
@@ -1415,6 +1428,7 @@ final class MiniBrowserModel {
     }
 
     private func reloadForBlocking() {
+        userScriptPageURL = currentURL
         applyBlocking(host: currentURL?.host)
         webView?.reload()
     }
@@ -1431,7 +1445,8 @@ final class MiniBrowserModel {
         let scriptlets = cosmeticFilteringApplies ? host.flatMap { CosmeticEngine.shared.scriptlets(forHost: $0) } : nil
         // The userscripts that may run on the page about to load.
         let userScriptStore = UserScriptStore.shared
-        let userScripts = (userScriptPageURL ?? currentURL).map { userScriptStore.scripts(forPageAt: $0) } ?? []
+        let userScripts = (userScriptPageURL ?? currentURL)
+            .map { userScriptStore.scripts(forPageAt: $0, isPrivate: isPrivate) } ?? []
         let userScriptKey = UserScriptKey(ids: userScripts.map(\.id), revision: userScriptStore.revision)
         guard configuration != appliedBlocking
             || usesDesktopViewport != appliedDesktopViewport
@@ -1482,7 +1497,7 @@ final class MiniBrowserModel {
             ))
         }
         // The reader's own scripts last, after the blockers have set up.
-        UserScriptInjection.add(userScripts, store: userScriptStore, to: controller, model: self)
+        UserScriptInjection.add(userScripts, store: userScriptStore, to: controller, model: self, bridges: &userScriptBridges)
     }
 
     /// Which userscripts a web view carries, from which store revision.
@@ -1491,28 +1506,30 @@ final class MiniBrowserModel {
         let revision: Int
     }
 
-    /// A tap on a `.user.js` link: the small notice offers to install it,
-    /// or to show it as code instead.
+    /// A tap on a `.user.js` link: the small notice names the script and
+    /// its site, and offers to review it (where it runs, what it may do)
+    /// before installing, or to show it as code instead.
     func offerUserScript(at url: URL) {
         Task { [weak self] in
             do {
                 let draft = try await UserScriptStore.draft(from: url)
                 guard let self else { return }
                 let name = draft.metadata.displayName(language: AppLanguage.current)
-                let installed = UserScriptStore.shared.scripts.first { $0.isSameScript(as: draft.metadata) }
+                let site = url.host ?? url.absoluteString
+                let installed = UserScriptStore.shared.replaced(by: draft)
                 let question: String
-                if let installed {
+                if let installed, installed.isSameScript(as: draft.metadata, from: url) {
                     question = draft.metadata.version == installed.metadata.version
                         ? String(localized: "Reinstall \u{201C}\(name)\u{201D}?")
                         : String(localized: "Update \u{201C}\(name)\u{201D} to \(draft.metadata.version ?? "")?")
                 } else {
-                    question = String(localized: "Install the userscript \u{201C}\(name)\u{201D}?")
+                    question = String(localized: "Install the userscript \u{201C}\(name)\u{201D} from \(site)?")
                 }
                 self.showNotice(
                     question,
                     symbol: "curlybraces",
-                    actionTitle: String(localized: "Install"),
-                    action: { [weak self] in self?.installUserScript(draft) },
+                    actionTitle: String(localized: "Review"),
+                    action: { [weak self] in self?.userScriptReview = draft },
                     secondTitle: String(localized: "Show code"),
                     secondAction: { [weak self] in
                         self?.userScriptShownAsCode = url
@@ -1525,7 +1542,9 @@ final class MiniBrowserModel {
         }
     }
 
-    private func installUserScript(_ draft: UserScriptDraft) {
+    /// The review sheet's Install button.
+    func installReviewedUserScript(_ draft: UserScriptDraft) {
+        userScriptReview = nil
         Task { [weak self] in
             do {
                 let script = try await UserScriptStore.shared.install(draft)

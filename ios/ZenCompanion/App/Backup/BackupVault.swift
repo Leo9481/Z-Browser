@@ -38,12 +38,15 @@ struct BackupVault: Codable {
     /// The values userscripts saved (`GM_setValue`), as JSON text: they may
     /// hold a script's keys or tokens. Optional: older backups have none.
     var userScriptValues: String?
+    /// The installed userscripts, as JSON text: sealed, so a script can't be
+    /// slipped into the backup without the password.
+    var userScripts: String?
 
     var isEmpty: Bool {
         settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
             && history == nil && privateTabs.isEmpty && (tabs ?? []).isEmpty
             && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
-            && (toMove ?? []).isEmpty && userScriptValues == nil
+            && (toMove ?? []).isEmpty && userScriptValues == nil && userScripts == nil
     }
 }
 

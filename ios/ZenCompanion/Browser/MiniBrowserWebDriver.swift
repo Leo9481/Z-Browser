@@ -566,9 +566,12 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         // A userscript (Greasy Fork's Install button): offered for install
         // instead of shown as text, unless the reader asked to see the code.
+        // Only after a tap: a page can't put the offer up by itself.
         if navigationAction.targetFrame?.isMainFrame ?? true,
            let url = navigationAction.request.url,
            UserScriptLinks.isInstallLink(url),
+           navigationAction.navigationType == .linkActivated
+            || CACurrentMediaTime() - ((webView as? MiniBrowserWebView)?.lastTouchAt ?? 0) < 1.5,
            let model,
            MainActor.assumeIsolated({ model.userScriptShownAsCode != url }) {
             decisionHandler(.cancel, preferences)
