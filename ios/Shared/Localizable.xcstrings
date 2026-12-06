@@ -1412,48 +1412,48 @@
         }
       }
     },
-    "A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest %lld.": {
+    "A backup holds all your settings, site permissions, userscripts and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest %lld.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Backup enthält alle deine Einstellungen, Website-Berechtigungen und offenen Tabs. Automatische Backups laufen, wenn Z-Browser geöffnet wird oder in den Vordergrund kommt und das letzte älter als das Intervall ist. Der Ordner behält die neuesten %lld."
+            "value": "Ein Backup enthält alle deine Einstellungen, Website-Berechtigungen, Userscripts und offenen Tabs. Automatische Backups laufen, wenn Z-Browser geöffnet wird oder in den Vordergrund kommt und das letzte älter als das Intervall ist. Der Ordner behält die neuesten %lld."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una copia de seguridad guarda todos tus ajustes, los permisos de los sitios y las pestañas abiertas. Las copias automáticas se hacen cuando Z-Browser se abre o pasa a primer plano y la última es más antigua que el intervalo. La carpeta conserva las %lld más recientes."
+            "value": "Una copia de seguridad guarda todos tus ajustes, los permisos de los sitios, los userscripts y las pestañas abiertas. Las copias automáticas se hacen cuando Z-Browser se abre o pasa a primer plano y la última es más antigua que el intervalo. La carpeta conserva las %lld más recientes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une sauvegarde contient tous vos réglages, les autorisations des sites et les onglets ouverts. Les sauvegardes automatiques ont lieu quand Z-Browser s’ouvre ou revient au premier plan et que la dernière date de plus que l’intervalle. Le dossier conserve les %lld plus récentes."
+            "value": "Une sauvegarde contient tous vos réglages, les autorisations des sites, les scripts utilisateur et les onglets ouverts. Les sauvegardes automatiques ont lieu quand Z-Browser s’ouvre ou revient au premier plan et que la dernière date de plus que l’intervalle. Le dossier conserve les %lld plus récentes."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un backup contiene tutte le impostazioni, i permessi dei siti e le schede aperte. I backup automatici partono quando Z-Browser si apre o torna in primo piano e l’ultimo è più vecchio dell’intervallo. La cartella conserva gli ultimi %lld."
+            "value": "Un backup contiene tutte le impostazioni, i permessi dei siti, gli userscript e le schede aperte. I backup automatici partono quando Z-Browser si apre o torna in primo piano e l’ultimo è più vecchio dell’intervallo. La cartella conserva gli ultimi %lld."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um backup guarda todos os seus ajustes, as permissões dos sites e as abas abertas. Os backups automáticos acontecem quando o Z-Browser abre ou volta ao primeiro plano e o último é mais antigo que o intervalo. A pasta mantém os %lld mais recentes."
+            "value": "Um backup guarda todos os seus ajustes, as permissões dos sites, os userscripts e as abas abertas. Os backups automáticos acontecem quando o Z-Browser abre ou volta ao primeiro plano e o último é mais antigo que o intervalo. A pasta mantém os %lld mais recentes."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Резервная копия содержит все ваши настройки, разрешения сайтов и открытые вкладки. Автоматическое копирование выполняется, когда Z-Browser открывается или выходит на передний план, а последняя копия старше выбранного интервала. В папке хранятся последние копии: %lld."
+            "value": "Резервная копия содержит все ваши настройки, разрешения сайтов, пользовательские скрипты и открытые вкладки. Автоматическое копирование выполняется, когда Z-Browser открывается или выходит на передний план, а последняя копия старше выбранного интервала. В папке хранятся последние копии: %lld."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "备份包含你的所有设置、网站权限和打开的标签页。当 Z-Browser 打开或回到前台、且上次备份已超过间隔时，会自动备份。文件夹会保留最新的 %lld 个备份。"
+            "value": "备份包含你的所有设置、网站权限、用户脚本和打开的标签页。当 Z-Browser 打开或回到前台、且上次备份已超过间隔时，会自动备份。文件夹会保留最新的 %lld 个备份。"
           }
         }
       }
@@ -2918,6 +2918,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "所有书签"
+          }
+        }
+      }
+    },
+    "Already the latest version.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereits die neueste Version."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya es la última versión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà la dernière version."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È già l’ultima versione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já é a versão mais recente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже последняя версия."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已是最新版本。"
           }
         }
       }
@@ -10203,6 +10249,98 @@
         }
       }
     },
+    "Check for update": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Update suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar actualización"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher une mise à jour"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca aggiornamento"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar atualização"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить обновление"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        }
+      }
+    },
+    "Check for updates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Updates suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar actualizaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher des mises à jour"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca aggiornamenti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurar atualizações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить обновления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新"
+          }
+        }
+      }
+    },
     "Choose a folder": {
       "localizations": {
         "de": {
@@ -10659,6 +10797,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭 Z-Browser"
+          }
+        }
+      }
+    },
+    "Code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码"
           }
         }
       }
@@ -11554,6 +11738,52 @@
         }
       }
     },
+    "Couldn’t download %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ konnte nicht heruntergeladen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo descargar %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de télécharger %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile scaricare %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível baixar %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось загрузить %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法下载 %@。"
+          }
+        }
+      }
+    },
     "Couldn’t keep access to that folder. Try another one.": {
       "localizations": {
         "de": {
@@ -11991,7 +12221,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile leggere quel file."
+            "value": "Impossibile leggere il file."
           }
         },
         "pt-BR": {
@@ -12003,7 +12233,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось прочитать этот файл."
+            "value": "Не удалось прочитать файл."
           }
         },
         "zh-Hans": {
@@ -12608,6 +12838,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除用户名"
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ löschen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare “%@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“%@”？"
           }
         }
       }
@@ -14210,6 +14486,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "每月"
+          }
+        }
+      }
+    },
+    "Every userscript is up to date.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Userscripts sind aktuell."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los userscripts están actualizados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les scripts utilisateur sont à jour."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutti gli userscript sono aggiornati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os userscripts estão atualizados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все пользовательские скрипты обновлены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有用户脚本都是最新的。"
+          }
+        }
+      }
+    },
+    "Every website": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Websites"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos los sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les sites web"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutti i siti web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os sites"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все сайты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有网站"
           }
         }
       }
@@ -16793,6 +17161,52 @@
         }
       }
     },
+    "Import a file": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei importieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar un archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer un fichier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa un file"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar um arquivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать файл"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入文件"
+          }
+        }
+      }
+    },
     "In use": {
       "localizations": {
         "de": {
@@ -17019,6 +17433,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "包括已存储的登录信息"
+          }
+        }
+      }
+    },
+    "Install": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装"
+          }
+        }
+      }
+    },
+    "Install the userscript “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Userscript „%@“ installieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Instalar el userscript “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installer le script utilisateur « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installare lo userscript “%@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalar o userscript “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установить пользовательский скрипт «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装用户脚本“%@”？"
+          }
+        }
+      }
+    },
+    "Installed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installati"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instalados"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Установленные"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装"
           }
         }
       }
@@ -18684,6 +19236,52 @@
         }
       }
     },
+    "Link to a .user.js file": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link zu einer .user.js-Datei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace a un archivo .user.js"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lien vers un fichier .user.js"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link a un file .user.js"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link para um arquivo .user.js"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ссылка на файл .user.js"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ".user.js 文件的链接"
+          }
+        }
+      }
+    },
     "Lock private tabs": {
       "localizations": {
         "de": {
@@ -20050,6 +20648,52 @@
         }
       }
     },
+    "No userscripts yet. Open a script’s page on greasyfork.org and tap Install, or add one below.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Userscripts. Öffne die Seite eines Skripts auf greasyfork.org und tippe auf „Installieren“ oder füge unten eines hinzu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay userscripts. Abre la página de un script en greasyfork.org y toca Instalar, o añade uno abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun script utilisateur pour l’instant. Ouvrez la page d’un script sur greasyfork.org et touchez Installer, ou ajoutez-en un ci-dessous."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessun userscript. Apri la pagina di uno script su greasyfork.org e tocca Installa, oppure aggiungine uno qui sotto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não há userscripts. Abra a página de um script em greasyfork.org e toque em Instalar, ou adicione um abaixo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательских скриптов пока нет. Откройте страницу скрипта на greasyfork.org и нажмите «Установить» или добавьте скрипт ниже."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有用户脚本。在 greasyfork.org 上打开一个脚本的页面并轻点“安装”，或在下方添加。"
+          }
+        }
+      }
+    },
     "No WireGuard QR code in that picture.": {
       "localizations": {
         "de": {
@@ -20230,6 +20874,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”中的 VPN 服务器都没有响应，因此浏览器 VPN 已关闭。页面现在不经过 VPN 载入。"
+          }
+        }
+      }
+    },
+    "None: it runs as part of the page": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine: Es läuft als Teil der Seite"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno: se ejecuta como parte de la página"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune : il s’exécute comme partie de la page"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuno: viene eseguito come parte della pagina"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma: é executado como parte da página"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет: работает как часть страницы"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无：作为页面的一部分运行"
+          }
+        }
+      }
+    },
+    "Not on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht auf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excepto en"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sauf sur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tranne su"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exceto em"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кроме"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不包括"
           }
         }
       }
@@ -22208,6 +22944,52 @@
         }
       }
     },
+    "Permissions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berechtigungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permisos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisations"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permessi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissões"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешения"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限"
+          }
+        }
+      }
+    },
     "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions": {
       "localizations": {
         "de": {
@@ -23322,6 +24104,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制屏幕，并以你的语言使用 Z-Browser。"
+          }
+        }
+      }
+    },
+    "Reinstall “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ neu installieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reinstalar “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinstaller « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinstallare “%@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reinstalar “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переустановить «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新安装“%@”？"
           }
         }
       }
@@ -24656,6 +25484,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %1$lld 行，共 %2$lld 行"
+          }
+        }
+      }
+    },
+    "Run this script": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Skript ausführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar este script"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter ce script"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui questo script"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar este script"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускать этот скрипт"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行此脚本"
+          }
+        }
+      }
+    },
+    "Runs on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft auf"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ejecuta en"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "S’exécute sur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viene eseguito su"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "É executado em"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает на"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行于"
           }
         }
       }
@@ -29050,6 +29970,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示所有标签页"
+          }
+        }
+      }
+    },
+    "Show code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher le code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示代码"
           }
         }
       }
@@ -33563,6 +34529,52 @@
         }
       }
     },
+    "That isn’t a userscript: it has no ==UserScript== header with a name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist kein Userscript: Es hat keinen ==UserScript==-Kopf mit einem Namen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no es un userscript: no tiene una cabecera ==UserScript== con un nombre."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas un script utilisateur : il n’a pas d’en-tête ==UserScript== avec un nom."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è uno userscript: non ha un’intestazione ==UserScript== con un nome."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não é um userscript: não tem um cabeçalho ==UserScript== com um nome."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не пользовательский скрипт: в нём нет заголовка ==UserScript== с названием."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是用户脚本：它没有带名称的 ==UserScript== 头部。"
+          }
+        }
+      }
+    },
     "That passkey is gone.": {
       "localizations": {
         "de": {
@@ -33651,6 +34663,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法访问备份文件夹。请重新选择。"
+          }
+        }
+      }
+    },
+    "The Browser VPN is on but not connected, so nothing was downloaded.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Browser-VPN ist an, aber nicht verbunden, daher wurde nichts heruntergeladen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La VPN del navegador está activada pero no conectada, así que no se descargó nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le VPN du navigateur est activé mais pas connecté : rien n’a été téléchargé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La VPN del browser è attiva ma non connessa, quindi non è stato scaricato nulla."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A VPN do navegador está ativada, mas não conectada, então nada foi baixado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN браузера включён, но не подключён, поэтому ничего не загружено."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器 VPN 已打开但未连接，因此没有下载任何内容。"
           }
         }
       }
@@ -34157,6 +35215,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "录制内容太短或无法存储。"
+          }
+        }
+      }
+    },
+    "The script and the values it saved are removed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Skript und die von ihm gespeicherten Werte werden entfernt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se eliminan el script y los valores que guardó."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le script et les valeurs qu’il a enregistrées sont supprimés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo script e i valori che ha salvato vengono rimossi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O script e os valores que ele salvou são removidos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрипт и сохранённые им значения будут удалены."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脚本及其保存的值将被移除。"
           }
         }
       }
@@ -35311,6 +36415,252 @@
         }
       }
     },
+    "Update “%@” to %@?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ auf %@ aktualisieren?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Actualizar “%@” a la %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre à jour « %@ » vers la %@ ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiornare “%@” alla %@?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizar “%@” para a %@?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновить «%@» до %@?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将“%@”更新到 %@？"
+          }
+        }
+      }
+    },
+    "Updated %lld userscripts.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Userscript aktualisiert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Userscripts aktualisiert."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %lld userscript."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updated %lld userscripts."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se actualizó %lld userscript."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Se actualizaron %lld userscripts."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld script utilisateur mis à jour."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld scripts utilisateur mis à jour."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld userscript aggiornato."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld userscript aggiornati."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld userscript atualizado."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld userscripts atualizados."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Обновлено %lld пользовательских скрипта."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Обновлено %lld пользовательских скриптов."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Обновлён %lld пользовательский скрипт."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Обновлено %lld пользовательского скрипта."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "已更新 %lld 个用户脚本。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Updated to the latest version.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf die neueste Version aktualisiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado a la última versión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis à jour vers la dernière version."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiornato all’ultima versione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualizado para a versão mais recente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновлено до последней версии."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新到最新版本。"
+          }
+        }
+      }
+    },
     "Use %@": {
       "localizations": {
         "de": {
@@ -35629,6 +36979,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "用户名在这里，密码在 Apple“密码”中"
+          }
+        }
+      }
+    },
+    "Userscript": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script utilisateur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательский скрипт"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户脚本"
+          }
+        }
+      }
+    },
+    "Userscripts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scripts utilisateur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscript"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательские скрипты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户脚本"
+          }
+        }
+      }
+    },
+    "Userscripts are small programs that change how websites look and work, like in Tampermonkey. Only install scripts you trust: a script can read and change everything on the sites it runs on. Changes apply from the next page load.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts sind kleine Programme, die verändern, wie Websites aussehen und funktionieren, wie in Tampermonkey. Installiere nur Skripte, denen du vertraust: Ein Skript kann alles auf den Websites lesen und ändern, auf denen es läuft. Änderungen gelten ab dem nächsten Laden der Seite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los userscripts son pequeños programas que cambian el aspecto y el funcionamiento de los sitios web, como en Tampermonkey. Instala solo scripts de confianza: un script puede leer y cambiar todo en los sitios donde se ejecuta. Los cambios se aplican a partir de la siguiente carga de la página."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les scripts utilisateur sont de petits programmes qui changent l’apparence et le fonctionnement des sites web, comme dans Tampermonkey. N’installez que des scripts de confiance : un script peut lire et modifier tout ce qui se trouve sur les sites où il s’exécute. Les changements s’appliquent au prochain chargement de la page."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli userscript sono piccoli programmi che cambiano l’aspetto e il funzionamento dei siti web, come in Tampermonkey. Installa solo script di cui ti fidi: uno script può leggere e modificare tutto sui siti in cui viene eseguito. Le modifiche valgono dal prossimo caricamento della pagina."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Userscripts são pequenos programas que mudam a aparência e o funcionamento dos sites, como no Tampermonkey. Instale apenas scripts confiáveis: um script pode ler e alterar tudo nos sites em que é executado. As mudanças valem a partir do próximo carregamento da página."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пользовательские скрипты — это небольшие программы, которые меняют внешний вид и работу сайтов, как в Tampermonkey. Устанавливайте только скрипты, которым доверяете: скрипт может читать и менять всё на сайтах, где он работает. Изменения действуют со следующей загрузки страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户脚本是改变网站外观和功能的小程序，就像 Tampermonkey 一样。只安装你信任的脚本：脚本可以读取并更改它所运行网站上的一切内容。更改从下次加载页面时生效。"
           }
         }
       }
@@ -36793,6 +38281,98 @@
           "stringUnit": {
             "state": "translated",
             "value": " 芯片：安全隔区，无法备份。密钥：钥匙串，会进入手动创建的备份。"
+          }
+        }
+      }
+    },
+    "“%@” installed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ installiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se instaló “%@”."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » installé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” installato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” instalado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» установлен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装“%@”。"
+          }
+        }
+      }
+    },
+    "“%@” installed. It runs from the next page load.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ installiert. Es läuft ab dem nächsten Laden der Seite."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se instaló “%@”. Se ejecuta a partir de la siguiente carga de la página."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » installé. Il s’exécute dès le prochain chargement de la page."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” installato. Viene eseguito dal prossimo caricamento della pagina."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” instalado. Ele é executado a partir do próximo carregamento da página."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» установлен. Он заработает со следующей загрузки страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装“%@”。它将在下次加载页面时运行。"
           }
         }
       }
