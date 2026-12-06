@@ -575,11 +575,15 @@ struct MiniBrowserView: View {
                         onLeave: { switchSection(toPrivate: false) }
                     )
                     .transition(.opacity)
-                    .zIndex(10)
+                    // Above the recording area picker too.
+                    .zIndex(12)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .animation(.easeOut(duration: 0.2), value: privateSectionCovered)
+            .onChange(of: privateSectionCovered) { _, covered in
+                if covered { ScreenRecording.shared.isChoosingArea = false }
+            }
             .onChange(of: scenePhase) { _, phase in
                 privateTabs.sceneChanged(to: phase)
                 askToUnlockIfNeeded()

@@ -77,6 +77,12 @@ final class ScreenRecording {
     @ObservationIgnored private var writer: RecordingWriter?
     /// The page whose call sound is taken from inside it (see `PageSound`).
     @ObservationIgnored private weak var soundPage: WKWebView?
+    /// Where the notices of the recording on now go.
+    @ObservationIgnored private var report: ((String) -> Void)?
+    /// Hears iOS stop the recording itself (a phone call, Control Center).
+    @ObservationIgnored private let watcher = RecorderWatcher()
+    /// The video couldn't be written before the recording had started.
+    @ObservationIgnored private var failedWhileStarting = false
 
     private init() {
         let defaults = UserDefaults.standard
@@ -88,6 +94,8 @@ final class ScreenRecording {
         frameRate = Self.frameRates.contains(defaults.integer(forKey: Self.frameRateKey))
             ? defaults.integer(forKey: Self.frameRateKey) : 30
         format = defaults.string(forKey: Self.formatKey).flatMap(Format.init(rawValue:)) ?? .hevc
+        watcher.stopped = { ScreenRecording.shared.stopFromOutside() }
+        Task.detached(priority: .background) { Self.removeLeftoverFiles() }
     }
 
     /// Starts recording. [report] shows a notice when something goes wrong.
@@ -95,19 +103,32 @@ final class ScreenRecording {
     /// the screen shows it; nil keeps all of it.
     func start(area: CGRect? = nil, page: WKWebView? = nil, report: @escaping (String) -> Void) {
         guard !isRecording, !isStarting else { return }
-        let recorder = RPScreenRecorder.shared()
-        guard recorder.isAvailable else {
+        guard RPScreenRecorder.shared().isAvailable else {
             report(String(localized: "Screen recording isn't available right now. If iOS is recording the screen, stop that first."))
             return
         }
+        isStarting = true
+        Task {
+            // iOS asks about Photos now, the first time, rather than after
+            // the recording. Without Photos it goes to the Files app.
+            _ = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+            beginCapture(area: area, page: page, report: report)
+        }
+    }
+
+    private func beginCapture(area: CGRect?, page: WKWebView?, report: @escaping (String) -> Void) {
+        let recorder = RPScreenRecorder.shared()
         let file = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Z-Browser recording \(UUID().uuidString).mp4")
+            .appendingPathComponent("\(Self.filePrefix)\(UUID().uuidString).mp4")
         let writer = RecordingWriter(
             file: file, microphone: includesMicrophone,
-            shortSide: resolution.rawValue, frameRate: frameRate, format: format, area: area
+            shortSide: resolution.rawValue, frameRate: frameRate, format: format, area: area,
+            onFailure: { Task { @MainActor in ScreenRecording.shared.writerFailed() } }
         )
         self.writer = writer
-        isStarting = true
+        self.report = report
+        failedWhileStarting = false
+        recorder.delegate = watcher
         recorder.isMicrophoneEnabled = includesMicrophone
         recorder.startCapture(handler: { buffer, type, error in
             guard error == nil else {
@@ -120,6 +141,7 @@ final class ScreenRecording {
                 self.isStarting = false
                 if let error {
                     self.writer = nil
+                    self.report = nil
                     writer.discard()
                     let declined = (error as NSError).domain == RPRecordingErrorDomain
                         && (error as NSError).code == RPRecordingErrorCode.userDeclined.rawValue
@@ -130,9 +152,13 @@ final class ScreenRecording {
                 }
                 self.isRecording = true
                 self.startedAt = .now
+                if self.failedWhileStarting {
+                    self.stop(report: report)
+                    return
+                }
                 if let page, self.includesCallSound {
                     self.soundPage = page
-                    Task { await PageSound.set(true, microphone: self.includesMicrophone, in: page) }
+                    Task { await PageSound.set(true, in: page) }
                 }
             }
         })
@@ -144,45 +170,154 @@ final class ScreenRecording {
         isRecording = false
         startedAt = nil
         self.writer = nil
+        self.report = nil
         if let page = soundPage {
             soundPage = nil
-            Task { await PageSound.set(false, microphone: false, in: page) }
+            Task { await PageSound.set(false, in: page) }
         }
         // Saving can take a moment; it carries on if the app leaves the screen.
-        let task = UIApplication.shared.beginBackgroundTask(withName: "Save screen recording")
+        let saving = BackgroundSave()
         RPScreenRecorder.shared().stopCapture { _ in
             writer.finish { file, sound in
                 Task { @MainActor in
-                    defer { UIApplication.shared.endBackgroundTask(task) }
+                    defer { saving.end() }
                     guard let file else {
-                        report(String(localized: "The recording was too short or couldn't be saved."))
+                        report(sound.failed
+                            ? String(localized: "The recording stopped because the video couldn't be written.")
+                            : String(localized: "The recording was too short or couldn't be saved."))
                         return
                     }
-                    let saved = await Self.saveToPhotos(file)
-                    report(saved.message)
+                    report(await Self.save(file))
                 }
             }
         }
     }
 
-    /// A piece of a call's sound, taken from inside the page.
-    func receivePageSound(_ data: Data, rate: Double, time: Double?) {
-        writer?.appendCallSound(data, rate: rate, time: time)
+    /// iOS stopped the recording (a phone call, Control Center): what was
+    /// recorded is saved.
+    fileprivate func stopFromOutside() {
+        guard isRecording, let report else { return }
+        stop(report: report)
     }
 
-    private static func saveToPhotos(_ file: URL) async -> (ok: Bool, message: String) {
-        defer { try? FileManager.default.removeItem(at: file) }
+    /// The video can't be written: the recording stops and says so.
+    private func writerFailed() {
+        if isStarting {
+            failedWhileStarting = true
+            return
+        }
+        guard isRecording, let report else { return }
+        stop(report: report)
+    }
+
+    /// A piece of a call's sound, taken from inside the page.
+    /// [sound] is base64 text; it is read on the writer's own queue.
+    func receivePageSound(_ sound: String, rate: Double, time: Double?) {
+        writer?.appendCallSound(sound, rate: rate, time: time)
+    }
+
+    nonisolated private static let filePrefix = "Z-Browser recording "
+
+    /// Puts the video in Photos, or in the Files app when Photos can't
+    /// take it, and says where it went.
+    private static func save(_ file: URL) async -> String {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
-        guard status == .authorized || status == .limited else {
-            return (false, String(localized: "Z-Browser can't add to Photos, so the recording was lost. Allow it in Settings → Privacy & Security → Photos."))
+        let allowed = status == .authorized || status == .limited
+        if allowed {
+            do {
+                try await PHPhotoLibrary.shared().performChanges {
+                    PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: file)
+                }
+                try? FileManager.default.removeItem(at: file)
+                return String(localized: "Screen recording saved to Photos.")
+            } catch {}
+        }
+        let folder = String(localized: "Screen recordings")
+        guard keepInFiles(file, folder: folder) else {
+            try? FileManager.default.removeItem(at: file)
+            return String(localized: "The recording couldn't be saved.")
+        }
+        return allowed
+            ? String(localized: "Photos couldn't take the recording, so it's in the Files app instead: Z-Browser › \(folder).")
+            : String(localized: "Z-Browser can't add to Photos, so the recording is in the Files app instead: Z-Browser › \(folder).")
+    }
+
+    /// Moves the video into the app's folder in the Files app.
+    private static func keepInFiles(_ file: URL, folder: String) -> Bool {
+        let manager = FileManager.default
+        guard let documents = manager.urls(for: .documentDirectory, in: .userDomainMask).first else { return false }
+        let directory = documents.appendingPathComponent(folder, isDirectory: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let name = "Z-Browser \(formatter.string(from: .now))"
+        var target = directory.appendingPathComponent("\(name).mp4")
+        var number = 2
+        while manager.fileExists(atPath: target.path) {
+            target = directory.appendingPathComponent("\(name) \(number).mp4")
+            number += 1
         }
         do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: file)
-            }
-            return (true, String(localized: "Screen recording saved to Photos."))
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+            try manager.moveItem(at: file, to: target)
+            return true
         } catch {
-            return (false, String(localized: "The recording couldn't be saved to Photos: \(error.localizedDescription)"))
+            return false
+        }
+    }
+
+    /// Recordings left in the temporary folder when the app was stopped
+    /// while making or saving one.
+    nonisolated static func removeLeftoverFiles() {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory
+        guard let names = try? manager.contentsOfDirectory(atPath: folder.path) else { return }
+        for name in names where name.hasPrefix(filePrefix) && name.hasSuffix(".mp4") {
+            try? manager.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
+}
+
+/// Keeps the app running while a recording is saved, and lets go when iOS
+/// says time is up, rather than being stopped for holding on.
+@MainActor
+private final class BackgroundSave {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() {
+        id = UIApplication.shared.beginBackgroundTask(withName: "Save screen recording") { [weak self] in
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
+/// Hears iOS stop the app's recording itself, as a phone call or Control
+/// Center can.
+private final class RecorderWatcher: NSObject, RPScreenRecorderDelegate {
+    var stopped: (@MainActor () -> Void)?
+
+    func screenRecorder(
+        _ screenRecorder: RPScreenRecorder,
+        didStopRecordingWith previewViewController: RPPreviewViewController?,
+        error: Error?
+    ) {
+        tellStopped()
+    }
+
+    func screenRecorderDidChangeAvailability(_ screenRecorder: RPScreenRecorder) {
+        guard !screenRecorder.isAvailable else { return }
+        tellStopped()
+    }
+
+    private func tellStopped() {
+        DispatchQueue.main.async { [stopped] in
+            MainActor.assumeIsolated { stopped?() }
         }
     }
 }
@@ -210,6 +345,14 @@ private final class RecordingWriter: @unchecked Sendable {
     private var lastFrameTime: CMTime?
     private var firstFrameTime: CMTime?
     private var finished = false
+    /// The video can't be written; nothing more goes in.
+    private var failed = false
+    /// Called once, when the video can't be written.
+    private let onFailure: () -> Void
+    /// A frame is waiting on the queue: later ones are left out until it
+    /// is done, so a busy queue can't pile frames up.
+    private let frameLock = NSLock()
+    private var frameWaiting = false
     private var sound = SoundCount()
     /// When the page last sent a call's sound. While it does, iOS's own
     /// sound of the app is silence (iOS leaves calls out of recordings), so
@@ -227,51 +370,99 @@ private final class RecordingWriter: @unchecked Sendable {
         /// A call's sound, taken from inside the page.
         var callIn = 0, callKept = 0
         /// The loudest moment, 0 to 100 (100 is full scale).
-        var pageLoudest = 0, micLoudest = 0, callLoudest = 0
+        var pageLoudest = 0, callLoudest = 0
         /// How much call sound came in, and how long the video is.
         var callSeconds = 0.0, videoSeconds = 0.0
+        /// The video couldn't be written.
+        var failed = false
     }
 
-    init(file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?) {
+    init(
+        file: URL, microphone: Bool, shortSide: Int, frameRate: Int, format: ScreenRecording.Format, area: CGRect?,
+        onFailure: @escaping () -> Void
+    ) {
         self.file = file
         self.microphone = microphone
         self.shortSide = shortSide
         self.frameRate = frameRate
         self.format = format
         self.area = area
+        self.onFailure = onFailure
+    }
+
+    deinit {
+        if let transfer { VTPixelTransferSessionInvalidate(transfer) }
     }
 
     func append(_ buffer: CMSampleBuffer, type: RPSampleBufferType) {
         guard CMSampleBufferDataIsReady(buffer) else { return }
+        if type == .video {
+            frameLock.lock()
+            let busy = frameWaiting
+            frameWaiting = true
+            frameLock.unlock()
+            if busy { return }
+        }
         queue.async { [self] in
-            guard !finished else { return }
+            if type == .video {
+                frameLock.lock()
+                frameWaiting = false
+                frameLock.unlock()
+            }
+            guard !finished, !failed else { return }
             switch type {
             case .video: appendVideo(buffer)
             case .audioApp:
                 sound.pageIn += 1
-                let loudness = Self.loudness(of: buffer)
-                sound.pageLoudest = max(sound.pageLoudest, loudness)
                 // Once a call was heard, iOS's blank sound is left out
                 // altogether: written in a pause, it would push out the
                 // call's next words. The pause is filled with silence.
-                let blank = lastCallSound != nil && loudness == 0
+                var blank = false
+                if lastCallSound != nil {
+                    let loudness = Self.loudness(of: buffer)
+                    sound.pageLoudest = max(sound.pageLoudest, loudness)
+                    blank = loudness == 0
+                }
                 if !blank, !callSoundIsOn(at: buffer), appendAudio(buffer, to: appAudio) { sound.pageKept += 1 }
             case .audioMic:
                 sound.micIn += 1
-                sound.micLoudest = max(sound.micLoudest, Self.loudness(of: buffer))
-                // In a call the page's sound already has the microphone in it.
-                if !callSoundIsOn(at: buffer), appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
+                // The microphone keeps its own track in a call too: a call's
+                // page rarely plays the person's own voice.
+                if appendAudio(buffer, to: micAudio) { sound.micKept += 1 }
             @unknown default: break
             }
         }
     }
 
+    /// The video can't be written: nothing more goes in, and the
+    /// recording is told to stop.
+    private func fail() {
+        guard !failed else { return }
+        failed = true
+        sound.failed = true
+        onFailure()
+    }
+
+    /// After an append that didn't go in: a writer that failed stays failed.
+    private func checkWriter() {
+        if writer?.status == .failed { fail() }
+    }
+
+    private func endTransfer() {
+        if let transfer { VTPixelTransferSessionInvalidate(transfer) }
+        transfer = nil
+    }
+
     private func appendVideo(_ buffer: CMSampleBuffer) {
         let time = CMSampleBufferGetPresentationTimeStamp(buffer)
+        guard time.isValid, time.isNumeric else { return }
         if writer == nil {
             guard let image = CMSampleBufferGetImageBuffer(buffer) else { return }
             guard setUp(width: CVPixelBufferGetWidth(image), height: CVPixelBufferGetHeight(image),
-                        orientation: Self.orientation(of: buffer)) else { return }
+                        orientation: Self.orientation(of: buffer)) else {
+                fail()
+                return
+            }
             writer?.startSession(atSourceTime: time)
             firstFrameTime = time
             // Sound that starts later than the picture starts at its own time.
@@ -294,16 +485,20 @@ private final class RecordingWriter: @unchecked Sendable {
             guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &cut) == kCVReturnSuccess, let cut,
                   VTPixelTransferSessionTransferImage(transfer, from: image, to: cut) == noErr
             else { return }
-            if adaptor.append(cut, withPresentationTime: time) { lastFrameTime = time }
+            if adaptor.append(cut, withPresentationTime: time) { lastFrameTime = time } else { checkWriter() }
         } else if video.append(buffer) {
             lastFrameTime = time
+        } else {
+            checkWriter()
         }
     }
 
     private func appendAudio(_ buffer: CMSampleBuffer, to track: AudioTrack?) -> Bool {
         // Sound before the first frame has nowhere to go.
         guard lastFrameTime != nil, writer?.status == .writing, let track else { return false }
-        return track.append(buffer)
+        if track.append(buffer) { return true }
+        checkWriter()
+        return false
     }
 
     private func callSoundIsOn(at buffer: CMSampleBuffer) -> Bool {
@@ -314,10 +509,13 @@ private final class RecordingWriter: @unchecked Sendable {
     /// A piece of a call's sound from the page: 16-bit mono at [rate]. It
     /// is timed by when it arrived, as ReplayKit times by the same clock.
     /// [time] is when the page heard it, by the page's audio clock.
-    func appendCallSound(_ data: Data, rate: Double, time: Double?) {
+    func appendCallSound(_ text: String, rate: Double, time: Double?) {
         let now = CMClockGetTime(CMClockGetHostTimeClock())
+        let time = time.flatMap { $0.isFinite ? $0 : nil }
         queue.async { [self] in
-            guard !finished, rate >= 8000, data.count >= 2 else { return }
+            guard !finished, !failed, rate.isFinite, (8000...192_000).contains(rate),
+                  let data = Data(base64Encoded: text), data.count >= 2
+            else { return }
             let frames = data.count / 2
             let duration = CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(rate))
             var start = CMTimeSubtract(now, duration)
@@ -434,6 +632,7 @@ private final class RecordingWriter: @unchecked Sendable {
                 }
             }
         }
+        guard loudest.isFinite else { return 0 }
         return min(100, Int((loudest * 100).rounded(.up)))
     }
 
@@ -559,6 +758,7 @@ private final class RecordingWriter: @unchecked Sendable {
             if let firstFrameTime, let lastFrameTime {
                 sound.videoSeconds = CMTimeSubtract(lastFrameTime, firstFrameTime).seconds
             }
+            endTransfer()
             guard let writer, writer.status == .writing, lastFrameTime != nil else {
                 writer?.cancelWriting()
                 try? FileManager.default.removeItem(at: file)
@@ -569,7 +769,12 @@ private final class RecordingWriter: @unchecked Sendable {
             appAudio?.input.markAsFinished()
             micAudio?.input.markAsFinished()
             writer.finishWriting { [file] in
-                done(writer.status == .completed ? file : nil, sound)
+                guard writer.status == .completed else {
+                    try? FileManager.default.removeItem(at: file)
+                    done(nil, sound)
+                    return
+                }
+                done(file, sound)
             }
         }
     }
@@ -578,6 +783,7 @@ private final class RecordingWriter: @unchecked Sendable {
     func discard() {
         queue.async { [self] in
             finished = true
+            endTransfer()
             writer?.cancelWriting()
             try? FileManager.default.removeItem(at: file)
         }
@@ -594,10 +800,15 @@ private final class AudioTrack {
     private var targetDescription: CMAudioFormatDescription?
     private var converter: AudioConverterRef?
     private var converterSource: AudioStreamBasicDescription?
-    /// Where the last sound written ends. Sound must go forward: a piece
-    /// that starts before it (as when the call's sound takes over from
-    /// iOS's) is left out, as the writer would fail on it.
+    /// Where the last sound written ends. Sound must go forward: the
+    /// writer stops for good on a piece that starts before it (as when the
+    /// call's sound takes over from iOS's).
     private var end: CMTime?
+    /// A gap is filled with silence this long at most at a time, each
+    /// piece when the writer has room for it.
+    private static let silencePiece = 0.5
+    /// A piece this early is moved up to follow on; one earlier is left out.
+    private static let earlyAllowance = 0.005
 
     init(_ input: AVAssetWriterInput) { self.input = input }
 
@@ -617,9 +828,14 @@ private final class AudioTrack {
               let description = CMSampleBufferGetFormatDescription(buffer),
               let format = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee
         else { return false }
+        var buffer = buffer
         let start = CMSampleBufferGetPresentationTimeStamp(buffer)
-        if let end, CMTimeCompare(start, CMTimeSubtract(end, CMTime(value: 1, timescale: 1000))) < 0 {
-            return false
+        guard start.isValid, start.isNumeric else { return false }
+        if let end, CMTimeCompare(start, end) < 0 {
+            guard CMTimeSubtract(end, start).seconds <= Self.earlyAllowance,
+                  let moved = Self.retimed(buffer, to: end)
+            else { return false }
+            buffer = moved
         }
         guard let target else {
             self.target = format
@@ -635,24 +851,39 @@ private final class AudioTrack {
     }
 
     private func write(_ buffer: CMSampleBuffer) -> Bool {
+        let start = CMSampleBufferGetPresentationTimeStamp(buffer)
         // The file plays sound back to back, so a gap would pull all later
         // sound early (out of step with the picture): it is filled with
-        // silence instead.
-        if let end {
-            let gap = CMTimeSubtract(CMSampleBufferGetPresentationTimeStamp(buffer), end).seconds
-            if gap > 0.02, let silence = silence(at: end, seconds: min(gap, 30)) {
-                _ = input.append(silence)
-            }
+        // silence instead, however long it is.
+        while let end, CMTimeSubtract(start, end).seconds > 0.02 {
+            guard input.isReadyForMoreMediaData else { return false }
+            let seconds = min(CMTimeSubtract(start, end).seconds, Self.silencePiece)
+            guard let piece = silence(at: end, seconds: seconds), input.append(piece.buffer) else { break }
+            self.end = CMTimeAdd(end, piece.length)
         }
-        guard input.append(buffer) else { return false }
-        let start = CMSampleBufferGetPresentationTimeStamp(buffer)
+        guard input.isReadyForMoreMediaData, input.append(buffer) else { return false }
         let duration = CMSampleBufferGetDuration(buffer)
         end = duration.isValid ? CMTimeAdd(start, duration) : start
         return true
     }
 
-    /// [seconds] of silence in the track's own format, starting at [time].
-    private func silence(at time: CMTime, seconds: Double) -> CMSampleBuffer? {
+    /// [buffer], starting at [time] instead.
+    private static func retimed(_ buffer: CMSampleBuffer, to time: CMTime) -> CMSampleBuffer? {
+        var timing = CMSampleTimingInfo()
+        guard CMSampleBufferGetSampleTimingInfo(buffer, at: 0, timingInfoOut: &timing) == noErr else { return nil }
+        timing.presentationTimeStamp = time
+        timing.decodeTimeStamp = .invalid
+        var out: CMSampleBuffer?
+        guard CMSampleBufferCreateCopyWithNewTiming(
+            allocator: kCFAllocatorDefault, sampleBuffer: buffer, sampleTimingEntryCount: 1,
+            sampleTimingArray: &timing, sampleBufferOut: &out
+        ) == noErr else { return nil }
+        return out
+    }
+
+    /// [seconds] of silence in the track's own format, starting at [time],
+    /// and how long it really is.
+    private func silence(at time: CMTime, seconds: Double) -> (buffer: CMSampleBuffer, length: CMTime)? {
         guard let target, let targetDescription, target.mFormatID == kAudioFormatLinearPCM,
               target.mBytesPerFrame > 0, target.mSampleRate > 0
         else { return nil }
@@ -673,8 +904,9 @@ private final class AudioTrack {
         guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
             allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: targetDescription,
             sampleCount: frames, presentationTimeStamp: time, packetDescriptions: nil, sampleBufferOut: &out
-        ) == noErr else { return nil }
-        return out
+        ) == noErr, let out else { return nil }
+        let length = CMTime(value: CMTimeValue(frames), timescale: CMTimeScale(target.mSampleRate.rounded()))
+        return (out, length)
     }
 
     private static func same(_ a: AudioStreamBasicDescription, _ b: AudioStreamBasicDescription) -> Bool {
@@ -698,6 +930,11 @@ private final class AudioTrack {
             var to = target
             var made: AudioConverterRef?
             guard AudioConverterNew(&from, &to, &made) == noErr, let made else { return nil }
+            // One channel goes to both sides, not to the left alone.
+            if source.mChannelsPerFrame == 1, target.mChannelsPerFrame == 2 {
+                var map: [Int32] = [0, 0]
+                AudioConverterSetProperty(made, kAudioConverterChannelMap, UInt32(MemoryLayout<Int32>.size * map.count), &map)
+            }
             converter = made
             converterSource = source
         }
@@ -731,10 +968,11 @@ private final class AudioTrack {
         }
         for index in 0..<outList.count {
             let bytes = capacity * Int(target.mBytesPerFrame)
+            guard let memory = malloc(bytes) else { return nil }
             outList[index] = AudioBuffer(
                 mNumberChannels: planar ? 1 : target.mChannelsPerFrame,
                 mDataByteSize: UInt32(bytes),
-                mData: malloc(bytes)
+                mData: memory
             )
         }
 
@@ -1182,23 +1420,27 @@ struct ScreenRecordingAreaPicker: View {
 /// A call's sound, taken from inside the page. During a call iOS gives a
 /// recording silence instead of the app's sound, so a script in the page
 /// listens to the call's streams itself (the ones its <video> and <audio>
-/// play) and sends their sound here, about ten times a second. The
-/// person's own voice is in the page's muted self-view; it is left out
-/// unless "Include microphone" is on. "Include call sound" turns it off.
+/// play) and sends their sound here, about ten times a second. Muted
+/// players are left out: the person's own voice comes from the microphone,
+/// on its own track, when "Include microphone" is on. "Include call sound"
+/// turns it off.
 enum PageSound {
     static let world = WKContentWorld.world(name: "ZBrowserRecordSound")
     static let handlerName = "zbRecordSound"
+    /// Counts each start and stop, so a start that finishes after a later
+    /// stop gives up instead of listening on.
+    @MainActor private static var generation = 0
 
     /// Starts or stops listening in [page]'s main frame and the frames of
-    /// the same site inside it.
+    /// the same site inside it. Says how it listens: "worklet" (the audio
+    /// thread), "processor" (the page's own thread) or why it can't.
     @MainActor
-    /// Says how it listens: "worklet" (the audio thread), "processor"
-    /// (the page's own thread) or why it can't.
     @discardableResult
-    static func set(_ on: Bool, microphone: Bool, in page: WKWebView) async -> String {
+    static func set(_ on: Bool, in page: WKWebView) async -> String {
+        generation += 1
         do {
             let answer = try await page.callAsyncJavaScript(
-                script, arguments: ["on": on, "mic": microphone], in: nil, contentWorld: world
+                script, arguments: ["on": on, "gen": generation], in: nil, contentWorld: world
             )
             return answer as? String ?? "?"
         } catch {
@@ -1207,6 +1449,9 @@ enum PageSound {
     }
 
     private static let script = """
+    // A later start or stop already ran: this one is out of date.
+    if (window.__zbRecordSoundGen > gen) return 'stale';
+    window.__zbRecordSoundGen = gen;
     const prior = window.__zbRecordSound;
     if (prior) { prior.stop(); window.__zbRecordSound = null; }
     if (!on) return 'off';
@@ -1245,24 +1490,28 @@ enum PageSound {
     // page is busy; each piece carries the time it was heard.
     const worklet = `
     class ZBRecordSound extends AudioWorkletProcessor {
-        constructor() { super(); this.parts = []; this.size = 0; this.start = 0; }
+        constructor() { super(); this.out = new Int16Array(4096 + 512); this.size = 0; this.start = 0; }
         process(inputs) {
             const input = inputs[0];
-            if (input && input[0] && input[0].length) {
+            const channel = input && input[0];
+            if (channel && channel.length) {
                 if (this.size === 0) this.start = currentTime;
-                this.parts.push(new Float32Array(input[0]));
-                this.size += input[0].length;
+                if (this.size + channel.length > this.out.length) {
+                    const bigger = new Int16Array((this.size + channel.length) * 2);
+                    bigger.set(this.out.subarray(0, this.size));
+                    this.out = bigger;
+                }
+                const out = this.out;
+                let o = this.size;
+                for (let i = 0; i < channel.length; i++) {
+                    const v = Math.max(-1, Math.min(1, channel[i]));
+                    out[o++] = v < 0 ? v * 32768 : v * 32767;
+                }
+                this.size = o;
                 if (this.size >= 4096) {
-                    const out = new Int16Array(this.size);
-                    let o = 0;
-                    for (const part of this.parts) {
-                        for (let i = 0; i < part.length; i++) {
-                            const v = Math.max(-1, Math.min(1, part[i]));
-                            out[o++] = v < 0 ? v * 32768 : v * 32767;
-                        }
-                    }
-                    this.port.postMessage({ time: this.start, samples: out.buffer }, [out.buffer]);
-                    this.parts = []; this.size = 0;
+                    const piece = out.slice(0, this.size);
+                    this.port.postMessage({ time: this.start, samples: piece.buffer }, [piece.buffer]);
+                    this.size = 0;
                 }
             }
             return true;
@@ -1272,10 +1521,10 @@ enum PageSound {
     `;
     let node = null;
     let mode = 'processor';
+    let url = null;
     try {
-        const url = URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' }));
+        url = URL.createObjectURL(new Blob([worklet], { type: 'application/javascript' }));
         await context.audioWorklet.addModule(url);
-        URL.revokeObjectURL(url);
         node = new AudioWorkletNode(context, 'zb-record-sound',
             { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
         node.port.onmessage = (event) => send(event.data.time, event.data.samples);
@@ -1289,6 +1538,13 @@ enum PageSound {
             send(event.playbackTime - input.length / context.sampleRate,
                 toInt16([input], input.length).buffer);
         };
+    } finally {
+        if (url) URL.revokeObjectURL(url);
+    }
+    // A stop came while the worklet was loading: it wins.
+    if (window.__zbRecordSoundGen !== gen) {
+        context.close().catch(() => {});
+        return 'stale';
     }
     mixer.connect(node);
     node.connect(silent);
@@ -1306,7 +1562,7 @@ enum PageSound {
             for (const element of doc.querySelectorAll('video, audio')) {
                 const stream = element.srcObject;
                 if (!stream || typeof stream.getAudioTracks !== 'function') continue;
-                if (element.muted && !mic) continue;
+                if (element.muted) continue;
                 for (const track of stream.getAudioTracks()) {
                     if (track.readyState !== 'live') continue;
                     live.add(track.id);
@@ -1343,12 +1599,11 @@ enum PageSound {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any],
                   let text = body["sound"] as? String,
-                  let rate = (body["rate"] as? NSNumber)?.doubleValue,
-                  let data = Data(base64Encoded: text)
+                  let rate = (body["rate"] as? NSNumber)?.doubleValue
             else { return }
             let time = (body["time"] as? NSNumber)?.doubleValue
             MainActor.assumeIsolated {
-                ScreenRecording.shared.receivePageSound(data, rate: rate, time: time)
+                ScreenRecording.shared.receivePageSound(text, rate: rate, time: time)
             }
         }
     }

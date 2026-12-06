@@ -11991,7 +11991,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile leggere quel file."
+            "value": "Impossibile leggere il file."
           }
         },
         "pt-BR": {
@@ -12003,7 +12003,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось прочитать этот файл."
+            "value": "Не удалось прочитать файл."
           }
         },
         "zh-Hans": {
@@ -22254,6 +22254,52 @@
         }
       }
     },
+    "Photos couldn't take the recording, so it's in the Files app instead: Z-Browser › %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos konnte die Aufnahme nicht übernehmen, daher liegt sie in der Dateien-App: Z-Browser › %@."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos no pudo guardar la grabación, así que está en la app Archivos: Z-Browser › %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos n’a pas pu prendre l’enregistrement : il se trouve dans l’app Fichiers, dans Z-Browser › %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foto non ha potuto salvare la registrazione, quindi si trova nell’app File: Z-Browser › %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O app Fotos não aceitou a gravação, então ela está no app Arquivos: Z-Browser › %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Фото» не смогли принять запись, поэтому она в приложении «Файлы»: Z-Browser › %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“照片”无法接收该录制内容，因此它保存在“文件”App 中：Z-Browser › %@。"
+          }
+        }
+      }
+    },
     "Pin": {
       "localizations": {
         "de": {
@@ -25852,6 +25898,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "未允许屏幕录制，因此没有录制任何内容。"
+          }
+        }
+      }
+    },
+    "Screen recordings": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabaciones de pantalla"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrements d’écran"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registrazioni schermo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravações de tela"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записи экрана"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制"
           }
         }
       }
@@ -34023,48 +34115,48 @@
         }
       }
     },
-    "The recording couldn't be saved to Photos: %@": {
+    "The recording couldn't be saved.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Aufnahme konnte nicht in Fotos gesichert werden: %@"
+            "value": "Die Aufnahme konnte nicht gesichert werden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se pudo guardar la grabación en Fotos: %@"
+            "value": "No se pudo guardar la grabación."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "L’enregistrement n’a pas pu être ajouté à Photos : %@"
+            "value": "L’enregistrement n’a pas pu être sauvegardé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impossibile salvare la registrazione in Foto: %@"
+            "value": "Non è stato possibile salvare la registrazione."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Não foi possível salvar a gravação no Fotos: %@"
+            "value": "Não foi possível salvar a gravação."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Не удалось сохранить запись в «Фото»: %@"
+            "value": "Не удалось сохранить запись."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法将录制内容存储到“照片”：%@"
+            "value": "无法保存录制内容。"
           }
         }
       }
@@ -34111,6 +34203,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法开始录制：%@"
+          }
+        }
+      }
+    },
+    "The recording stopped because the video couldn't be written.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufnahme wurde beendet, weil das Video nicht geschrieben werden konnte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La grabación se detuvo porque no se pudo escribir el vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement s’est arrêté, car la vidéo n’a pas pu être écrite."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La registrazione si è interrotta perché non è stato possibile scrivere il video."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A gravação parou porque não foi possível gravar o vídeo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись остановлена: не удалось записать видео."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制已停止，因为无法写入视频。"
           }
         }
       }
@@ -36199,48 +36337,48 @@
         }
       }
     },
-    "Z-Browser can't add to Photos, so the recording was lost. Allow it in Settings → Privacy & Security → Photos.": {
+    "Z-Browser can't add to Photos, so the recording is in the Files app instead: Z-Browser › %@.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser darf nichts zu Fotos hinzufügen, daher ging die Aufnahme verloren. Erlaube es unter Einstellungen → Datenschutz & Sicherheit → Fotos."
+            "value": "Z-Browser darf nichts zu Fotos hinzufügen, daher liegt die Aufnahme in der Dateien-App: Z-Browser › %@."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser no puede añadir a Fotos, así que la grabación se perdió. Permítelo en Ajustes → Privacidad y seguridad → Fotos."
+            "value": "Z-Browser no puede añadir a Fotos, así que la grabación está en la app Archivos: Z-Browser › %@."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser ne peut pas ajouter à Photos, l’enregistrement a donc été perdu. Autorisez-le dans Réglages → Confidentialité et sécurité → Photos."
+            "value": "Z-Browser ne peut pas ajouter à Photos : l’enregistrement se trouve dans l’app Fichiers, dans Z-Browser › %@."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser non può aggiungere a Foto, quindi la registrazione è andata persa. Consentilo in Impostazioni → Privacy e sicurezza → Foto."
+            "value": "Z-Browser non può aggiungere a Foto, quindi la registrazione si trova nell’app File: Z-Browser › %@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Z-Browser não pode adicionar ao Fotos, então a gravação foi perdida. Permita em Ajustes → Privacidade e Segurança → Fotos."
+            "value": "O Z-Browser não pode adicionar ao Fotos, então a gravação está no app Arquivos: Z-Browser › %@."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser не может добавлять в «Фото», поэтому запись потеряна. Разрешите это в «Настройки» → «Конфиденциальность и безопасность» → «Фото»."
+            "value": "Z-Browser не может добавлять в «Фото», поэтому запись в приложении «Файлы»: Z-Browser › %@."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z-Browser 无法添加到“照片”，因此录制内容已丢失。请在“设置”→“隐私与安全性”→“照片”中允许。"
+            "value": "Z-Browser 无法添加到“照片”，因此录制内容保存在“文件”App 中：Z-Browser › %@。"
           }
         }
       }
