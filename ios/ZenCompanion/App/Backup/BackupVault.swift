@@ -35,12 +35,18 @@ struct BackupVault: Codable {
     var logins: [SavedLoginBackupItem]?
     /// Logins kept to move to another password app, on the same terms.
     var toMove: [SavedLoginBackupItem]?
+    /// The values userscripts saved (`GM_setValue`), as JSON text: they may
+    /// hold a script's keys or tokens. Optional: older backups have none.
+    var userScriptValues: String?
+    /// The installed userscripts, as JSON text: sealed, so a script can't be
+    /// slipped into the backup without the password.
+    var userScripts: String?
 
     var isEmpty: Bool {
         settings.isEmpty && sharedSettings.isEmpty && keychain.isEmpty && cookies.isEmpty
             && history == nil && privateTabs.isEmpty && (tabs ?? []).isEmpty
             && (passkeys ?? []).isEmpty && (logins ?? []).isEmpty
-            && (toMove ?? []).isEmpty
+            && (toMove ?? []).isEmpty && userScriptValues == nil && userScripts == nil
     }
 }
 

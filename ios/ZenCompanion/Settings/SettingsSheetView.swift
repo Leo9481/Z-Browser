@@ -374,6 +374,21 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    UserScriptSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Userscripts",
+                        systemImage: "curlybraces",
+                        scheme: scheme
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     RaindropSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
@@ -1208,7 +1223,7 @@ private struct BackupSettingsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text("A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
+            Text("A backup holds all your settings, site permissions, userscripts and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest \(BrowserBackup.keptBackups).")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1291,6 +1306,11 @@ private struct BackupSettingsPage: View {
         var text = file.sitePermissions == nil
             ? String(localized: "From \(date): \(settings) and \(tabs).")
             : String(localized: "From \(date): \(settings), site permissions and \(tabs).")
+        if let scripts = UserScriptStore.scripts(inBackup: file.userScripts), !scripts.isEmpty {
+            let names = scripts.map { $0.metadata.displayName(language: AppLanguage.current) }
+                .formatted(.list(type: .and))
+            text += "\n\n" + String(localized: "Userscripts: \(names). They come back turned off: look at each one in Settings › Browser › Userscripts before you turn it on.")
+        }
         if file.vault != nil {
             text += "\n\n" + String(localized: "It has a locked part (sign-ins, VPN, website logins, history, private tabs). Enter its password to restore it too.")
         }

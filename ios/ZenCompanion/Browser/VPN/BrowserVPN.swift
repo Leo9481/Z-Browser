@@ -370,6 +370,31 @@ final class BrowserVPN {
         return session
     }
 
+    /// Settings for requests made for userscripts (downloads and
+    /// `GM_xmlhttpRequest`): through the tunnel while the VPN is on, nil
+    /// while it is on but not connected. No cookies and no cache, so
+    /// nothing is shared with pages, site icons or other scripts.
+    func userScriptConfiguration() -> URLSessionConfiguration? {
+        if isEnabled, port == nil { return nil }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 30
+        if isEnabled, let port {
+            configuration.connectionProxyDictionary = [
+                kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
+                kCFStreamPropertySOCKSProxyPort as String: port,
+                kCFStreamPropertySOCKSVersion as String: kCFStreamSocketSOCKSVersion5 as String,
+                kCFStreamPropertySOCKSUser as String: proxyUser,
+                kCFStreamPropertySOCKSPassword as String: proxyPass,
+            ]
+        }
+        return configuration
+    }
+
     private var stores: [WKWebsiteDataStore] {
         [WKWebsiteDataStore.default()] + PrivateBrowsing.liveStores
     }
