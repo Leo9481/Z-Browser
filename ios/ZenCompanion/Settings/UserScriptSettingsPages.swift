@@ -215,6 +215,7 @@ private struct UserScriptRow: View {
             ))
             .labelsHidden()
             .tint(Palette.coral(scheme))
+            .accessibilityLabel(Text(verbatim: script.metadata.displayName(language: AppLanguage.current)))
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 62)
@@ -333,6 +334,16 @@ private struct UserScriptDetailPage: View {
                     SettingsRow(title: "Delete", systemImage: "trash", scheme: scheme, color: .red) { EmptyView() }
                 }
                 .buttonStyle(PressedButtonStyle())
+                // On the button, so on iPad the question points at it.
+                .confirmationDialog(
+                    Text("Delete \u{201C}\(metadata.displayName(language: language))\u{201D}?"),
+                    isPresented: $confirmingDelete,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) { store.delete(id) }
+                } message: {
+                    Text("The script and the values it saved are removed.")
+                }
             }
             .liftCard(scheme)
 
@@ -351,15 +362,6 @@ private struct UserScriptDetailPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .confirmationDialog(
-            Text("Delete \u{201C}\(metadata.displayName(language: language))\u{201D}?"),
-            isPresented: $confirmingDelete,
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) { store.delete(id) }
-        } message: {
-            Text("The script and the values it saved are removed.")
-        }
         .sheet(item: $review) { draft in
             UserScriptReviewView(draft: draft, scheme: scheme) {
                 review = nil
@@ -377,12 +379,7 @@ private struct UserScriptDetailPage: View {
                     .zenFont(14, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.7))
             } else {
-                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: line)
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Palette.ink(scheme).opacity(0.8))
-                        .textSelection(.enabled)
-                }
+                UserScriptLines(lines: lines, scheme: scheme)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -421,19 +418,58 @@ private struct UserScriptDetailPage: View {
     }
 }
 
-/// A script's code, to read and copy.
+/// A list of rules, permissions or sites, one per line. One text rather
+/// than a row each: the lines can repeat, so they have nothing stable to
+/// tell them apart by.
+private struct UserScriptLines: View {
+    let lines: [String]
+    let scheme: ColorScheme
+
+    var body: some View {
+        Text(verbatim: lines.joined(separator: "\n"))
+            .font(.system(size: 13, design: .monospaced))
+            .foregroundStyle(Palette.ink(scheme).opacity(0.8))
+            .lineSpacing(6)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A script's code, to read and copy. Long scripts run to thousands of
+/// lines, so the code is laid out in pieces as they scroll into view
+/// rather than as one huge text.
 private struct UserScriptCodePage: View {
     let source: String
     let scheme: ColorScheme
 
+    /// Some lines of the code; `id` is the number of its first line.
+    private struct Piece: Identifiable {
+        let id: Int
+        let text: String
+    }
+
+    /// Split here rather than in an initializer: the page is created each
+    /// time the script's page redraws, but drawn only once it's open.
+    private var pieces: [Piece] {
+        let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        let size = 80
+        return stride(from: 0, to: lines.count, by: size).map { start in
+            Piece(id: start, text: lines[start..<min(start + size, lines.count)].joined(separator: "\n"))
+        }
+    }
+
     var body: some View {
         ScrollView {
-            Text(verbatim: source)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(Palette.ink(scheme))
-                .textSelection(.enabled)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(pieces) { piece in
+                    Text(verbatim: piece.text)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Palette.ink(scheme))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(16)
         }
         .background(Palette.background(scheme).ignoresSafeArea())
         .navigationTitle(Text("Code"))
@@ -531,12 +567,7 @@ struct UserScriptReviewView: View {
                         .zenFont(14, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.7))
                 } else {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(verbatim: line)
-                            .font(.system(size: 13, design: .monospaced))
-                            .foregroundStyle(Palette.ink(scheme).opacity(0.8))
-                            .textSelection(.enabled)
-                    }
+                    UserScriptLines(lines: lines, scheme: scheme)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
