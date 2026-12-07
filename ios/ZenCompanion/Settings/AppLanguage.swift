@@ -34,18 +34,32 @@ enum AppLanguage {
 
     /// The language the app will show next time it opens.
     static var upcoming: String {
+        upcoming(chosen: chosen, iPhone: iPhoneLanguages)
+    }
+
+    /// The language a launch shows for [chosen], or else for the iPhone's
+    /// own list of languages.
+    static func upcoming(chosen: String?, iPhone: [String]) -> String {
         if let chosen { return chosen }
-        let preferred = Bundle.preferredLocalizations(from: codes, forPreferences: Locale.preferredLanguages)
+        let preferred = Bundle.preferredLocalizations(from: codes, forPreferences: iPhone)
         return supported(preferred.first ?? "en") ?? "en"
     }
 
+    /// The iPhone's languages, from its own settings: `Locale` keeps the
+    /// list the app opened with, which is the old choice right after it is
+    /// taken back.
+    private static var iPhoneLanguages: [String] {
+        CFPreferencesCopyValue(
+            key as CFString, kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser, kCFPreferencesAnyHost
+        ) as? [String] ?? Locale.preferredLanguages
+    }
+
     /// Sets the language for the next launch; nil follows the iPhone again.
+    /// Written straight to disk, as the next step is closing the app.
     static func choose(_ code: String?) {
-        if let code {
-            UserDefaults.standard.set([code], forKey: key)
-        } else {
-            UserDefaults.standard.removeObject(forKey: key)
-        }
+        CFPreferencesSetAppValue(key as CFString, code.map { [$0] as CFArray as CFPropertyList }, kCFPreferencesCurrentApplication)
+        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
     }
 
     /// The supported code for an `AppleLanguages` entry such as `it-IT`,
