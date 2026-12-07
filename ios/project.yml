@@ -143,8 +143,8 @@ targets:
         INFOPLIST_FILE: ZenCompanion/Info.plist
         CODE_SIGN_ENTITLEMENTS: ZenCompanion/ZenCompanion.entitlements
         GENERATE_INFOPLIST_FILE: false
-        MARKETING_VERSION: "2.3.0"
-        CURRENT_PROJECT_VERSION: "13"
+        MARKETING_VERSION: "2.4.0"
+        CURRENT_PROJECT_VERSION: "14"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Page translation needs iOS 18; the app still starts on iOS 17.
         # zb_adblock: Brave's adblock-rust (rust/zb-adblock), built by CI.
@@ -202,8 +202,8 @@ targets:
         INFOPLIST_FILE: CredentialProvider/Info.plist
         CODE_SIGN_ENTITLEMENTS: CredentialProvider/CredentialProvider.entitlements
         GENERATE_INFOPLIST_FILE: false
-        MARKETING_VERSION: "2.3.0"
-        CURRENT_PROJECT_VERSION: "13"
+        MARKETING_VERSION: "2.4.0"
+        CURRENT_PROJECT_VERSION: "14"
         SKIP_INSTALL: true
   ShareExtension:
     type: app-extension
@@ -249,8 +249,8 @@ targets:
         INFOPLIST_FILE: ShareExtension/Info.plist
         CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
         GENERATE_INFOPLIST_FILE: false
-        MARKETING_VERSION: "2.3.0"
-        CURRENT_PROJECT_VERSION: "13"
+        MARKETING_VERSION: "2.4.0"
+        CURRENT_PROJECT_VERSION: "14"
         SKIP_INSTALL: true
   ZenCompanionTests:
     type: bundle.unit-test
