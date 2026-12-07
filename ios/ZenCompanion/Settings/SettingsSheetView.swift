@@ -359,6 +359,22 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    ZBrowserCodeSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Z-Browser code",
+                        systemImage: "lock.rectangle",
+                        scheme: scheme,
+                        subtitle: ZBrowserCode.shared.isSet ? "On" : nil
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     TranslationSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(

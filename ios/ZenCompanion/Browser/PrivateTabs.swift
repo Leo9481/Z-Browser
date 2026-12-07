@@ -71,31 +71,37 @@ final class PrivateTabsSettings {
     /// cannot lock anything, so the section opens.
     func unlock() async -> Bool {
         guard lockEnabled else { return true }
-        let context = LAContext()
-        var error: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            isUnlocked = true
-            return true
-        }
-        do {
-            let ok = try await context.evaluatePolicy(
-                .deviceOwnerAuthentication,
-                localizedReason: "Unlock your private tabs"
-            )
-            isUnlocked = ok
-            justUnlocked = ok
-            if ok {
-                // Should the app already be in front, this must not linger and
-                // let the app switcher see the tabs later.
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(for: .seconds(3))
-                    self?.justUnlocked = false
-                }
+        let ok: Bool
+        if ZBrowserCode.shared.isSet {
+            // The Z-Browser code (after Face ID, if that's on).
+            ok = await ZBrowserCode.shared.confirm(String(localized: "Unlock your private tabs"))
+        } else {
+            let context = LAContext()
+            var error: NSError?
+            guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+                isUnlocked = true
+                return true
             }
-            return ok
-        } catch {
-            return false
+            do {
+                ok = try await context.evaluatePolicy(
+                    .deviceOwnerAuthentication,
+                    localizedReason: String(localized: "Unlock your private tabs")
+                )
+            } catch {
+                return false
+            }
         }
+        isUnlocked = ok
+        justUnlocked = ok
+        if ok {
+            // Should the app already be in front, this must not linger and
+            // let the app switcher see the tabs later.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(3))
+                self?.justUnlocked = false
+            }
+        }
+        return ok
     }
 }
 

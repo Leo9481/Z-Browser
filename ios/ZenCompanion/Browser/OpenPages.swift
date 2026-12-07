@@ -320,6 +320,19 @@ final class OpenPagesStore: MiniBrowserPageHost {
         persist()
     }
 
+    /// Closes every private tab, kept ones too, and goes back to normal
+    /// tabs: for a forgotten Z-Browser code, which erases what it locked.
+    func closeAllPrivatePages() {
+        if showsPrivate {
+            if let current = active { leaveScreen(current) }
+            activeID = nil
+            releaseSwitchingOrder()
+            showsPrivate = false
+        }
+        closePrivatePages()
+        persist()
+    }
+
     /// Every private page goes, with all of its website data.
     private func closePrivatePages() {
         let gone = allPages.filter(\.model.isPrivate)

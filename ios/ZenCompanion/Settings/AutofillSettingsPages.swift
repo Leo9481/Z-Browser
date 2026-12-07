@@ -298,7 +298,7 @@ private struct UnlockGate<Content: View>: View {
     }
 
     private func unlock() async {
-        unlocked = await DeviceOwner.confirm(reason) != nil
+        unlocked = await DeviceOwner.confirm(reason)
     }
 }
 
@@ -784,7 +784,7 @@ private struct ContactInfoPage: View {
                             } else {
                                 // Only the owner takes the lock off.
                                 Task {
-                                    if await DeviceOwner.confirm(String(localized: "Remove the lock on your contact info")) != nil {
+                                    if await DeviceOwner.confirm(String(localized: "Remove the lock on your contact info")) {
                                         settings.contactLocked = false
                                     }
                                 }

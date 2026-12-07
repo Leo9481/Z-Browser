@@ -315,7 +315,7 @@ final class BrowserBackup {
             let reason = password == nil
                 ? String(localized: "Remove the backup password")
                 : String(localized: "Change the backup password")
-            guard await DeviceOwner.confirm(reason) != nil else { return false }
+            guard await DeviceOwner.confirm(reason) else { return false }
         }
         BackupSecrets.setPassword(password)
         hasPassword = password != nil
@@ -368,7 +368,7 @@ final class BrowserBackup {
         let logins = includeLogins ? LoginStore.shared.logins : []
         let toMove = includeLogins ? LoginStore.toMove.logins : []
         guard !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty else { return }
-        guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) != nil else { return }
+        guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) else { return }
         if !passkeys.isEmpty { vault.passkeys = PasskeyStore.shared.backupItems() }
         if !logins.isEmpty { vault.logins = LoginStore.shared.backupItems() }
         if !toMove.isEmpty { vault.toMove = LoginStore.toMove.backupItems() }
@@ -501,7 +501,7 @@ final class BrowserBackup {
         let logins = vault.logins ?? []
         let toMove = vault.toMove ?? []
         if !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty,
-           await DeviceOwner.confirm(String(localized: "Restore the backup\u{2019}s passkeys and passwords")) != nil {
+           await DeviceOwner.confirm(String(localized: "Restore the backup\u{2019}s passkeys and passwords")) {
             PasskeyStore.shared.restore(passkeys)
             LoginStore.shared.restore(logins)
             LoginStore.toMove.restore(toMove)

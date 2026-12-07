@@ -404,7 +404,7 @@ final class PageAutofill {
         guard let page = securePage,
               WebAuthn.offers(savedHost: page.host, onHost: host),
               WebAuthn.offers(savedHost: login.host, onHost: page.host) else { return }
-        guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")) != nil,
+        guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")),
               securePage?.origin == page.origin,
               let password = LoginStore.shared.password(for: login) else { return }
         await run(["login": ["username": login.username, "password": password]], origin: page.origin)
@@ -415,7 +415,7 @@ final class PageAutofill {
               WebAuthn.offers(savedHost: page.host, onHost: host),
               WebAuthn.offers(savedHost: saved.host, onHost: page.host) else { return }
         if CredentialSettings.shared.usernameAuth {
-            guard await DeviceOwner.confirm(String(localized: "Fill your username for \(saved.site)")) != nil,
+            guard await DeviceOwner.confirm(String(localized: "Fill your username for \(saved.site)")),
                   securePage?.origin == page.origin else { return }
         }
         await run(["login": ["username": saved.username]], origin: page.origin)
@@ -435,7 +435,7 @@ final class PageAutofill {
     private func fillContact(host: String) async {
         guard let page = securePage, page.host == host.lowercased() else { return }
         if CredentialSettings.shared.contactLocked {
-            guard await DeviceOwner.confirm(String(localized: "Fill your contact info")) != nil,
+            guard await DeviceOwner.confirm(String(localized: "Fill your contact info")),
                   securePage?.origin == page.origin else { return }
         }
         await run(["contact": ContactInfoStore.shared.info.fillValues()], origin: page.origin)
