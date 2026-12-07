@@ -134,8 +134,8 @@ struct AutofillSettingsPage: View {
                     )
                     SettingsHairline(scheme: scheme)
                     SettingsToggleRow(
-                        title: "Face ID before filling",
-                        systemImage: "faceid",
+                        title: ZBrowserCode.shared.isSet ? "Z-Browser code before filling" : "Face ID before filling",
+                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
                         scheme: scheme,
                         subtitle: "Also to see the usernames",
                         isOn: $settings.usernameAuth
@@ -215,7 +215,8 @@ struct AutofillSettingsPage: View {
                     title: "Name, phone and address",
                     systemImage: "person.text.rectangle",
                     scheme: scheme,
-                    subtitle: settings.contactLocked ? "Locked with Face ID" : nil
+                    subtitle: !settings.contactLocked ? nil
+                        : ZBrowserCode.shared.isSet ? "Locked with the Z-Browser code" : "Locked with Face ID"
                 ) {
                     SettingsChevron(scheme: scheme)
                 }
@@ -772,8 +773,8 @@ private struct ContactInfoPage: View {
         SettingsSubpage(title: "Contact info", scheme: scheme) {
             VStack(spacing: 0) {
                 SettingsToggleRow(
-                    title: "Lock with Face ID",
-                    systemImage: "faceid",
+                    title: ZBrowserCode.shared.isSet ? "Lock with the Z-Browser code" : "Lock with Face ID",
+                    systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
                     scheme: scheme,
                     subtitle: "Asked to open this page and before every fill",
                     isOn: Binding(

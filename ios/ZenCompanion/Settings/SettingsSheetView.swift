@@ -778,9 +778,11 @@ private struct PagesSettingsPage: View {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
                         title: "Lock private tabs",
-                        systemImage: "faceid",
+                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
                         scheme: scheme,
-                        subtitle: "Face ID or passcode every time you open them",
+                        subtitle: ZBrowserCode.shared.isSet
+                            ? "Z-Browser code every time you open them"
+                            : "Face ID or passcode every time you open them",
                         isOn: $privateTabs.lockEnabled
                     )
 
