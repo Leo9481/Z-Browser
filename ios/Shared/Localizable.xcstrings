@@ -666,6 +666,52 @@
         }
       }
     },
+    "%lld of %lld digits entered": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$lld Ziffern eingegeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld de %2$lld dígitos introducidos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld chiffres sur %2$lld saisis"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld cifre su %2$lld inserite"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld de %2$lld dígitos digitados"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введено цифр: %1$lld из %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已输入 %1$lld 位，共 %2$lld 位"
+          }
+        }
+      }
+    },
     "%lld saved passwords": {
       "localizations": {
         "de": {
@@ -1454,6 +1500,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 小时"
+          }
+        }
+      }
+    },
+    "A backup holds all your settings, site permissions and open tabs. Automatic backups run when Z-Browser opens or comes to the front and the last one is older than the interval. The folder keeps the newest %lld.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Backup enthält alle deine Einstellungen, Website-Berechtigungen und offenen Tabs. Automatische Backups laufen, wenn Z-Browser geöffnet wird oder in den Vordergrund kommt und das letzte älter als das Intervall ist. Der Ordner behält die neuesten %lld."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una copia de seguridad guarda todos tus ajustes, los permisos de los sitios y las pestañas abiertas. Las copias automáticas se hacen cuando Z-Browser se abre o pasa a primer plano y la última es más antigua que el intervalo. La carpeta conserva las %lld más recientes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sauvegarde contient tous vos réglages, les autorisations des sites et les onglets ouverts. Les sauvegardes automatiques ont lieu quand Z-Browser s’ouvre ou revient au premier plan et que la dernière date de plus que l’intervalle. Le dossier conserve les %lld plus récentes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un backup contiene tutte le impostazioni, i permessi dei siti e le schede aperte. I backup automatici partono quando Z-Browser si apre o torna in primo piano e l’ultimo è più vecchio dell’intervallo. La cartella conserva gli ultimi %lld."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um backup guarda todos os seus ajustes, as permissões dos sites e as abas abertas. Os backups automáticos acontecem quando o Z-Browser abre ou volta ao primeiro plano e o último é mais antigo que o intervalo. A pasta mantém os %lld mais recentes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия содержит все ваши настройки, разрешения сайтов и открытые вкладки. Автоматическое копирование выполняется, когда Z-Browser открывается или выходит на передний план, а последняя копия старше выбранного интервала. В папке хранятся последние копии: %lld."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备份包含你的所有设置、网站权限和打开的标签页。当 Z-Browser 打开或回到前台、且上次备份已超过间隔时，会自动备份。文件夹会保留最新的 %lld 个备份。"
           }
         }
       }
@@ -3430,6 +3522,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "每次询问"
+          }
+        }
+      }
+    },
+    "Asked instead of the iPhone’s passcode": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statt des iPhone-Codes abgefragt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se pide en lugar del código del iPhone"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demandé à la place du code de l’iPhone"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiesto al posto del codice dell’iPhone"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pedido em vez do código do iPhone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрашивается вместо код-пароля iPhone"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代替 iPhone 密码使用"
           }
         }
       }
@@ -10387,6 +10525,52 @@
         }
       }
     },
+    "Change code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier le code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改密码"
+          }
+        }
+      }
+    },
     "Change password": {
       "localizations": {
         "de": {
@@ -10567,6 +10751,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查更新"
+          }
+        }
+      }
+    },
+    "Choose a 6-digit Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle einen 6-stelligen Z-Browser-Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige un código de Z-Browser de 6 dígitos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un code Z-Browser à 6 chiffres"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un codice Z-Browser di 6 cifre"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha um código do Z-Browser de 6 dígitos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите 6-значный код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 6 位数 Z-Browser 密码"
           }
         }
       }
@@ -13702,6 +13932,98 @@
         }
       }
     },
+    "Enter the new code again": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib den neuen Code erneut ein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a introducir el nuevo código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez à nouveau le nouveau code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci di nuovo il nuovo codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite o novo código novamente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите новый код ещё раз"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次输入新密码"
+          }
+        }
+      }
+    },
+    "Enter your current Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib deinen aktuellen Z-Browser-Code ein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce tu código de Z-Browser actual"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez votre code Z-Browser actuel"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci il codice Z-Browser attuale"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite seu código atual do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите текущий код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入当前的 Z-Browser 密码"
+          }
+        }
+      }
+    },
     "Erase": {
       "localizations": {
         "de": {
@@ -13748,6 +14070,52 @@
         }
       }
     },
+    "Erase and turn off the code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Löschen und Code ausschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar y desactivar el código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer et désactiver le code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella e disattiva il codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar e desativar o código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стереть и выключить код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抹掉并关闭密码"
+          }
+        }
+      }
+    },
     "Erase contact info": {
       "localizations": {
         "de": {
@@ -13790,6 +14158,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "抹掉联系信息"
+          }
+        }
+      }
+    },
+    "Erase what the code locks?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles löschen, was der Code schützt?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar lo que protege el código?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer ce que le code protège ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellare ciò che il codice protegge?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar o que o código protege?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Стереть всё, что защищает код?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "抹掉密码保护的内容？"
           }
         }
       }
@@ -15042,6 +15456,52 @@
         }
       }
     },
+    "Face ID first, the code if it fails": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst Face ID, bei Fehlschlag der Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero Face ID; si falla, el código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’abord Face ID, puis le code en cas d’échec"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima Face ID, il codice se non riesce"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro o Face ID; se falhar, o código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала Face ID, при неудаче — код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先使用面容 ID，失败时输入密码"
+          }
+        }
+      }
+    },
     "Face ID or passcode every time you open them": {
       "localizations": {
         "de": {
@@ -16071,6 +16531,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已忘记 %@"
+          }
+        }
+      }
+    },
+    "Forgot code?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code vergessen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Olvidaste el código?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code oublié ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice dimenticato?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esqueceu o código?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Забыли код?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忘记密码？"
           }
         }
       }
@@ -19696,6 +20202,52 @@
         }
       }
     },
+    "Lock with the Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit dem Z-Browser-Code sperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear con el código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouiller avec le code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca con il codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear com o código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать кодом Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Z-Browser 密码锁定"
+          }
+        }
+      }
+    },
     "Locked with Face ID": {
       "localizations": {
         "de": {
@@ -19738,6 +20290,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已用面容 ID 锁定"
+          }
+        }
+      }
+    },
+    "Locked with the Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit dem Z-Browser-Code gesperrt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado con el código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouillé avec le code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloccato con il codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueado com o código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокировано кодом Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 Z-Browser 密码锁定"
           }
         }
       }
@@ -22940,6 +23538,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "通行密钥需要这台 iPhone 设置密码。"
+          }
+        }
+      }
+    },
+    "Passkeys stored in the Secure Enclave also ask for Face ID or the iPhone’s passcode after the code: the chip only accepts those.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passkeys in der Secure Enclave fragen nach dem Code zusätzlich nach Face ID oder dem iPhone-Code: Der Chip akzeptiert nur diese."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las llaves de acceso guardadas en el Secure Enclave también piden Face ID o el código del iPhone después del código: el chip solo acepta esos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les clés d’identification stockées dans la Secure Enclave demandent aussi Face ID ou le code de l’iPhone après le code : la puce n’accepte que ceux-ci."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le passkey salvate nella Secure Enclave chiedono anche Face ID o il codice dell’iPhone dopo il codice: il chip accetta solo quelli."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As chaves-senha guardadas no Secure Enclave também pedem o Face ID ou o código do iPhone depois do código: o chip só aceita esses."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ключи входа в Secure Enclave после кода также запрашивают Face ID или код-пароль iPhone: чип принимает только их."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储在安全隔区中的通行密钥在输入此密码后还会要求面容 ID 或 iPhone 密码：该芯片只接受这两种方式。"
           }
         }
       }
@@ -28021,6 +28665,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置密码"
+          }
+        }
+      }
+    },
+    "Set a Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code festlegen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar un código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Définir un code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imposta un codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definir um código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Задать код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 Z-Browser 密码"
           }
         }
       }
@@ -35403,6 +36093,190 @@
         }
       }
     },
+    "The code couldn’t be saved. Try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Code konnte nicht gesichert werden. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido guardar el código. Vuelve a intentarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code n’a pas pu être enregistré. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare il codice. Riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar o código. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить код. Повторите попытку."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法存储密码。请重试。"
+          }
+        }
+      }
+    },
+    "The code locks private tabs, passkeys, saved passwords, contact info and the passwords in backups. Someone who knows your iPhone’s passcode still can’t open them. After 5 wrong codes, each try has to wait longer. If you forget the code, the only way back is to erase what it locks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Code schützt private Tabs, Passkeys, gesicherte Passwörter, Kontaktdaten und die Passwörter in Backups. Wer den Code deines iPhone kennt, kann sie trotzdem nicht öffnen. Nach 5 falschen Codes muss jeder weitere Versuch länger warten. Wenn du den Code vergisst, kommst du nur zurück, indem du alles löschst, was er schützt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código protege las pestañas privadas, las llaves de acceso, las contraseñas guardadas, los datos de contacto y las contraseñas de las copias. Quien conozca el código de tu iPhone no podrá abrirlos. Tras 5 códigos incorrectos, cada intento tiene que esperar más. Si olvidas el código, la única forma de volver es borrar lo que protege."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code protège les onglets privés, les clés d’identification, les mots de passe enregistrés, les coordonnées et les mots de passe des sauvegardes. Quelqu’un qui connaît le code de votre iPhone ne peut toujours pas les ouvrir. Après 5 codes incorrects, chaque essai doit attendre plus longtemps. Si vous oubliez le code, la seule solution est d’effacer ce qu’il protège."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice protegge schede private, passkey, password salvate, dati di contatto e le password nei backup. Chi conosce il codice del tuo iPhone non può comunque aprirli. Dopo 5 codici errati, ogni tentativo deve attendere più a lungo. Se dimentichi il codice, l’unico modo per tornare indietro è cancellare ciò che protegge."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código protege abas privadas, chaves-senha, senhas salvas, dados de contato e as senhas dos backups. Quem souber o código do seu iPhone ainda não consegue abri-los. Depois de 5 códigos incorretos, cada tentativa precisa esperar mais. Se você esquecer o código, a única saída é apagar o que ele protege."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код защищает частные вкладки, ключи входа, сохранённые пароли, контактные данные и пароли в резервных копиях. Тот, кто знает код-пароль вашего iPhone, всё равно не сможет их открыть. После 5 неверных кодов каждую следующую попытку придётся ждать дольше. Если вы забудете код, вернуться можно, только стерев всё, что он защищает."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码保护无痕标签页、通行密钥、已存储的密码、联系信息和备份中的密码。即使有人知道你的 iPhone 密码，也无法打开它们。输错 5 次后，每次重试都需要等待更久。如果忘记密码，唯一的办法是抹掉它保护的内容。"
+          }
+        }
+      }
+    },
+    "The code was changed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Code wurde geändert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha cambiado el código."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code a été modifié."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice è stato cambiato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código foi alterado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код изменён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码已更改。"
+          }
+        }
+      }
+    },
+    "The codes didn’t match. Choose one again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Codes stimmen nicht überein. Wähle erneut einen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los códigos no coinciden. Elige uno de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les codes ne correspondent pas. Choisissez-en un à nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I codici non coincidono. Scegline uno di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os códigos não coincidem. Escolha um novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Коды не совпали. Выберите код ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两次输入的密码不一致。请重新设置。"
+          }
+        }
+      }
+    },
     "The flash works while a call uses the back camera.": {
       "localizations": {
         "de": {
@@ -36001,6 +36875,98 @@
         }
       }
     },
+    "The Z-Browser code is off. The locks ask for Face ID or the iPhone’s passcode again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Z-Browser-Code ist ausgeschaltet. Die Sperren fragen wieder nach Face ID oder dem iPhone-Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de Z-Browser está desactivado. Los bloqueos vuelven a pedir Face ID o el código del iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code Z-Browser est désactivé. Les verrous demandent de nouveau Face ID ou le code de l’iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice Z-Browser è disattivato. I blocchi chiedono di nuovo Face ID o il codice dell’iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código do Z-Browser está desativado. Os bloqueios voltam a pedir o Face ID ou o código do iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser выключен. Блокировки снова запрашивают Face ID или код-пароль iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码已关闭。锁定将重新要求面容 ID 或 iPhone 密码。"
+          }
+        }
+      }
+    },
+    "The Z-Browser code is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Z-Browser-Code ist aktiviert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de Z-Browser está activado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code Z-Browser est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice Z-Browser è attivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código do Z-Browser está ativado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser включён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码已开启。"
+          }
+        }
+      }
+    },
     "Their data is still wiped: they reload signed out": {
       "localizations": {
         "de": {
@@ -36553,6 +37519,98 @@
         }
       }
     },
+    "Too many wrong codes. Try again in %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu viele falsche Codes. Versuche es in %@ erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados códigos incorrectos. Vuelve a intentarlo en %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de codes incorrects. Réessayez dans %@."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troppi codici errati. Riprova tra %@."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muitos códigos incorretos. Tente novamente em %@."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Слишком много неверных кодов. Повторите через %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错误次数过多。请在 %@ 后重试。"
+          }
+        }
+      }
+    },
+    "Touch ID first, the code if it fails": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst Touch ID, bei Fehlschlag der Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero Touch ID; si falla, el código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "D’abord Touch ID, puis le code en cas d’échec"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prima Touch ID, il codice se non riesce"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primeiro o Touch ID; se falhar, o código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сначала Touch ID, при неудаче — код"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先使用触控 ID，失败时输入密码"
+          }
+        }
+      }
+    },
     "Translate automatically": {
       "localizations": {
         "de": {
@@ -36829,6 +37887,52 @@
         }
       }
     },
+    "Turn off the Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code ausschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivar el código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactiver le code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva il codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desativar o código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выключить код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭 Z-Browser 密码"
+          }
+        }
+      }
+    },
     "Unlock": {
       "localizations": {
         "de": {
@@ -36871,6 +37975,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "解锁"
+          }
+        }
+      }
+    },
+    "Unlock your private tabs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine privaten Tabs entsperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear tus pestañas privadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déverrouiller vos onglets privés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sblocca le schede private"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear suas abas privadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать частные вкладки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁无痕标签页"
           }
         }
       }
@@ -37443,6 +38593,144 @@
         }
       }
     },
+    "Use a Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar un código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser un code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa un codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar um código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Z-Browser 密码"
+          }
+        }
+      }
+    },
+    "Use Face ID": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Face ID"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser Face ID"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Face ID"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Face ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Face ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用面容 ID"
+          }
+        }
+      }
+    },
+    "Use Face ID with the code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID mit dem Code verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Face ID con el código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser Face ID avec le code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Face ID con il codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Face ID com o código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Face ID с кодом"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与密码一起使用面容 ID"
+          }
+        }
+      }
+    },
     "Use this profile": {
       "localizations": {
         "de": {
@@ -37485,6 +38773,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用此配置文件"
+          }
+        }
+      }
+    },
+    "Use Touch ID": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Touch ID"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser Touch ID"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Touch ID"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Touch ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Touch ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用触控 ID"
+          }
+        }
+      }
+    },
+    "Use Touch ID with the code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID mit dem Code verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Touch ID con el código"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser Touch ID avec le code"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa Touch ID con il codice"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar Touch ID com o código"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать Touch ID с кодом"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与密码一起使用触控 ID"
+          }
+        }
+      }
+    },
+    "Use Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовать код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Z-Browser 密码"
           }
         }
       }
@@ -38377,6 +39803,252 @@
         }
       }
     },
+    "Without the code, the only way in is to start over: your saved passwords, passkeys, contact info and private tabs are erased, and the code is turned off. This can't be undone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne den Code geht es nur mit einem Neuanfang: Deine gesicherten Passwörter, Passkeys, Kontaktdaten und privaten Tabs werden gelöscht und der Code wird ausgeschaltet. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin el código, la única forma de entrar es empezar de cero: se borran tus contraseñas guardadas, llaves de acceso, datos de contacto y pestañas privadas, y el código se desactiva. No se puede deshacer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans le code, la seule solution est de repartir de zéro : vos mots de passe enregistrés, clés d’identification, coordonnées et onglets privés sont effacés, et le code est désactivé. Cette action est irréversible."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza il codice, l’unico modo per entrare è ricominciare da capo: password salvate, passkey, dati di contatto e schede private vengono cancellati e il codice viene disattivato. Non si può annullare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem o código, a única forma de entrar é começar do zero: suas senhas salvas, chaves-senha, dados de contato e abas privadas são apagados, e o código é desativado. Isso não pode ser desfeito."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без кода войти можно, только начав заново: сохранённые пароли, ключи входа, контактные данные и частные вкладки будут стёрты, а код выключен. Это нельзя отменить."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有密码，唯一的办法是从头开始：已存储的密码、通行密钥、联系信息和无痕标签页都会被抹掉，Z-Browser 密码也会关闭。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Wrong code.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falscher Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código incorrecto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code incorrect."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice errato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código incorreto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный код."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码错误。"
+          }
+        }
+      }
+    },
+    "Wrong code. %lld tries left before a wait.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Falscher Code. Noch %lld Versuch bis zur Wartezeit."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Falscher Code. Noch %lld Versuche bis zur Wartezeit."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wrong code. %lld try left before a wait."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wrong code. %lld tries left before a wait."
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Código incorrecto. Te queda %lld intento antes de tener que esperar."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Código incorrecto. Te quedan %lld intentos antes de tener que esperar."
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Code incorrect. Encore %lld essai avant une attente."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Code incorrect. Encore %lld essais avant une attente."
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Codice errato. Ancora %lld tentativo prima di un’attesa."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Codice errato. Ancora %lld tentativi prima di un’attesa."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Código incorreto. Resta %lld tentativa antes de uma espera."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Código incorreto. Restam %lld tentativas antes de uma espera."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Неверный код. Осталось %lld попытки до ожидания."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Неверный код. Осталось %lld попыток до ожидания."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Неверный код. Осталась %lld попытка до ожидания."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Неверный код. Осталось %lld попытки до ожидания."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "密码错误。再错 %lld 次后需要等待。"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Wrong password. Nothing was changed.": {
       "localizations": {
         "de": {
@@ -38603,6 +40275,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z-Browser 现在会关闭，以便一切以恢复后的设置启动。请从主屏幕重新打开它。"
+          }
+        }
+      }
+    },
+    "Z-Browser code": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de Z-Browser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code Z-Browser"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice Z-Browser"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código do Z-Browser"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码"
+          }
+        }
+      }
+    },
+    "Z-Browser code before filling": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code vor dem Ausfüllen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de Z-Browser antes de rellenar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code Z-Browser avant le remplissage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice Z-Browser prima di compilare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código do Z-Browser antes de preencher"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser перед заполнением"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填充前输入 Z-Browser 密码"
+          }
+        }
+      }
+    },
+    "Z-Browser code every time you open them": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code bei jedem Öffnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de Z-Browser cada vez que los abras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code Z-Browser à chaque ouverture"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice Z-Browser ogni volta che li apri"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código do Z-Browser toda vez que você abrir"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser при каждом открытии"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次打开时都需要 Z-Browser 密码"
           }
         }
       }

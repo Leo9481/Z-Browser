@@ -359,6 +359,22 @@ struct SettingsSheet: View {
                 SettingsHairline(scheme: scheme)
 
                 NavigationLink {
+                    ZBrowserCodeSettingsPage(scheme: scheme)
+                } label: {
+                    SettingsRow(
+                        title: "Z-Browser code",
+                        systemImage: "lock.rectangle",
+                        scheme: scheme,
+                        subtitle: ZBrowserCode.shared.isSet ? "On" : nil
+                    ) {
+                        SettingsChevron(scheme: scheme)
+                    }
+                }
+                .buttonStyle(PressedButtonStyle())
+
+                SettingsHairline(scheme: scheme)
+
+                NavigationLink {
                     TranslationSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
@@ -762,9 +778,11 @@ private struct PagesSettingsPage: View {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
                         title: "Lock private tabs",
-                        systemImage: "faceid",
+                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
                         scheme: scheme,
-                        subtitle: "Face ID or passcode every time you open them",
+                        subtitle: ZBrowserCode.shared.isSet
+                            ? "Z-Browser code every time you open them"
+                            : "Face ID or passcode every time you open them",
                         isOn: $privateTabs.lockEnabled
                     )
 

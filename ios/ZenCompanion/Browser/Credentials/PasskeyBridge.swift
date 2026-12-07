@@ -506,7 +506,7 @@ final class PasskeyAuthenticator {
     ) async {
         defer { busy = false }
         let rpID = request.rpID
-        guard await DeviceOwner.confirm(String(localized: "Save a passkey for \(rpID)")) != nil else {
+        guard await DeviceOwner.confirm(String(localized: "Save a passkey for \(rpID)")) else {
             answer.send(PasskeyBridge.failure("NotAllowedError"))
             return
         }

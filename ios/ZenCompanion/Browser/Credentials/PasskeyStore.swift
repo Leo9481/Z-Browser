@@ -154,7 +154,16 @@ final class PasskeyStore {
     func sign(_ message: Data, with passkey: Passkey, reason: String) async throws -> Data {
         // A Keychain key is read only once the owner has answered.
         if passkey.storage == .keychain {
-            guard await DeviceOwner.confirm(reason) != nil else { throw PasskeyError.cancelled }
+            guard await DeviceOwner.confirm(reason) else { throw PasskeyError.cancelled }
+        }
+        // With a Z-Browser code, a Secure Enclave key asks for it too. The
+        // chip itself only takes Face ID or the iPhone's passcode: when
+        // Face ID answered here, the chip is given that answer.
+        var faceID: LAContext?
+        if passkey.storage == .secureEnclave, ZBrowserCode.shared.isSet {
+            let answer = await ZBrowserCode.shared.confirmWithContext(reason)
+            guard answer.confirmed else { throw PasskeyError.cancelled }
+            faceID = answer.faceID
         }
         guard var keyData = CredentialKeychain.get(service: Self.keyService, account: passkey.id) else {
             throw PasskeyError.notFound
@@ -163,8 +172,8 @@ final class PasskeyStore {
         let signature: Data
         switch passkey.storage {
         case .secureEnclave:
-            signature = try await Task.detached(priority: .userInitiated) {
-                let context = LAContext()
+            signature = try await Task.detached(priority: .userInitiated) { [faceID] in
+                let context = faceID ?? LAContext()
                 context.localizedReason = reason
                 let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: keyData, authenticationContext: context)
                 return try key.signature(for: message).derRepresentation

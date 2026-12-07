@@ -103,7 +103,9 @@ final class CredentialSettings {
     }
 }
 
-/// Face ID, Touch ID or the passcode, asked by iOS itself.
+/// The owner's answer to a lock: the Z-Browser code when one is set (after
+/// Face ID, if that's on), otherwise Face ID, Touch ID or the iPhone's
+/// passcode, asked by iOS itself.
 enum DeviceOwner {
     /// Whether the iPhone has a passcode: without one nothing can be locked,
     /// so passkeys and saved passwords stay off.
@@ -111,15 +113,18 @@ enum DeviceOwner {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
-    /// Asks with [reason]; the evaluated context, or nil when refused.
+    /// Asks with [reason]; false when refused or cancelled.
     @MainActor
-    static func confirm(_ reason: String) async -> LAContext? {
+    static func confirm(_ reason: String) async -> Bool {
+        if ZBrowserCode.shared.isSet {
+            return await ZBrowserCode.shared.confirm(reason)
+        }
         let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return nil }
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
         do {
-            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) ? context : nil
+            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
-            return nil
+            return false
         }
     }
 }
