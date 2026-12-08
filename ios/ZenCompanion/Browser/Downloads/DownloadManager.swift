@@ -59,7 +59,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     @ObservationIgnored private var streamReports: [UUID: StreamTransfer.Report] = [:]
     @ObservationIgnored private var meters: [UUID: DownloadSpeed] = [:]
     /// Request headers, cookies included: memory only, never on disk.
-    @ObservationIgnored private var headers: [UUID: [String: String]] = [:]
+    @ObservationIgnored private var headers: [UUID: RequestHeaders] = [:]
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private var pickers: [ObjectIdentifier: (picker: UIDocumentPickerViewController, id: UUID, folder: URL)] = [:]
@@ -152,29 +152,35 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         save(force: true)
         let id = item.id
         // Taken now: a window opened only for its file closes right after.
-        let cookies = model?.webView?.configuration.websiteDataStore.httpCookieStore
+        let webView = model?.webView
+        let cookies = webView?.configuration.websiteDataStore.httpCookieStore
         Task { @MainActor in
-            self.headers[id] = await Self.requestHeaders(for: item.url, page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
+            if let agent = await Self.browserAgent(of: webView) { self.userAgent = agent }
+            self.headers[id] = await Self.requestHeaders(page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
             self.schedule()
         }
         return id
     }
 
     /// The headers a browser would send: who's asking, from which page, and
-    /// the page's cookies for that address.
-    static func requestHeaders(for url: URL, page: URL?, cookies store: WKHTTPCookieStore?, userAgent: String?) async -> [String: String] {
-        var result: [String: String] = ["Accept": "*/*"]
-        if let userAgent { result["User-Agent"] = userAgent }
-        if let page, page.scheme == "https" {
-            result["Referer"] = page.absoluteString
-            if let host = page.host { result["Origin"] = "https://\(host)" }
-        }
+    /// the page's cookies, each request taking only those for its own
+    /// address (see `RequestHeaders`).
+    static func requestHeaders(page: URL?, cookies store: WKHTTPCookieStore?, userAgent: String?) async -> RequestHeaders {
+        var result = RequestHeaders(userAgent: userAgent, page: page)
         if let store {
-            let cookies = await store.allCookies().filter { Self.cookie($0, appliesTo: url) }
-            let fields = HTTPCookie.requestHeaderFields(with: cookies)
-            if let value = fields["Cookie"], !value.isEmpty { result["Cookie"] = value }
+            let now = Date()
+            result.cookies = await store.allCookies().filter { ($0.expiresDate ?? .distantFuture) > now }
         }
         return result
+    }
+
+    /// The browser's own user agent, read in a world of the app's own where
+    /// the page's scripts can't change it.
+    static func browserAgent(of webView: WKWebView?) async -> String? {
+        guard let webView,
+              let value = try? await webView.evaluateJavaScript("navigator.userAgent", in: nil, contentWorld: .defaultClient),
+              let agent = value as? String, PageMedia.isPlausibleUserAgent(agent) else { return nil }
+        return agent
     }
 
     nonisolated static func cookie(_ cookie: HTTPCookie, appliesTo url: URL) -> Bool {
@@ -310,7 +316,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         let id = item.id
         let folder = workFolder(id)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let requestHeaders = headers[id] ?? Self.fallbackHeaders(item, userAgent: userAgent)
+        let requestHeaders = headers[id] ?? RequestHeaders(userAgent: userAgent, page: item.pageURL)
         items[index].state = finishNow ? .finishing : .running
         items[index].failure = nil
         meters[id] = DownloadSpeed()
@@ -352,13 +358,6 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         }
         save(force: true)
         return true
-    }
-
-    private static func fallbackHeaders(_ item: DownloadItem, userAgent: String?) -> [String: String] {
-        var result: [String: String] = ["Accept": "*/*"]
-        if let userAgent { result["User-Agent"] = userAgent }
-        if let page = item.pageURL, page.scheme == "https" { result["Referer"] = page.absoluteString }
-        return result
     }
 
     private func fileEnded(_ id: UUID, _ outcome: FileTransfer.Outcome) {

@@ -232,6 +232,77 @@ final class DownloadManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testHeadersGoOnlyWhereTheyApply() throws {
+        let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: ".example.com", .path: "/"]))
+        let headers = RequestHeaders(
+            userAgent: "Agent/1",
+            page: URL(string: "https://www.example.com/watch?v=1")!,
+            cookies: [session]
+        )
+        let own = headers.fields(for: URL(string: "https://media.example.com/v/index.m3u8")!)
+        XCTAssertEqual(own["Cookie"], "s=1")
+        XCTAssertEqual(own["User-Agent"], "Agent/1")
+        XCTAssertEqual(own["Origin"], "https://www.example.com")
+        XCTAssertEqual(own["Referer"], "https://www.example.com/")
+        let samePage = headers.fields(for: URL(string: "https://www.example.com/v/a.ts")!)
+        XCTAssertEqual(samePage["Referer"], "https://www.example.com/watch?v=1")
+        // A piece on another server: no cookies, and only the site as referrer.
+        let other = headers.fields(for: URL(string: "https://cdn.other.net/seg1.ts")!)
+        XCTAssertNil(other["Cookie"])
+        XCTAssertEqual(other["Referer"], "https://www.example.com/")
+        XCTAssertEqual(other["User-Agent"], "Agent/1")
+    }
+
+    @MainActor
+    func testRedirectsGetTheirOwnHeaders() throws {
+        let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: ".example.com", .path: "/"]))
+        let headers = RequestHeaders(page: URL(string: "https://www.example.com/")!, cookies: [session])
+        var first = headers.request(URL(string: "https://www.example.com/file.zip")!)
+        first.setValue("bytes=10-", forHTTPHeaderField: "Range")
+        XCTAssertEqual(first.value(forHTTPHeaderField: "Cookie"), "s=1")
+        // URLSession hands the old headers to the new address.
+        var moved = first
+        moved.url = URL(string: "https://files.other.net/file.zip")
+        let followed = try XCTUnwrap(headers.redirected(moved))
+        XCTAssertNil(followed.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertEqual(followed.value(forHTTPHeaderField: "Range"), "bytes=10-")
+        moved.url = URL(string: "http://files.other.net/file.zip")
+        XCTAssertNil(headers.redirected(moved))
+    }
+
+    func testPlaylistsListOnlySecureAddresses() throws {
+        let text = """
+        #EXTM3U
+        #EXT-X-PLAYLIST-TYPE:VOD
+        #EXTINF:6,
+        http://192.168.1.1/admin.ts
+        #EXTINF:6,
+        file:///var/mobile/a.ts
+        #EXTINF:6,
+        good.ts
+        #EXT-X-ENDLIST
+        """
+        guard case let .media(media) = try XCTUnwrap(HLSPlaylist.parse(text, base: base)) else {
+            return XCTFail("Expected a media playlist")
+        }
+        XCTAssertEqual(media.segments.map(\.url.absoluteString), ["https://cdn.example.com/video/good.ts"])
+
+        let plainKey = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"http://keys.example.com/k\"\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST"
+        guard case let .media(locked) = try XCTUnwrap(HLSPlaylist.parse(plainKey, base: base)) else {
+            return XCTFail("Expected a media playlist")
+        }
+        XCTAssertNotEqual(locked.segments.first?.key.method, .aes128)
+    }
+
+    func testOnlyPlausibleUserAgentsAreTaken() {
+        XCTAssertTrue(PageMedia.isPlausibleUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent(""))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent("Agent\r\nCookie: x=1"))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent(String(repeating: "a", count: 600)))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent("Agent \u{1F600}"))
+    }
+
+    @MainActor
     func testFileNamesComeFromTheAddress() {
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/dl/My%20File.zip?x=1")!), "My File.zip")
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/")!), "a.com")

@@ -42,7 +42,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     static let minimumSplit: Int64 = 4 * 1024 * 1024
 
     private let url: URL
-    private let headers: [String: String]
+    private let headers: RequestHeaders
     private let file: URL
     private let connections: Int
     private let configuration: URLSessionConfiguration
@@ -59,7 +59,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     init(
         url: URL,
-        headers: [String: String],
+        headers: RequestHeaders,
         file: URL,
         progress: Progress,
         connections: Int,
@@ -132,8 +132,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         lock.lock()
         guard let session, !stopping else { lock.unlock(); return }
         let piece = progress.pieces[index]
-        var request = URLRequest(url: url)
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        var request = headers.request(url)
         let from = piece.start + piece.done
         if let end = piece.end {
             request.setValue("bytes=\(from)-\(end)", forHTTPHeaderField: "Range")
@@ -147,6 +146,18 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         pieceForTask[task.taskIdentifier] = index
         lock.unlock()
         task.resume()
+    }
+
+    /// A redirect gets its new address's headers (cookies included), and
+    /// isn't followed out of HTTPS.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(headers.redirected(request))
     }
 
     func urlSession(

@@ -196,7 +196,6 @@ private struct PageMediaRow: View {
         guard media.kind == .hls, info == nil else { return }
         let cookies = model.webView?.configuration.websiteDataStore.httpCookieStore
         let headers = await DownloadManager.requestHeaders(
-            for: media.url,
             page: media.pageURL,
             cookies: cookies,
             userAgent: DownloadManager.shared.userAgent
@@ -424,7 +423,7 @@ struct AddLinksSheet: View {
         Task { @MainActor in
             for url in list {
                 if PageMedia.kind(of: url) == .hls {
-                    let info = try? await StreamInfo.load(url, headers: [:])
+                    let info = try? await StreamInfo.load(url, headers: RequestHeaders(userAgent: DownloadManager.shared.userAgent))
                     let best = info?.qualities.first
                     DownloadManager.shared.addStream(
                         url: best?.url ?? url,

@@ -68,7 +68,11 @@ enum PageMedia {
             guard let body = message.body as? [String: Any] else { return }
             let isMain = message.frameInfo.isMainFrame
             MainActor.assumeIsolated {
-                if let agent = body["ua"] as? String, !agent.isEmpty, DownloadManager.shared.userAgent != agent {
+                // Only the page itself says which browser this is: a frame
+                // from another site could otherwise give every download a
+                // name of its own choosing, to tell them apart.
+                if isMain, let agent = body["ua"] as? String, PageMedia.isPlausibleUserAgent(agent),
+                   DownloadManager.shared.userAgent != agent {
                     DownloadManager.shared.userAgent = agent
                 }
                 guard let model, let text = body["url"] as? String, let url = URL(string: text),
@@ -85,6 +89,11 @@ enum PageMedia {
         }
     }
 
+    /// Printable ASCII and not too long, as real ones are.
+    static func isPlausibleUserAgent(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= 512 && text.unicodeScalars.allSatisfy { (0x20...0x7E).contains($0.value) }
+    }
+
     static let script = """
     (function () {
       'use strict';
@@ -92,6 +101,8 @@ enum PageMedia {
       if (!handler) return;
       var seen = new Set();
       var pattern = /\\.(m3u8|mpd|mp4|m4v|mov|webm|mkv|mp3|m4a|ogg|oga|opus|flac|wav)(?:[?#]|$)/i;
+      // Read before the page's own scripts run, so it's the browser's own.
+      var agent = navigator.userAgent;
       var sentAgent = false;
       function report(address) {
         if (!address || typeof address !== 'string') return;
@@ -104,7 +115,7 @@ enum PageMedia {
         if (seen.has(absolute)) return;
         seen.add(absolute);
         var message = { url: absolute, title: document.title || '' };
-        if (!sentAgent) { message.ua = navigator.userAgent; sentAgent = true; }
+        if (!sentAgent) { message.ua = agent; sentAgent = true; }
         try { handler.postMessage(message); } catch (e) {}
       }
       function element(target) {
@@ -216,15 +227,13 @@ struct StreamInfo: Equatable {
     var isProtected = false
 
     /// Reads the playlist (and the first quality's, for live and length).
-    static func load(_ url: URL, headers: [String: String]) async throws -> StreamInfo {
+    static func load(_ url: URL, headers: RequestHeaders) async throws -> StreamInfo {
         let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration() }
         guard let configuration = made else { throw URLError(.notConnectedToInternet) }
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: RedirectGuard(headers: headers), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         func text(_ address: URL) async throws -> String {
-            var request = URLRequest(url: address)
-            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await session.data(for: headers.request(address))
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw HTTPError(status: http.statusCode)
             }

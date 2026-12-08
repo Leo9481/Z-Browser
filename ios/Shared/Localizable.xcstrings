@@ -26072,6 +26072,52 @@
         }
       }
     },
+    "Part of this stream was far too large to be a piece of video, so the download stopped.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Teil dieses Streams war viel zu groß für ein Videostück, daher wurde der Download beendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte de esta transmisión era demasiado grande para ser un fragmento de vídeo, así que la descarga se detuvo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie de ce flux était bien trop grande pour être un morceau de vidéo, le téléchargement s’est donc arrêté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte di questo stream era troppo grande per essere un pezzo di video, quindi il download si è fermato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma parte desta transmissão era grande demais para ser um trecho de vídeo, então o download parou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часть этого потока оказалась слишком большой для фрагмента видео, поэтому загрузка остановлена."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此视频流的某一部分大得不像视频片段，因此下载已停止。"
+          }
+        }
+      }
+    },
     "Passkey saved for %@": {
       "localizations": {
         "de": {
