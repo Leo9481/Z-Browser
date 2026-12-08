@@ -83,7 +83,13 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         center.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(willTerminate), name: UIApplication.willTerminateNotification, object: nil)
-        schedule()
+        center.addObserver(self, selector: #selector(vpnRouteChanged), name: BrowserVPN.routeDidChange, object: nil)
+        // After the first screen: what was running carries on, but not while
+        // the app is still putting its first page up.
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            self?.schedule()
+        }
     }
 
     // MARK: - Adding
@@ -285,6 +291,19 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     }
 
     private func index(_ id: UUID) -> Int? { items.firstIndex { $0.id == id } }
+
+    /// The browser VPN came on, went off or moved to another server. A
+    /// download's connections keep the route they started with, so each
+    /// running one starts again on the new route, picking up where it was;
+    /// while the tunnel comes up they wait, so none carries on outside it.
+    @objc private func vpnRouteChanged() {
+        for item in items where item.state == .running {
+            stopWork(item.id)
+            speeds[item.id] = nil
+            if let index = index(item.id) { items[index].state = .queued }
+        }
+        schedule()
+    }
 
     // MARK: - Running
 

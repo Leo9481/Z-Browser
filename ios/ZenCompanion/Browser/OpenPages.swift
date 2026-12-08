@@ -868,6 +868,18 @@ final class OpenPagesStore: MiniBrowserPageHost {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.trimLivePages(limit: 1) }
         })
+        observers.append(center.addObserver(
+            forName: BrowserVPN.routeDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // Once connected (or off): pages already open take the new
+                // WebRTC block and time zone.
+                guard BrowserVPN.shared.isRouteSettled, let self else { return }
+                for page in self.allPages { page.model.vpnRouteChanged() }
+            }
+        })
     }
 
     /// The app may not come back, so what would stay on close is saved now.

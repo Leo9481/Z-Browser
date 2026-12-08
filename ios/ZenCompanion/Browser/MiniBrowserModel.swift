@@ -1435,6 +1435,15 @@ final class MiniBrowserModel {
         reloadForBlocking()
     }
 
+    /// The browser VPN connected or went off. A page whose privacy script
+    /// no longer matches (the WebRTC block, the time zone) reloads with the
+    /// new one, so it doesn't carry on with the old route's. Pages asleep
+    /// pick it up when they wake.
+    func vpnRouteChanged() {
+        guard webView != nil, let appliedShield, appliedShield != FingerprintShield.Settings.current else { return }
+        reloadForBlocking()
+    }
+
     private func reloadForBlocking() {
         userScriptPageURL = currentURL
         applyBlocking(host: currentURL?.host)

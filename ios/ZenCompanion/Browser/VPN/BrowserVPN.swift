@@ -472,13 +472,23 @@ final class BrowserVPN {
         [WKWebsiteDataStore.default()] + PrivateBrowsing.liveStores
     }
 
+    /// Posted when the way out changes: the VPN coming on (and, while it
+    /// connects, nothing leaving), connected, moved to another server, or
+    /// off. Downloads and open pages move to the new route.
+    static let routeDidChange = Notification.Name("BrowserVPN.routeDidChange")
+
+    /// Connected, or off: not in between, while nothing may leave.
+    var isRouteSettled: Bool { !isEnabled || port != nil }
+
     private func applyProxy(port: Int?) {
         let configuration = proxyConfiguration(port: port)
         for store in stores { store.proxyConfigurations = [configuration] }
+        NotificationCenter.default.post(name: Self.routeDidChange, object: self)
     }
 
     private func removeProxy() {
         for store in stores { store.proxyConfigurations = [] }
+        NotificationCenter.default.post(name: Self.routeDidChange, object: self)
     }
 
     /// The tunnel's proxy; port 9 (discard, nothing listens) while there's no tunnel.
