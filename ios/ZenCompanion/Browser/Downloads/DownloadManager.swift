@@ -675,12 +675,16 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         return progress
     }
 
+    /// One queue, so the list is written in the order it changed: an older
+    /// list can't land after a newer one.
+    private static let saveQueue = DispatchQueue(label: "downloads.list", qos: .utility)
+
     private func save(force: Bool) {
         lastSave = Date()
         let kept = items.filter { !$0.isPrivate }
         let root = Self.root
         let file = Self.listFile
-        Task.detached(priority: .utility) {
+        Self.saveQueue.async {
             try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             if let data = try? JSONEncoder().encode(kept) { try? data.write(to: file, options: .atomic) }
         }
