@@ -197,6 +197,20 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
     }
 
+    /// A backup can't bring back a Z-Browser code, nor the passwords' key.
+    func testTheCodeAndTheFingerprintKeyStayOnThisIPhone() {
+        XCTAssertFalse(BackupSecrets.isSweptAlong(ZBrowserCode.Keychain.service))
+        XCTAssertFalse(BackupSecrets.isSweptAlong(LoginStore.fingerprintService))
+    }
+
+    /// Nor take a lock off: the locks' settings aren't in a backup.
+    func testTheLocksStayAsSetOnThisIPhone() {
+        for key in ["zbrowserCode.faceID", "zbrowserCode.attempts", "privateTabs.lock", "contactInfo.locked", "logins.hybridAuth"] {
+            XCTAssertFalse(BrowserBackup.belongs(key, true), key)
+        }
+        XCTAssertTrue(BrowserBackup.belongs("privateTabs.keep", true))
+    }
+
     func testAnOlderVaultWithoutCredentialsStillOpens() throws {
         let old = Data(#"{"settings":{},"sharedSettings":{},"keychain":[],"cookies":[],"privateTabs":[]}"#.utf8)
         let vault = try JSONDecoder.backup.decode(BackupVault.self, from: old)

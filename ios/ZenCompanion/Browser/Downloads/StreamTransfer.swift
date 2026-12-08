@@ -269,7 +269,7 @@ final class StreamTransfer: @unchecked Sendable {
         var iv = segment.key.iv ?? Data(count: 16)
         if segment.key.iv == nil {
             // No IV given: the piece's sequence number, big-endian.
-            var sequence = UInt64(segment.sequence).bigEndian
+            var sequence = UInt64(clamping: segment.sequence).bigEndian
             iv.replaceSubrange(8..<16, with: Data(bytes: &sequence, count: 8))
         }
         guard iv.count == 16 else { throw Failure.protected }

@@ -116,6 +116,8 @@ final class BrowserVPN {
     /// The session `iconSession()` hands out, for the port it was made for
     /// (nil: no tunnel, straight out). One is kept, not one per request.
     private var iconSessionCache: (port: Int?, session: URLSession)?
+    /// The same for `suggestionSession()`.
+    private var suggestionSessionCache: (port: Int?, session: URLSession)?
     /// The server in use, so a failover starts with the one after it.
     private var currentIndex = 0
 
@@ -455,6 +457,38 @@ final class BrowserVPN {
         }
         let session = URLSession(configuration: configuration)
         iconSessionCache = (wanted, session)
+        return session
+    }
+
+    /// A session for search suggestions, which carry what's typed in the
+    /// address bar: through the tunnel while the VPN is on, nil while it is
+    /// on but not connected (no suggestions then, rather than the typing
+    /// going out without the VPN). No cookies, no cache, a short wait.
+    func suggestionSession() -> URLSession? {
+        if isEnabled, port == nil { return nil }
+        let wanted = isEnabled ? port : nil
+        if let cached = suggestionSessionCache, cached.port == wanted { return cached.session }
+        suggestionSessionCache?.session.finishTasksAndInvalidate()
+        suggestionSessionCache = nil
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 4
+        configuration.timeoutIntervalForResource = 4
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        if isEnabled, let port {
+            configuration.connectionProxyDictionary = [
+                kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
+                kCFStreamPropertySOCKSProxyPort as String: port,
+                kCFStreamPropertySOCKSVersion as String: kCFStreamSocketSOCKSVersion5 as String,
+                kCFStreamPropertySOCKSUser as String: proxyUser,
+                kCFStreamPropertySOCKSPassword as String: proxyPass,
+            ]
+        }
+        let session = URLSession(configuration: configuration)
+        suggestionSessionCache = (wanted, session)
         return session
     }
 

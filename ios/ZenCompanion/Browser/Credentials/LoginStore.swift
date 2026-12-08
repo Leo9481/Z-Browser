@@ -158,20 +158,44 @@ final class LoginStore {
 
     // MARK: Telling passwords apart without reading them
 
-    /// A random key on this iPhone only, for `fingerprint`.
-    private static let fingerprintKey: SymmetricKey? = {
-        let service = "io.github.leo9481.zenbrowser.logins"
-        let account = "fingerprint-key"
-        if let data = CredentialKeychain.get(service: service, account: account), data.count == 32 {
-            return SymmetricKey(data: data)
-        }
-        let key = SymmetricKey(size: .bits256)
-        let data = key.withUnsafeBytes { Data($0) }
-        guard CredentialKeychain.set(data, service: service, account: account, accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) else {
+    /// Where `fingerprintKey` is kept; never in a backup.
+    nonisolated static let fingerprintService = "io.github.leo9481.zenbrowser.logins"
+    private static let fingerprintAccount = "fingerprint-key"
+    private static var loadedFingerprintKey: SymmetricKey?
+
+    /// A random key on this iPhone only, for `fingerprint`. Made only when
+    /// there's surely none yet: a read that fails for another reason (the
+    /// Keychain still locked after a restart) gives nil for now and is
+    /// tried again later, never a new key over the one in use, which would
+    /// make every saved password look changed.
+    private static var fingerprintKey: SymmetricKey? {
+        if let loadedFingerprintKey { return loadedFingerprintKey }
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: fingerprintService,
+            kSecAttrAccount as String: fingerprintAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: CFTypeRef?
+        switch SecItemCopyMatching(query as CFDictionary, &result) {
+        case errSecSuccess:
+            guard let data = result as? Data, data.count == 32 else { return nil }
+            loadedFingerprintKey = SymmetricKey(data: data)
+        case errSecItemNotFound:
+            let key = SymmetricKey(size: .bits256)
+            query.removeValue(forKey: kSecReturnData as String)
+            query.removeValue(forKey: kSecMatchLimit as String)
+            query[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            // Added, never updated: one already there is kept.
+            guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { return nil }
+            loadedFingerprintKey = key
+        default:
             return nil
         }
-        return key
-    }()
+        return loadedFingerprintKey
+    }
 
     /// A keyed hash of a password, kept beside it unlocked, so a sign-in can
     /// be checked against the saved one (save, update or nothing to do)

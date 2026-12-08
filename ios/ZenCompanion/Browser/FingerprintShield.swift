@@ -99,6 +99,25 @@ enum FingerprintShield {
       var construct = Reflect.construct;
       var getDescriptor = Object.getOwnPropertyDescriptor;
       var defineProperty = Object.defineProperty;
+      var objectCreate = Object.create;
+      var weakMapGet = WeakMap.prototype.get, weakMapSet = WeakMap.prototype.set;
+      var weakSetHas = WeakSet.prototype.has, weakSetAdd = WeakSet.prototype.add;
+      var mapGet = Map.prototype.get, mapSet = Map.prototype.set;
+      var arraySlice = Array.prototype.slice, arrayConcat = Array.prototype.concat;
+      var M = {
+        imul: Math.imul, floor: Math.floor, round: Math.round,
+        min: Math.min, abs: Math.abs, trunc: Math.trunc
+      };
+      // The built-ins above are only ever called through `apply`, never as
+      // methods: a page that swaps WeakMap.prototype.get or Array's
+      // forEach later can't see inside the shield or skip a step of it.
+      function each(list, fn) { for (var i = 0; i < list.length; i++) fn(list[i], i); }
+      function wmGet(map, key) { return apply(weakMapGet, map, [key]); }
+      function wmSet(map, key, value) { apply(weakMapSet, map, [key, value]); }
+      function wsHas(set, value) { return apply(weakSetHas, set, [value]); }
+      function wsAdd(set, value) { apply(weakSetAdd, set, [value]); }
+      function mGet(map, key) { return apply(mapGet, map, [key]); }
+      function mSet(map, key, value) { apply(mapSet, map, [key, value]); }
       var shielded = new WeakSet();
       var disguised = new WeakMap();
       // Getters added where the browser has none: the text a built-in
@@ -115,15 +134,15 @@ enum FingerprintShield {
         var h = (2166136261 ^ KEY) >>> 0;
         for (var i = 0; i < text.length; i++) {
           h ^= text.charCodeAt(i);
-          h = Math.imul(h, 16777619) >>> 0;
+          h = M.imul(h, 16777619) >>> 0;
         }
         return h;
       }
 
       function mix(seed, n) {
-        var t = (seed + Math.imul(n | 0, 0x9E3779B1)) >>> 0;
-        t = Math.imul(t ^ (t >>> 16), 0x85EBCA6B) >>> 0;
-        t = Math.imul(t ^ (t >>> 13), 0xC2B2AE35) >>> 0;
+        var t = (seed + M.imul(n | 0, 0x9E3779B1)) >>> 0;
+        t = M.imul(t ^ (t >>> 16), 0x85EBCA6B) >>> 0;
+        t = M.imul(t ^ (t >>> 13), 0xC2B2AE35) >>> 0;
         return (t ^ (t >>> 16)) >>> 0;
       }
 
@@ -142,7 +161,7 @@ enum FingerprintShield {
       function disguise(fake, original) {
         try { defineProperty(fake, 'name', { value: original.name, configurable: true }); } catch (e) {}
         try { defineProperty(fake, 'length', { value: original.length, configurable: true }); } catch (e) {}
-        disguised.set(fake, original);
+        wmSet(disguised, fake, original);
         return fake;
       }
 
@@ -173,15 +192,15 @@ enum FingerprintShield {
       }
 
       function install(w, seed) {
-        if (shielded.has(w)) return;
-        shielded.add(w);
+        if (wsHas(shielded, w)) return;
+        wsAdd(shielded, w);
 
         var nativeToString = w.Function && w.Function.prototype.toString;
         patch(w.Function && w.Function.prototype, 'toString', function (original) {
           return function (self, args) {
-            var text = nativeText.get(self);
+            var text = wmGet(nativeText, self);
             if (text !== undefined) return text;
-            return apply(original, disguised.get(self) || self, args);
+            return apply(original, wmGet(disguised, self) || self, args);
           };
         });
 
@@ -195,10 +214,10 @@ enum FingerprintShield {
           // A built-in getter's text, to shape the ones added below like it.
           var shape = 'function hardwareConcurrency() {\n    [native code]\n}';
           try {
-            var sample = disguised.get(getDescriptor(navProto, 'hardwareConcurrency').get);
+            var sample = wmGet(disguised, getDescriptor(navProto, 'hardwareConcurrency').get);
             if (sample && nativeToString) shape = apply(nativeToString, sample, []);
           } catch (e) {}
-          [['doNotTrack', '1'], ['globalPrivacyControl', true]].forEach(function (pair) {
+          each([['doNotTrack', '1'], ['globalPrivacyControl', true]], function (pair) {
             if (!navProto) return;
             var name = pair[0], value = pair[1];
             if (getDescriptor(navProto, name)) {
@@ -207,7 +226,7 @@ enum FingerprintShield {
             }
             var getter = getDescriptor({ get value() { return value; } }, 'value').get;
             try { defineProperty(getter, 'name', { value: 'get ' + name, configurable: true }); } catch (e) {}
-            nativeText.set(getter, shape.replace(/function [^(]*\(/, 'function ' + name + '('));
+            wmSet(nativeText, getter, shape.replace(/function [^(]*\(/, 'function ' + name + '('));
             defineProperty(navProto, name, { get: getter, enumerable: true, configurable: true });
           });
         }
@@ -253,7 +272,7 @@ enum FingerprintShield {
           return copy;
         }
 
-        [w.CanvasRenderingContext2D, w.OffscreenCanvasRenderingContext2D].forEach(function (Context) {
+        each([w.CanvasRenderingContext2D, w.OffscreenCanvasRenderingContext2D], function (Context) {
           patch(Context && Context.prototype, 'getImageData', function (original) {
             return function (self, args) {
               var image = apply(original, self, args);
@@ -268,7 +287,7 @@ enum FingerprintShield {
         });
 
         var canvasProto = w.HTMLCanvasElement && w.HTMLCanvasElement.prototype;
-        ['toDataURL', 'toBlob'].forEach(function (name) {
+        each(['toDataURL', 'toBlob'], function (name) {
           patch(canvasProto, name, function (original) {
             return function (self, args) {
               var copy = null;
@@ -281,7 +300,7 @@ enum FingerprintShield {
 
         // MARK: WebGL
 
-        [w.WebGLRenderingContext, w.WebGL2RenderingContext].forEach(function (Context) {
+        each([w.WebGLRenderingContext, w.WebGL2RenderingContext], function (Context) {
           var proto = Context && Context.prototype;
           if (!proto) return;
           patch(proto, 'getExtension', function (original) {
@@ -296,7 +315,7 @@ enum FingerprintShield {
               if (!list) return list;
               var kept = [];
               for (var i = 0; i < list.length; i++) {
-                if (list[i] !== 'WEBGL_debug_renderer_info') kept.push(list[i]);
+                if (list[i] !== 'WEBGL_debug_renderer_info') kept[kept.length] = list[i];
               }
               return kept;
             };
@@ -331,8 +350,8 @@ enum FingerprintShield {
         var getChannelData = bufferProto && bufferProto.getChannelData;
 
         function noiseSamples(data) {
-          if (!data || noisedSamples.has(data) || data.length > MAX_SAMPLES) return;
-          noisedSamples.add(data);
+          if (!data || wsHas(noisedSamples, data) || data.length > MAX_SAMPLES) return;
+          wsAdd(noisedSamples, data);
           for (var i = 0; i < data.length; i++) {
             // At most a millionth: about -120 dB, far below hearing.
             data[i] += ((mix(seed, i) & 0xFFFF) / 0xFFFF - 0.5) * 2e-6;
@@ -358,27 +377,29 @@ enum FingerprintShield {
 
         if (BLOCK_RTC) {
           var quiet = function (config) {
-            var copy = {};
+            // No prototype: a setter a page put on Object.prototype can't
+            // catch what's set here, nor a getter add servers.
+            var copy = objectCreate(null);
             if (config && typeof config === 'object') {
               for (var key in config) copy[key] = config[key];
             }
-            // No servers, relay only: no addresses are gathered, so no
-            // packets leave and the page learns no address.
-            copy.iceServers = [];
+            // No servers (left out, not an array a page's iterator could
+            // fill), relay only: no addresses are gathered, so no packets
+            // leave and the page learns no address.
+            delete copy.iceServers;
             copy.iceTransportPolicy = 'relay';
             return copy;
           };
           var wrapped = new Map();
-          ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (name) {
+          each(['RTCPeerConnection', 'webkitRTCPeerConnection'], function (name) {
             var Native = w[name];
             if (typeof Native !== 'function') return;
-            var Wrapper = wrapped.get(Native);
+            var Wrapper = mGet(wrapped, Native);
             if (!Wrapper) {
               Wrapper = function RTCPeerConnection(config) {
                 if (!new.target) throw new TypeError("Constructor requires 'new'");
-                var args = Array.prototype.slice.call(arguments);
-                args[0] = quiet(config);
-                return construct(Native, args, new.target);
+                // Only the configuration: WebKit takes nothing else.
+                return construct(Native, [quiet(config)], new.target);
               };
               Wrapper.prototype = Native.prototype;
               if (typeof Native.generateCertificate === 'function') {
@@ -392,7 +413,7 @@ enum FingerprintShield {
               try {
                 defineProperty(Native.prototype, 'constructor', { value: Wrapper, writable: true, configurable: true });
               } catch (e) {}
-              wrapped.set(Native, Wrapper);
+              mSet(wrapped, Native, Wrapper);
             }
             defineProperty(w, name, { value: Wrapper, writable: true, configurable: true, enumerable: false });
           });
@@ -440,8 +461,8 @@ enum FingerprintShield {
           // so one answer serves a whole quarter hour.
           function offsetAt(t) {
             if (t !== t) return 0;
-            var key = Math.floor(t / 900000);
-            var known = offsets.get(key);
+            var key = M.floor(t / 900000);
+            var known = mGet(offsets, key);
             if (known !== undefined) return known;
             var list = apply(formatToParts, parts, [t]);
             var f = {};
@@ -454,9 +475,9 @@ enum FingerprintShield {
             apply(setUTCFullYear, stamp, [year, f.month - 1, +f.day]);
             wall = apply(getTime, stamp, []);
             var second = t - (((t % 1000) + 1000) % 1000);
-            var offset = Math.round((wall - second) / 60000);
+            var offset = M.round((wall - second) / 60000);
             if (offsets.size > 4000) offsets.clear();
-            offsets.set(key, offset);
+            mSet(offsets, key, offset);
             return offset;
           }
 
@@ -471,7 +492,7 @@ enum FingerprintShield {
             if (before === after) return early;
             var late = wall - after * 60000;
             var earlyFits = offsetAt(early) === before, lateFits = offsetAt(late) === after;
-            if (earlyFits && lateFits) return Math.min(early, late);
+            if (earlyFits && lateFits) return M.min(early, late);
             if (lateFits && !earlyFits) return late;
             return early;
           }
@@ -488,8 +509,8 @@ enum FingerprintShield {
             };
           }
 
-          [['getFullYear', 'year'], ['getMonth', 'month'], ['getDate', 'date'], ['getDay', 'day'],
-           ['getHours', 'hours'], ['getMinutes', 'minutes'], ['getSeconds', 'seconds']].forEach(function (pair) {
+          each([['getFullYear', 'year'], ['getMonth', 'month'], ['getDate', 'date'], ['getDay', 'day'],
+           ['getHours', 'hours'], ['getMinutes', 'minutes'], ['getSeconds', 'seconds']], function (pair) {
             var read = field(pair[1]);
             patch(dateProto, pair[0], function () { return function (self) { return read(self); }; });
           });
@@ -503,9 +524,9 @@ enum FingerprintShield {
             };
           });
 
-          [['setFullYear', 'setUTCFullYear'], ['setMonth', 'setUTCMonth'], ['setDate', 'setUTCDate'],
+          each([['setFullYear', 'setUTCFullYear'], ['setMonth', 'setUTCMonth'], ['setDate', 'setUTCDate'],
            ['setHours', 'setUTCHours'], ['setMinutes', 'setUTCMinutes'], ['setSeconds', 'setUTCSeconds'],
-           ['setMilliseconds', 'setUTCMilliseconds']].forEach(function (pair) {
+           ['setMilliseconds', 'setUTCMilliseconds']], function (pair) {
             var setUTC = dateProto[pair[1]];
             patch(dateProto, pair[0], function () {
               return function (self, args) {
@@ -535,13 +556,13 @@ enum FingerprintShield {
           var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
           function two(n) { return (n < 10 ? '0' : '') + n; }
           function zoneName(t) {
-            var key = Math.floor(t / 900000);
-            var known = zoneNames.get(key);
+            var key = M.floor(t / 900000);
+            var known = mGet(zoneNames, key);
             if (known) return known;
             var list = apply(formatToParts, names, [t]), name = '';
             for (var i = 0; i < list.length; i++) if (list[i].type === 'timeZoneName') name = list[i].value;
             if (zoneNames.size > 4000) zoneNames.clear();
-            zoneNames.set(key, name);
+            mSet(zoneNames, key, name);
             return name;
           }
           function datePart(wall) {
@@ -551,9 +572,9 @@ enum FingerprintShield {
               two(apply(utcGetters.date, wall, [])) + ' ' + shown;
           }
           function timePart(t, wall) {
-            var offset = offsetAt(t), sign = offset < 0 ? '-' : '+', size = Math.abs(offset);
+            var offset = offsetAt(t), sign = offset < 0 ? '-' : '+', size = M.abs(offset);
             return two(apply(utcGetters.hours, wall, [])) + ':' + two(apply(utcGetters.minutes, wall, [])) + ':' +
-              two(apply(utcGetters.seconds, wall, [])) + ' GMT' + sign + two(Math.floor(size / 60)) + two(size % 60) +
+              two(apply(utcGetters.seconds, wall, [])) + ' GMT' + sign + two(M.floor(size / 60)) + two(size % 60) +
               ' (' + zoneName(t) + ')';
           }
           function text(self, which) {
@@ -571,11 +592,11 @@ enum FingerprintShield {
           function withZone(options) {
             if (options === undefined || options === null) return { timeZone: TIME_ZONE };
             if (options.timeZone !== undefined) return options;
-            var copy = Object.create(options);
-            copy.timeZone = TIME_ZONE;
+            var copy = objectCreate(options);
+            defineProperty(copy, 'timeZone', { value: TIME_ZONE, writable: true, enumerable: true, configurable: true });
             return copy;
           }
-          ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'].forEach(function (name) {
+          each(['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'], function (name) {
             patch(dateProto, name, function (original) {
               return function (self, args) { return apply(original, self, [args[0], withZone(args[1])]); };
             });
@@ -611,13 +632,13 @@ enum FingerprintShield {
             }
             var fields = [2000, 0, 1, 0, 0, 0, 0];
             for (var i = 0; i < count && i < 7; i++) fields[i] = +arguments[i];
-            if (fields[0] === Math.trunc(fields[0]) && fields[0] >= 0 && fields[0] <= 99) fields[0] += 1900;
-            var wall = new NativeDate(apply(nativeUTC, NativeDate, [2000].concat(fields.slice(1))));
+            if (fields[0] === M.trunc(fields[0]) && fields[0] >= 0 && fields[0] <= 99) fields[0] += 1900;
+            var wall = new NativeDate(apply(nativeUTC, NativeDate, apply(arrayConcat, [2000], [apply(arraySlice, fields, [1])])));
             apply(setUTCFullYear, wall, [fields[0], fields[1], fields[2]]);
             return construct(NativeDate, [toInstant(apply(getTime, wall, []))], new.target);
           };
           Clock.prototype = dateProto;
-          ['UTC', 'now'].forEach(function (name) {
+          each(['UTC', 'now'], function (name) {
             defineProperty(Clock, name, getDescriptor(NativeDate, name));
           });
           defineProperty(Clock, 'parse', {
@@ -632,7 +653,7 @@ enum FingerprintShield {
           var now = w.Temporal && w.Temporal.Now;
           if (now) {
             patch(now, 'timeZoneId', function () { return function () { return TIME_ZONE; }; });
-            ['zonedDateTimeISO', 'plainDateTimeISO', 'plainDateISO', 'plainTimeISO'].forEach(function (name) {
+            each(['zonedDateTimeISO', 'plainDateTimeISO', 'plainDateISO', 'plainTimeISO'], function (name) {
               patch(now, name, function (original) {
                 return function (self, args) { return apply(original, self, [args[0] === undefined ? TIME_ZONE : args[0]]); };
               });
@@ -645,13 +666,13 @@ enum FingerprintShield {
         // A same-site blank frame has no script of its own yet: shield it
         // the first time the page reaches into it.
         var frameProto = w.HTMLIFrameElement && w.HTMLIFrameElement.prototype;
-        ['contentWindow', 'contentDocument'].forEach(function (name) {
+        each(['contentWindow', 'contentDocument'], function (name) {
           patchGetter(frameProto, name, function (original) {
             return function (self) {
               var value = apply(original, self, []);
               try {
                 var child = name === 'contentWindow' ? value : value && value.defaultView;
-                if (child && !shielded.has(child)) {
+                if (child && !wsHas(shielded, child)) {
                   void child.location.href; // throws for another site's frame
                   install(child, seed);
                 }

@@ -187,7 +187,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         // Videos and streams the page loads, for the menu's media sheet.
         configuration.userContentController.add(
             PageMedia.Handler(model: model),
-            contentWorld: .page,
+            contentWorld: .defaultClient,
             name: PageMedia.handlerName
         )
         PageMedia.addScript(to: configuration.userContentController)

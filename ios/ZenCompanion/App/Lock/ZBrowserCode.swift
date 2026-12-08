@@ -21,7 +21,8 @@ final class ZBrowserCode {
     /// Digits in a code.
     nonisolated static let length = 6
 
-    private enum Keychain {
+    /// Never in a backup (`BackupSecrets.isSweptAlong`).
+    enum Keychain {
         static let service = "io.github.leo9481.zenbrowser.code"
         static let hash = "hash"
         static let attempts = "attempts"

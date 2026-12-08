@@ -106,7 +106,7 @@ struct ZBrowserCodeSettingsPage: View {
         working = true
         defer { working = false }
         message = nil
-        guard await ZBrowserCodePrompt.ask(reason: String(localized: "Turn off the Z-Browser code")) else { return }
+        guard await ZBrowserCodePrompt.ask(reason: String(localized: "Turn off the Z-Browser code"), faceID: false) else { return }
         code.remove()
         message = String(localized: "The Z-Browser code is off. The locks ask for Face ID or the iPhone\u{2019}s passcode again.")
     }
@@ -118,7 +118,7 @@ struct ZBrowserCodeSettingsPage: View {
         if on {
             working = true
             defer { working = false }
-            guard await ZBrowserCodePrompt.ask(reason: String(localized: "Use Face ID with the code")) else { return }
+            guard await ZBrowserCodePrompt.ask(reason: String(localized: "Use Face ID with the code"), faceID: false) else { return }
         }
         code.usesFaceID = on
     }
@@ -128,7 +128,7 @@ struct ZBrowserCodeSettingsPage: View {
         working = true
         defer { working = false }
         message = nil
-        guard await ZBrowserCodePrompt.ask(reason: String(localized: "Enter your current Z-Browser code")),
+        guard await ZBrowserCodePrompt.ask(reason: String(localized: "Enter your current Z-Browser code"), faceID: false),
               let new = await ZBrowserCodePrompt.create() else { return }
         message = await code.set(new)
             ? String(localized: "The code was changed.")

@@ -138,7 +138,21 @@ struct AutofillSettingsPage: View {
                         systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
                         scheme: scheme,
                         subtitle: "Also to see the usernames",
-                        isOn: $settings.usernameAuth
+                        isOn: Binding(
+                            get: { settings.usernameAuth },
+                            set: { on in
+                                if on {
+                                    settings.usernameAuth = true
+                                } else {
+                                    // Only the owner takes the lock off.
+                                    Task {
+                                        if await DeviceOwner.confirm(String(localized: "Remove the lock before filling")) {
+                                            settings.usernameAuth = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     )
                 }
                 SettingsHairline(scheme: scheme)

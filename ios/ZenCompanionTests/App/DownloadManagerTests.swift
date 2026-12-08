@@ -254,6 +254,38 @@ final class DownloadManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testRefererLeavesOutSignInAndFragment() {
+        let headers = RequestHeaders(page: URL(string: "https://me:secret@www.example.com/watch?v=1#t=30")!)
+        XCTAssertEqual(headers.fields(for: URL(string: "https://www.example.com/a.ts")!)["Referer"], "https://www.example.com/watch?v=1")
+    }
+
+    @MainActor
+    func testStrictCookiesStayOffOtherSites() throws {
+        func cookie(_ name: String, _ policy: HTTPCookieStringPolicy?) throws -> HTTPCookie {
+            var properties: [HTTPCookiePropertyKey: Any] = [.name: name, .value: "1", .domain: ".victim.com", .path: "/"]
+            if let policy { properties[.sameSitePolicy] = policy.rawValue }
+            return try XCTUnwrap(HTTPCookie(properties: properties))
+        }
+        let jar = [try cookie("strict", .sameSiteStrict), try cookie("lax", .sameSiteLax), try cookie("none", nil)]
+        let url = URL(string: "https://www.victim.com/action.m3u8")!
+        let fromOther = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar).fields(for: url)["Cookie"] ?? ""
+        XCTAssertFalse(fromOther.contains("strict="))
+        XCTAssertTrue(fromOther.contains("lax="))
+        let fromOwn = RequestHeaders(page: URL(string: "https://victim.com/")!, cookies: jar).fields(for: url)["Cookie"] ?? ""
+        XCTAssertTrue(fromOwn.contains("strict="))
+    }
+
+    func testOddSequenceNumbersDontStopTheApp() throws {
+        for number in ["-5", "9223372036854775807"] {
+            let text = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:\(number)\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts\n#EXT-X-ENDLIST"
+            guard case let .media(media) = try XCTUnwrap(HLSPlaylist.parse(text, base: base)) else {
+                return XCTFail("Expected a media playlist")
+            }
+            XCTAssertTrue(media.segments.allSatisfy { $0.sequence >= 0 }, number)
+        }
+    }
+
+    @MainActor
     func testRedirectsGetTheirOwnHeaders() throws {
         let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: ".example.com", .path: "/"]))
         let headers = RequestHeaders(page: URL(string: "https://www.example.com/")!, cookies: [session])

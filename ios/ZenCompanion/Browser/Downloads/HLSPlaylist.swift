@@ -166,7 +166,9 @@ enum HLSPlaylist {
             if line.hasPrefix("#EXT-X-TARGETDURATION:") {
                 media.targetDuration = Double(line.dropFirst("#EXT-X-TARGETDURATION:".count)) ?? 6
             } else if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
-                sequence = Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0
+                // Never below 0 (it becomes an unsigned number later), and
+                // far from the top, so counting on from it can't overflow.
+                sequence = min(max(0, Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0), Int(Int32.max))
             } else if line.hasPrefix("#EXT-X-ENDLIST") {
                 media.isLive = false
             } else if line.hasPrefix("#EXT-X-PLAYLIST-TYPE:VOD") {

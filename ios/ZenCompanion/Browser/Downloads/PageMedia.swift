@@ -33,7 +33,9 @@ enum PageMedia {
             source: script,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false,
-            in: .page
+            // Apart from the page's own scripts: a page can neither see the
+            // finder nor post to it, so it can't list addresses of its own.
+            in: .defaultClient
         ))
     }
 
@@ -68,13 +70,6 @@ enum PageMedia {
             guard let body = message.body as? [String: Any] else { return }
             let isMain = message.frameInfo.isMainFrame
             MainActor.assumeIsolated {
-                // Only the page itself says which browser this is: a frame
-                // from another site could otherwise give every download a
-                // name of its own choosing, to tell them apart.
-                if isMain, let agent = body["ua"] as? String, PageMedia.isPlausibleUserAgent(agent),
-                   DownloadManager.shared.userAgent != agent {
-                    DownloadManager.shared.userAgent = agent
-                }
                 guard let model, let text = body["url"] as? String, let url = URL(string: text),
                       let kind = PageMedia.kind(of: url) else { return }
                 guard !model.pageMedia.contains(where: { $0.url == url }), model.pageMedia.count < PageMedia.limit else { return }
@@ -101,9 +96,6 @@ enum PageMedia {
       if (!handler) return;
       var seen = new Set();
       var pattern = /\\.(m3u8|mpd|mp4|m4v|mov|webm|mkv|mp3|m4a|ogg|oga|opus|flac|wav)(?:[?#]|$)/i;
-      // Read before the page's own scripts run, so it's the browser's own.
-      var agent = navigator.userAgent;
-      var sentAgent = false;
       function report(address) {
         if (!address || typeof address !== 'string') return;
         if (address.indexOf('blob:') === 0 || address.indexOf('data:') === 0) return;
@@ -114,9 +106,7 @@ enum PageMedia {
         if (!pattern.test(path)) return;
         if (seen.has(absolute)) return;
         seen.add(absolute);
-        var message = { url: absolute, title: document.title || '' };
-        if (!sentAgent) { message.ua = agent; sentAgent = true; }
-        try { handler.postMessage(message); } catch (e) {}
+        try { handler.postMessage({ url: absolute, title: document.title || '' }); } catch (e) {}
       }
       function element(target) {
         if (!target || !target.tagName) return;
@@ -183,7 +173,9 @@ enum PageMedia {
           return out;
         })();
         """
-        let raw = (try? await webView.evaluateJavaScript(script)) as? [[Any]] ?? []
+        // Read apart from the page's scripts, which can't change what
+        // links say there.
+        let raw = (try? await webView.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient)) as? [[Any]] ?? []
         var seen = Set<URL>()
         var result: [Link] = []
         for entry in raw {

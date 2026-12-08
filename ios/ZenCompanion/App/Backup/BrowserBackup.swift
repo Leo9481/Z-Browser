@@ -272,6 +272,10 @@ final class BrowserBackup {
             "content_blocking_lists_updated_at", "downloads.foldername", "downloads.lastsavefolder",
             "backup.", "whatsnew", "firstlaunchversion", "didrequestreview", "didarmreviewprompt", "earlier",
             "spaces",
+            // The locks and the Z-Browser code stay as set on this iPhone:
+            // a restored backup (its open part can be edited by anyone who
+            // has the file) must not take a lock off.
+            "zbrowsercode.", "privatetabs.lock", "contactinfo.locked", "logins.hybridauth",
         ]
         if prefixes.contains(where: lower.hasPrefix) { return false }
         if let data = value as? Data, data.count > 256 * 1024 { return false }

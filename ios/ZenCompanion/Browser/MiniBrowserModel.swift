@@ -783,7 +783,12 @@ final class MiniBrowserModel {
         let controller = webView.configuration.userContentController
         controller.removeAllScriptMessageHandlers()
         // The handlers in Z-Browser's own worlds too, so none keeps the page.
-        controller.removeAllScriptMessageHandlers(from: PageSound.world)
+        for world in [
+            PageSound.world, PageTranslationScript.world, BlockedResourceReport.world,
+            AutofillBridge.world, WKContentWorld.defaultClient,
+        ] {
+            controller.removeAllScriptMessageHandlers(from: world)
+        }
         for id in userScriptBridges.ids {
             controller.removeAllScriptMessageHandlers(from: UserScriptInjection.world(for: id))
         }
@@ -2010,7 +2015,8 @@ protocol SearchSuggestionFetching: Sendable {
     func fetch(_ url: URL) async throws -> Data
 }
 
-/// Ephemeral session: suggest requests do not send or store browser cookies.
+/// Ephemeral session: suggest requests do not send or store browser cookies,
+/// and go through the browser VPN while it's on (`suggestionSession`).
 struct LiveSearchSuggestionClient: SearchSuggestionFetching {
     /// A suggest answer is a short list; anything far bigger is not one.
     static let maxBodySize = 64 * 1024
@@ -2019,7 +2025,10 @@ struct LiveSearchSuggestionClient: SearchSuggestionFetching {
         var request = URLRequest(url: url)
         request.timeoutInterval = 4
         request.setValue("application/json, text/javascript, */*", forHTTPHeaderField: "Accept")
-        let (bytes, response) = try await SearchSuggestionSession.shared.bytes(for: request)
+        guard let session = await BrowserVPN.shared.suggestionSession() else {
+            throw URLError(.notConnectedToInternet)
+        }
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
@@ -2039,14 +2048,3 @@ struct LiveSearchSuggestionClient: SearchSuggestionFetching {
     }
 }
 
-private enum SearchSuggestionSession {
-    static let shared: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 4
-        config.timeoutIntervalForResource = 4
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.httpShouldSetCookies = false
-        config.httpCookieAcceptPolicy = .never
-        return URLSession(configuration: config)
-    }()
-}

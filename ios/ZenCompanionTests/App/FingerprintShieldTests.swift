@@ -137,13 +137,49 @@ final class FingerprintShieldTests: XCTestCase {
     func testWebRTCGathersNoAddressesWhenBlocked() {
         let context = context(blocksWebRTC: true)
         context.evaluateScript("new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.example:3478' }], bundlePolicy: 'max-bundle' })")
-        XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 0)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
         XCTAssertEqual(context.evaluateScript("lastConfig.iceTransportPolicy").toString(), "relay")
         XCTAssertEqual(context.evaluateScript("lastConfig.bundlePolicy").toString(), "max-bundle")
         XCTAssertTrue(context.evaluateScript("new RTCPeerConnection() instanceof RTCPeerConnection").toBool())
 
         context.evaluateScript("new RTCPeerConnection().setConfiguration({ iceServers: [{ urls: 'turn:t.example' }] })")
-        XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 0)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
+    }
+
+    /// A page that changes built-ins after the shield went on can't reach
+    /// the real RTCPeerConnection nor slip servers into its settings.
+    func testWebRTCBlockHoldsAgainstChangedBuiltIns() {
+        let context = context(blocksWebRTC: true)
+        XCTAssertTrue(context.evaluateScript("""
+            var seen = null, get = WeakMap.prototype.get;
+            WeakMap.prototype.get = function (key) { seen = this; return get.call(this, key); };
+            String(RTCPeerConnection);
+            WeakMap.prototype.get = get;
+            seen === null
+            """).toBool(), "the shield's own map stays out of reach")
+
+        context.evaluateScript("""
+            Object.defineProperty(Object.prototype, 'iceTransportPolicy', {
+              set: function () {}, get: function () { return 'all'; }, configurable: true
+            });
+            Object.defineProperty(Object.prototype, 'iceServers', {
+              set: function () {}, get: function () { return [{ urls: 'stun:x.example' }]; }, configurable: true
+            });
+            new RTCPeerConnection({});
+            delete Object.prototype.iceTransportPolicy;
+            delete Object.prototype.iceServers;
+            """)
+        XCTAssertEqual(context.evaluateScript("Object.getOwnPropertyDescriptor(lastConfig, 'iceTransportPolicy').value").toString(), "relay")
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
+
+        context.evaluateScript("""
+            Object.defineProperty(Array.prototype, '0', {
+              set: function () {}, get: function () { return { iceServers: [{ urls: 'stun:y.example' }] }; }, configurable: true
+            });
+            new RTCPeerConnection({ iceServers: [{ urls: 'stun:z.example' }] });
+            delete Array.prototype[0];
+            """)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
     }
 
     func testWebRTCUntouchedWhenNotBlocked() {

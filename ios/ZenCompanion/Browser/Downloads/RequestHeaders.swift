@@ -27,9 +27,16 @@ struct RequestHeaders: @unchecked Sendable {
             result["Origin"] = origin
             // Browsers' default (strict-origin-when-cross-origin): the whole
             // address to the same site, only the site to others.
-            result["Referer"] = Self.origin(of: url) == origin ? page.absoluteString : origin + "/"
+            result["Referer"] = Self.origin(of: url) == origin ? Self.referrer(page) : origin + "/"
         }
-        let applying = cookies.filter { DownloadManager.cookie($0, appliesTo: url) }
+        // As for the page's own requests: a SameSite=Strict cookie never
+        // goes to another site's address. (Lax ones would go with a plain
+        // link the page opens, so they're kept.)
+        let crossSite = page.map { BrowsingData.site(of: $0.host) != BrowsingData.site(of: url.host) } ?? false
+        let applying = cookies.filter { cookie in
+            guard DownloadManager.cookie(cookie, appliesTo: url) else { return false }
+            return !(crossSite && cookie.sameSitePolicy == .sameSiteStrict)
+        }
         if let value = HTTPCookie.requestHeaderFields(with: applying)["Cookie"], !value.isEmpty {
             result["Cookie"] = value
         }
@@ -54,6 +61,16 @@ struct RequestHeaders: @unchecked Sendable {
         }
         for (name, value) in fields(for: url) { result.setValue(value, forHTTPHeaderField: name) }
         return result
+    }
+
+    /// The page's address as a Referer: without a sign-in name or password
+    /// in it, nor the part after "#", which browsers never send.
+    static func referrer(_ page: URL) -> String {
+        guard var parts = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return (origin(of: page) ?? "") + "/" }
+        parts.user = nil
+        parts.password = nil
+        parts.fragment = nil
+        return parts.string ?? (origin(of: page) ?? "") + "/"
     }
 
     /// `https://host` (with its port when it isn't the usual one).

@@ -783,7 +783,21 @@ private struct PagesSettingsPage: View {
                         subtitle: ZBrowserCode.shared.isSet
                             ? "Z-Browser code every time you open them"
                             : "Face ID or passcode every time you open them",
-                        isOn: $privateTabs.lockEnabled
+                        isOn: Binding(
+                            get: { privateTabs.lockEnabled },
+                            set: { on in
+                                if on {
+                                    privateTabs.lockEnabled = true
+                                } else {
+                                    // Only the owner takes the lock off.
+                                    Task {
+                                        if await DeviceOwner.confirm(String(localized: "Remove the lock on private tabs")) {
+                                            privateTabs.lockEnabled = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     )
 
                     SettingsHairline(scheme: scheme)

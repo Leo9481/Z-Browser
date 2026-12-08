@@ -101,7 +101,13 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         } else if !progress.acceptsRanges {
             // No ranges: nothing to resume from, start over.
             progress.pieces = [Piece(start: 0, end: nil, done: 0)]
-            handle?.truncateFile(atOffset: 0)
+            // The throwing kind: the old one stops the app on a disk error.
+            do {
+                try handle?.truncate(atOffset: 0)
+            } catch {
+                try? handle?.close()
+                handle = nil
+            }
         }
         let pending = progress.pieces.indices.filter { !progress.pieces[$0].isComplete }
         lock.unlock()
@@ -201,7 +207,14 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
                 }
                 pieceForTask = [dataTask.taskIdentifier: 0]
                 progress.pieces = [Piece(start: 0, end: nil, done: 0)]
-                handle?.truncateFile(atOffset: 0)
+                do {
+                    try handle?.truncate(atOffset: 0)
+                } catch {
+                    lock.unlock()
+                    completionHandler(.cancel)
+                    fail(error)
+                    return
+                }
             }
         case 416 where progress.totalBytes > 0 && piece.start + piece.done >= progress.totalBytes:
             // Asked past the end: that piece is complete already.
@@ -270,7 +283,8 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         }
         let offset = progress.pieces[index].start + progress.pieces[index].done
         do {
-            try handle.seek(toOffset: UInt64(offset))
+            guard let at = UInt64(exactly: offset) else { throw CocoaError(.fileWriteUnknown) }
+            try handle.seek(toOffset: at)
             try handle.write(contentsOf: chunk)
             progress.pieces[index].done += Int64(chunk.count)
         } catch {
