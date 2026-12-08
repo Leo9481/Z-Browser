@@ -73,7 +73,9 @@ final class LoginStore {
         var query = match()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
-        // Names only, which never ask for Face ID.
+        // Names only, which never ask for Face ID; and the context makes
+        // sure, as a lock that would ask fails instead.
+        query[kSecUseAuthenticationContext as String] = Self.silentContext()
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let items = result as? [[String: Any]] else {
@@ -93,12 +95,15 @@ final class LoginStore {
             )
             let comment = item[kSecAttrComment as String] as? String
             let byCode = comment?.hasPrefix(Self.codeOnlyMark) == true
+            // Already locked by iOS: never tried again (reading it to lock it
+            // would only ask for Face ID, at every launch).
+            let locked = item[kSecAttrAccessControl as String] != nil
             let text = byCode ? String(comment!.dropFirst(Self.codeOnlyMark.count)) : comment
             if let text, let print = Data(base64Encoded: text), !print.isEmpty {
                 prints[login.id] = print
                 // Kept with the code alone: locked by iOS once it can be.
-                if byCode && hasPasscode { unprotected.append(login) }
-            } else if !byCode || hasPasscode {
+                if byCode && hasPasscode && !locked { unprotected.append(login) }
+            } else if !locked && (!byCode || hasPasscode) {
                 unprotected.append(login)
             }
             return login

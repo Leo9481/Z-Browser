@@ -589,7 +589,9 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
             // The camera: ring light and back flash. Then the site's own
             // keeping: a private page's sign-in, or a page's history.
-            VStack(spacing: 0) {
+            // The big cards are AnyView: nested whole, the menu's view type
+            // got so deep that resolving it ran out of stack and crashed.
+            AnyView(VStack(spacing: 0) {
                 RingLightMenuRows(ink: ink) {
                     withAnimation(motion) { model.collapseMenu() }
                     RingLight.shared.showsPill = true
@@ -614,12 +616,12 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 }
             }
             .padding(.horizontal, 14)
-            .liftCard(scheme)
+            .liftCard(scheme))
 
             // The page tools, grouped into one card. The rows keep their
             // dividers inside it, so the card reads as a list rather than
             // four chips.
-            VStack(spacing: 0) {
+            AnyView(VStack(spacing: 0) {
                 if pages.keepsOnlyChosenPages {
                     keepRow
                     rowDivider
@@ -645,14 +647,14 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 homeScreenRow
             }
             .padding(.horizontal, 14)
-            .liftCard(scheme)
+            .liftCard(scheme))
 
             // Its own card: one destination, not a group.
             siteSettingsRow
                 .liftCard(scheme)
 
             if !BrowserVPN.shared.usableProfiles.isEmpty {
-                VStack(spacing: 0) {
+                AnyView(VStack(spacing: 0) {
                     vpnRow
                     if BrowserVPN.shared.isEnabled {
                         rowDivider
@@ -661,7 +663,7 @@ struct MiniBrowserChrome<NavBar: View>: View {
                             .padding(.horizontal, 14)
                     }
                 }
-                .liftCard(scheme)
+                .liftCard(scheme))
             }
 
             actionRow
