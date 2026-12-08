@@ -117,31 +117,68 @@ enum DeviceOwner {
     @MainActor
     static func confirm(_ reason: String) async -> Bool {
         if ZBrowserCode.shared.isSet {
-            return await ZBrowserCode.shared.confirm(reason)
+            let answer = await ZBrowserCode.shared.confirmWithContext(reason)
+            if answer.confirmed, let context = answer.faceID { recent = (context, Date()) }
+            return answer.confirmed
         }
         let context = LAContext()
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
         do {
-            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let confirmed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            if confirmed { recent = (context, Date()) }
+            return confirmed
         } catch {
             return false
         }
+    }
+
+    /// The last unlock by Face ID, Touch ID or the passcode, and when.
+    @MainActor private static var recent: (context: LAContext, at: Date)?
+
+    /// An unlock the Keychain takes for saved passwords, which it only hands
+    /// over to the owner: the one just given (for a minute, so reading
+    /// several asks once), or else a new one. A new one is asked for only
+    /// when the last answer was the Z-Browser code alone, which iOS can't
+    /// check; nil when refused.
+    @MainActor
+    static func keychainContext() async -> LAContext? {
+        if let recent, Date().timeIntervalSince(recent.at) < 60 { return recent.context }
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil),
+              (try? await context.evaluatePolicy(
+                  .deviceOwnerAuthentication,
+                  localizedReason: String(localized: "Unlock your saved passwords")
+              )) == true else { return nil }
+        recent = (context, Date())
+        return context
     }
 }
 
 /// Small Keychain helpers for the generic-password items of this feature.
 enum CredentialKeychain {
+    /// Adds the item, or updates it in place: never removed first, so a
+    /// failed write leaves the old value rather than nothing.
     static func set(_ data: Data, service: String, account: String, accessible: CFString) -> Bool {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(base as CFDictionary)
         var entry = base
         entry[kSecValueData as String] = data
         entry[kSecAttrAccessible as String] = accessible
-        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+        switch SecItemAdd(entry as CFDictionary, nil) {
+        case errSecSuccess:
+            return true
+        case errSecDuplicateItem:
+            let changes: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: accessible,
+            ]
+            return SecItemUpdate(base as CFDictionary, changes as CFDictionary) == errSecSuccess
+        default:
+            return false
+        }
     }
 
     static func get(service: String, account: String) -> Data? {

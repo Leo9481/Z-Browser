@@ -22,8 +22,9 @@ enum CredentialExport {
     /// Hands [logins] from [store] to the app the reader picks; the number
     /// handed over. Throws when the reader cancels or no app can take them.
     static func export(_ logins: [SavedLogin], from store: LoginStore) async throws -> Int {
-        let items = logins.compactMap { login -> ASImportableItem? in
-            guard let password = store.password(for: login), !password.isEmpty else { return nil }
+        let passwords = await store.passwords(for: logins)
+        let items = zip(logins, passwords).compactMap { login, password -> ASImportableItem? in
+            guard let password, !password.isEmpty else { return nil }
             return item(login, password: password)
         }
         guard !items.isEmpty else { throw Failure.nothingToMove }

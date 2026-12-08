@@ -406,7 +406,7 @@ final class PageAutofill {
               WebAuthn.offers(savedHost: login.host, onHost: page.host) else { return }
         guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")),
               securePage?.origin == page.origin,
-              let password = LoginStore.shared.password(for: login) else { return }
+              let password = await LoginStore.shared.password(for: login) else { return }
         await run(["login": ["username": login.username, "password": password]], origin: page.origin)
     }
 
@@ -466,7 +466,7 @@ final class PageAutofill {
             return
         }
         let store = LoginStore.shared
-        let known = store.knownPasswords(host: host)
+        let known = store.knownPasswords(host: host, sent: password)
         let offer = LoginStore.offer(username: username, password: password, known: known)
         let site = BrowsingData.site(of: host) ?? host
         switch offer {

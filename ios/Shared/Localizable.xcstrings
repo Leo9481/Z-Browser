@@ -42303,6 +42303,52 @@
         }
       }
     },
+    "Unfinished downloads pick up where they left off, even after Z-Browser quits. They keep going after you leave the app, with their progress on the Lock Screen; if iOS stops them, they resume when you come back. Removing a finished download from the list keeps the file.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unfertige Downloads machen dort weiter, wo sie aufgehört haben, auch nachdem Z-Browser beendet wurde. Sie laufen weiter, wenn du die App verlässt, mit ihrem Fortschritt auf dem Sperrbildschirm; stoppt iOS sie, geht es weiter, sobald du zurückkommst. Wenn du einen fertigen Download aus der Liste entfernst, bleibt die Datei erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las descargas sin terminar continúan donde se quedaron, incluso después de cerrar Z-Browser. Siguen avanzando cuando sales de la app, con su progreso en la pantalla de bloqueo; si iOS las detiene, se reanudan cuando vuelves. Quitar una descarga terminada de la lista conserva el archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les téléchargements inachevés reprennent là où ils s’étaient arrêtés, même après la fermeture de Z-Browser. Ils continuent quand vous quittez l’app, avec leur progression sur l’écran verrouillé ; si iOS les arrête, ils reprennent à votre retour. Retirer un téléchargement terminé de la liste conserve le fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I download non finiti riprendono da dove si erano fermati, anche dopo la chiusura di Z-Browser. Continuano quando esci dall’app, con l’avanzamento sulla schermata di blocco; se iOS li ferma, riprendono quando torni. Rimuovere un download finito dall’elenco non elimina il file."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads incompletos continuam de onde pararam, mesmo depois de fechar o Z-Browser. Eles continuam quando você sai do app, com o progresso na Tela Bloqueada; se o iOS os interromper, eles retomam quando você voltar. Remover um download concluído da lista mantém o arquivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Незавершённые загрузки продолжаются с того места, где остановились, даже после закрытия Z-Browser. Они продолжаются, когда вы выходите из приложения, а их ход виден на экране блокировки; если iOS их остановит, они возобновятся, когда вы вернётесь. Если убрать завершённую загрузку из списка, файл останется."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成的下载会从中断处继续，即使 Z-Browser 已退出。离开 App 后它们仍会继续，进度显示在锁定屏幕上；如果 iOS 停止了它们，回到 App 后会继续。从列表中移除已完成的下载会保留文件。"
+          }
+        }
+      }
+    },
     "Unlock": {
       "localizations": {
         "de": {
@@ -42391,6 +42437,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "解锁无痕标签页"
+          }
+        }
+      }
+    },
+    "Unlock your saved passwords": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Passwörter entsperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear tus contraseñas guardadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déverrouiller vos mots de passe enregistrés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sblocca le password salvate"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear suas senhas salvas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать сохранённые пароли"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁已存储的密码"
           }
         }
       }

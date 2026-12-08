@@ -1,4 +1,6 @@
+import CryptoKit
 import Foundation
+import LocalAuthentication
 import Observation
 import Security
 
@@ -28,8 +30,10 @@ struct SavedLoginBackupItem: Codable {
 }
 
 /// Saved passwords, as Keychain internet-password items on this iPhone only.
-/// Reading a password needs Face ID or the passcode first (the callers ask);
-/// the list holds only sites and usernames.
+/// Each one is locked by the Keychain itself: iOS hands a password over only
+/// after Face ID, Touch ID or the passcode (the unlock the reader just gave
+/// is passed along, so it doesn't ask twice). Nothing in the app can read
+/// one without the owner. The list holds only sites and usernames.
 ///
 /// Two lists share this shape, apart by their Keychain label: the full
 /// logins Z-Browser fills, and the ones kept only until they're moved to
@@ -43,6 +47,8 @@ final class LoginStore {
     static let toMove = LoginStore(label: "Z-Browser to move")
 
     private(set) var logins: [SavedLogin] = []
+    /// Each login's keyed hash of its password (see `fingerprint`).
+    @ObservationIgnored private var fingerprints: [String: Data] = [:]
 
     private let label: String
 
@@ -65,21 +71,114 @@ final class LoginStore {
         var query = match()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
+        // Names only, which never ask for Face ID.
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let items = result as? [[String: Any]] else {
             logins = []
+            fingerprints = [:]
             return
         }
+        var prints: [String: Data] = [:]
+        var unprotected: [SavedLogin] = []
         logins = items.compactMap { item -> SavedLogin? in
             guard let host = item[kSecAttrServer as String] as? String else { return nil }
-            return SavedLogin(
+            let login = SavedLogin(
                 host: host,
                 username: item[kSecAttrAccount as String] as? String ?? "",
                 createdAt: item[kSecAttrCreationDate as String] as? Date
             )
+            if let print = item[kSecAttrGeneric as String] as? Data {
+                prints[login.id] = print
+            } else {
+                unprotected.append(login)
+            }
+            return login
         }
         .sorted { ($0.site, $0.host, $0.username) < ($1.site, $1.host, $1.username) }
+        fingerprints = prints
+        if !unprotected.isEmpty, lockOlderLogins(unprotected) { reload() }
+    }
+
+    // MARK: Locking
+
+    /// The Keychain's lock on each password: the owner, by Face ID, Touch
+    /// ID or the passcode, on this iPhone, only while it has a passcode.
+    private static func lock() -> SecAccessControl? {
+        SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .userPresence, nil)
+    }
+
+    /// For reads that must never ask: a lock that would ask fails instead.
+    private static func silentContext() -> LAContext {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        return context
+    }
+
+    /// Saves one login locked, with its password's keyed hash beside it.
+    private func add(host: String, username: String, password: String) -> Bool {
+        guard let lock = Self.lock() else { return false }
+        var entry = match(host: host, username: username)
+        entry[kSecValueData as String] = Data(password.utf8)
+        entry[kSecAttrProtocol as String] = kSecAttrProtocolHTTPS
+        entry[kSecAttrAccessControl as String] = lock
+        if let key = Self.fingerprintKey { entry[kSecAttrGeneric as String] = Self.fingerprint(password, key: key) }
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Passwords saved before they were locked by the Keychain get the
+    /// lock, once, without asking (they can still be read freely until
+    /// then). Whether any changed.
+    private func lockOlderLogins(_ older: [SavedLogin]) -> Bool {
+        guard Self.fingerprintKey != nil else { return false }
+        var changed = false
+        for login in older {
+            var query = match(host: login.host, username: login.username)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            query[kSecUseAuthenticationContext as String] = Self.silentContext()
+            var item: CFTypeRef?
+            // Already locked (and so not readable without asking): left be.
+            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                  let data = item as? Data else { continue }
+            SecItemDelete(match(host: login.host, username: login.username) as CFDictionary)
+            if add(host: login.host, username: login.username, password: String(decoding: data, as: UTF8.self)) {
+                changed = true
+            } else {
+                // Put back as it was rather than lose it.
+                var entry = match(host: login.host, username: login.username)
+                entry[kSecValueData as String] = data
+                entry[kSecAttrProtocol as String] = kSecAttrProtocolHTTPS
+                entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+                SecItemAdd(entry as CFDictionary, nil)
+            }
+        }
+        return changed
+    }
+
+    // MARK: Telling passwords apart without reading them
+
+    /// A random key on this iPhone only, for `fingerprint`.
+    private static let fingerprintKey: SymmetricKey? = {
+        let service = "io.github.leo9481.zenbrowser.logins"
+        let account = "fingerprint-key"
+        if let data = CredentialKeychain.get(service: service, account: account), data.count == 32 {
+            return SymmetricKey(data: data)
+        }
+        let key = SymmetricKey(size: .bits256)
+        let data = key.withUnsafeBytes { Data($0) }
+        guard CredentialKeychain.set(data, service: service, account: account, accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly) else {
+            return nil
+        }
+        return key
+    }()
+
+    /// A keyed hash of a password, kept beside it unlocked, so a sign-in can
+    /// be checked against the saved one (save, update or nothing to do)
+    /// without unlocking the password. Without the key, which never leaves
+    /// this iPhone, it tells nothing about the password.
+    nonisolated static func fingerprint(_ password: String, key: SymmetricKey) -> Data {
+        Data(HMAC<SHA256>.authenticationCode(for: Data(password.utf8), using: key))
     }
 
     /// The logins offered on [host]: its owner's domain (never a neighbour
@@ -91,28 +190,40 @@ final class LoginStore {
             .sorted { ($0.host == host ? 0 : 1, $0.username) < ($1.host == host ? 0 : 1, $1.username) }
     }
 
-    /// The password itself. Only after the reader confirmed it's them.
-    func password(for login: SavedLogin) -> String? {
-        var query = match(host: login.host, username: login.username)
-        query[kSecReturnData as String] = true
-        query[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+    /// The password itself, after the reader confirmed it's them.
+    func password(for login: SavedLogin) async -> String? {
+        await passwords(for: [login]).first ?? nil
     }
 
-    /// Adds the login, or replaces the password of the same one.
+    /// Several passwords with one unlock (a backup, an export). The Keychain
+    /// is read off the main thread: it can wait for Face ID.
+    func passwords(for logins: [SavedLogin]) async -> [String?] {
+        guard !logins.isEmpty else { return [] }
+        guard let context = await DeviceOwner.keychainContext() else { return logins.map { _ in nil } }
+        let queries: [[String: Any]] = logins.map { login in
+            var query = match(host: login.host, username: login.username)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            query[kSecUseAuthenticationContext as String] = context
+            return query
+        }
+        return await Task.detached(priority: .userInitiated) {
+            queries.map { query -> String? in
+                var item: CFTypeRef?
+                guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                      let data = item as? Data else { return nil }
+                return String(data: data, encoding: .utf8)
+            }
+        }.value
+    }
+
+    /// Adds the login, or replaces the password of the same one. Removing
+    /// the old one first needs no unlock; reading or changing it would.
     @discardableResult
     func save(host: String, username: String, password: String) -> Bool {
         let host = host.lowercased()
-        let base = match(host: host, username: username)
-        SecItemDelete(base as CFDictionary)
-        var entry = base
-        entry[kSecValueData as String] = Data(password.utf8)
-        entry[kSecAttrProtocol as String] = kSecAttrProtocolHTTPS
-        entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
-        let saved = SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+        SecItemDelete(match(host: host, username: username) as CFDictionary)
+        let saved = add(host: host, username: username, password: password)
         reload()
         return saved
     }
@@ -155,20 +266,36 @@ final class LoginStore {
         return current == password ? .none : .update
     }
 
-    /// The known passwords for this exact host, by username.
-    func knownPasswords(host: String) -> [String: String] {
+    /// What's saved for this exact host, by username, for `offer`, without
+    /// unlocking anything: "" when the login has no password yet, [sent]
+    /// when its password is the one just sent, and something else when it
+    /// differs. Told apart by each password's keyed hash.
+    func knownPasswords(host: String, sent: String) -> [String: String] {
+        let key = Self.fingerprintKey
+        let sentPrint = key.map { Self.fingerprint(sent, key: $0) }
+        let emptyPrint = key.map { Self.fingerprint("", key: $0) }
         var known: [String: String] = [:]
         for login in logins where login.host == host.lowercased() {
-            known[login.username] = password(for: login)
+            let print = fingerprints[login.id]
+            if print != nil, print == emptyPrint {
+                known[login.username] = ""
+            } else if print != nil, print == sentPrint {
+                known[login.username] = sent
+            } else {
+                // Different, or not known: offered as an update.
+                known[login.username] = sent + "\u{1}"
+            }
         }
         return known
     }
 
     // MARK: Backups
 
-    func backupItems() -> [SavedLoginBackupItem] {
-        logins.compactMap { login in
-            password(for: login).map { SavedLoginBackupItem(host: login.host, username: login.username, password: $0) }
+    func backupItems() async -> [SavedLoginBackupItem] {
+        let list = logins
+        let found = await passwords(for: list)
+        return zip(list, found).compactMap { login, password in
+            password.map { SavedLoginBackupItem(host: login.host, username: login.username, password: $0) }
         }
     }
 

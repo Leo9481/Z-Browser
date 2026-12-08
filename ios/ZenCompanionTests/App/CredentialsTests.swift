@@ -215,6 +215,28 @@ final class HybridLoginTests: XCTestCase {
         XCTAssertEqual(UsernameStore.searchTerm(forHost: "localhost"), "localhost")
     }
 
+    func testPasswordFingerprintsTellPasswordsApartOnlyWithTheKey() {
+        let key = SymmetricKey(size: .bits256)
+        let other = SymmetricKey(size: .bits256)
+        XCTAssertEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("secret", key: key))
+        XCTAssertNotEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("Secret", key: key))
+        XCTAssertNotEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("secret", key: other))
+        XCTAssertEqual(LoginStore.fingerprint("secret", key: key).count, 32)
+    }
+
+    @MainActor
+    func testWrongCodeCountsKeepTheStricterCopy() {
+        let later = Date(timeIntervalSinceNow: 600)
+        let sooner = Date(timeIntervalSinceNow: 60)
+        let merged = ZBrowserCode.stricter(
+            ZBrowserCode.Attempts(failures: 6, waitUntil: sooner),
+            ZBrowserCode.Attempts(failures: 2, waitUntil: later)
+        )
+        XCTAssertEqual(merged.failures, 6)
+        XCTAssertEqual(merged.waitUntil, later)
+        XCTAssertEqual(ZBrowserCode.stricter(ZBrowserCode.Attempts(), ZBrowserCode.Attempts()), ZBrowserCode.Attempts())
+    }
+
     func testAUsernameWaitingForItsPasswordIsOfferedAnUpdate() {
         // Copied over from Hybrid mode: saved with no password yet.
         XCTAssertEqual(LoginStore.offer(username: "me", password: "secret", known: ["me": ""]), .update)

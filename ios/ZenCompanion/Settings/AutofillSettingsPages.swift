@@ -488,7 +488,7 @@ private struct LoginDetailPage: View {
             .liftCard(scheme)
         }
         // The list page already asked; the password is read only here.
-        .task { password = store.password(for: login) }
+        .task { password = await store.password(for: login) }
         .confirmationDialog("Delete this password?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete password", role: .destructive) {
                 store.delete(login)

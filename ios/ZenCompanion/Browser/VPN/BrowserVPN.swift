@@ -119,8 +119,23 @@ final class BrowserVPN {
     /// The server in use, so a failover starts with the one after it.
     private var currentIndex = 0
 
+    /// The saved profiles couldn't be read (the iPhone not unlocked yet
+    /// since it started): nothing is saved over them until they can be.
+    private var profilesUnread = false
+
     private init() {
-        profiles = Self.loadProfiles()
+        let loaded = Self.loadProfiles()
+        profiles = loaded.profiles
+        profilesUnread = !loaded.readable
+        if profilesUnread {
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                object: nil,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { BrowserVPN.shared.readProfilesAgain() }
+            }
+        }
         activeProfileID = UserDefaults.standard.string(forKey: Self.profileKey).flatMap(UUID.init(uuidString:))
         if activeProfile?.id != activeProfileID { activeProfileID = activeProfile?.id }
     }
@@ -509,31 +524,67 @@ final class BrowserVPN {
         ]
     }
 
-    private static func readKeychain(_ account: String) -> Data? {
+    private enum Read {
+        case found(Data)
+        case missing
+        /// Locked, or another Keychain error: there may be something.
+        case failed
+    }
+
+    private static func readKeychain(_ account: String) -> Read {
         var query = keychain(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
-        return item as? Data
+        switch SecItemCopyMatching(query as CFDictionary, &item) {
+        case errSecSuccess: return (item as? Data).map(Read.found) ?? .failed
+        case errSecItemNotFound: return .missing
+        default: return .failed
+        }
     }
 
-    private static func loadProfiles() -> [Profile] {
-        if let data = readKeychain("profiles") {
-            return (try? JSONDecoder().decode([Profile].self, from: data)) ?? []
+    private static func loadProfiles() -> (profiles: [Profile], readable: Bool) {
+        switch readKeychain("profiles") {
+        case .found(let data):
+            return ((try? JSONDecoder().decode([Profile].self, from: data)) ?? [], true)
+        case .failed:
+            return ([], false)
+        case .missing:
+            break
         }
         // A plain server list, from before profiles: one profile holding it.
-        guard let data = readKeychain("servers"),
-              let servers = try? JSONDecoder().decode([Server].self, from: data),
-              !servers.isEmpty else { return [] }
-        let profiles = [Profile(name: "My servers", servers: servers)]
-        if writeKeychain("profiles", profiles) {
-            SecItemDelete(keychain("servers") as CFDictionary)
+        switch readKeychain("servers") {
+        case .failed:
+            return ([], false)
+        case .missing:
+            return ([], true)
+        case .found(let data):
+            guard let servers = try? JSONDecoder().decode([Server].self, from: data), !servers.isEmpty else { return ([], true) }
+            let profiles = [Profile(name: "My servers", servers: servers)]
+            if writeKeychain("profiles", profiles) {
+                // If this fails the old list stays behind, unused: "profiles"
+                // is read first from now on.
+                SecItemDelete(keychain("servers") as CFDictionary)
+            }
+            return (profiles, true)
         }
-        return profiles
+    }
+
+    /// Now that the iPhone is unlocked: the profiles, and the tunnel if it
+    /// was left on.
+    private func readProfilesAgain() {
+        guard profilesUnread else { return }
+        let loaded = Self.loadProfiles()
+        guard loaded.readable else { return }
+        profilesUnread = false
+        profiles = loaded.profiles
+        if activeProfile?.id != activeProfileID { activeProfileID = activeProfile?.id }
+        if isEnabled { enabledChanged() }
     }
 
     private func saveProfiles() {
+        // Never over profiles that couldn't be read: that would erase them.
+        guard !profilesUnread else { return }
         Self.writeKeychain("profiles", profiles)
     }
 

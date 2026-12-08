@@ -370,8 +370,8 @@ final class BrowserBackup {
         guard !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty else { return }
         guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) else { return }
         if !passkeys.isEmpty { vault.passkeys = PasskeyStore.shared.backupItems() }
-        if !logins.isEmpty { vault.logins = LoginStore.shared.backupItems() }
-        if !toMove.isEmpty { vault.toMove = LoginStore.toMove.backupItems() }
+        if !logins.isEmpty { vault.logins = await LoginStore.shared.backupItems() }
+        if !toMove.isEmpty { vault.toMove = await LoginStore.toMove.backupItems() }
     }
 
     nonisolated static func encode(_ backup: BackupFile) throws -> Data {
