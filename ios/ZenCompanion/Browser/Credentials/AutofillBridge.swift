@@ -339,11 +339,16 @@ final class PageAutofill {
             return hybridSuggestion(field: login, host: host)
         }
         if login != nil, settings.loginMode == .full {
-            let logins = LoginStore.shared.logins(forHost: host)
-            // Usernames kept without a password (from Hybrid mode) too:
-            // filled alone, then the password typed is offered for saving.
-            let names = UsernameStore.shared.usernames(forHost: host)
-                .filter { name in !logins.contains { $0.username == name.username } }
+            // On a password field only logins with a password: a username
+            // alone has nothing to put there.
+            let onPassword = login == "password"
+            let allLogins = LoginStore.shared.logins(forHost: host)
+            let logins = allLogins.filter { !onPassword || LoginStore.shared.hasPassword($0) }
+            // Usernames kept without a password (from Hybrid mode) too, on a
+            // username field: filled alone, then the password typed is
+            // offered for saving.
+            let names = onPassword ? [] : UsernameStore.shared.usernames(forHost: host)
+                .filter { name in !allLogins.contains { $0.username == name.username } }
             let count = logins.count + names.count
             guard count > 0 else { return nil }
             let title: String

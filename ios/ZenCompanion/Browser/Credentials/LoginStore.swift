@@ -73,16 +73,19 @@ final class LoginStore {
         var query = match()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
-        // Names only, which never ask for Face ID; and the context makes
-        // sure, as a lock that would ask fails instead.
-        query[kSecUseAuthenticationContext as String] = Self.silentContext()
+        // Names only, which never ask for Face ID. No authentication context
+        // here: with one that may not ask, iOS refuses to list locked
+        // passwords at all, and the list came back empty.
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let items = result as? [[String: Any]] else {
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
             logins = []
             fingerprints = [:]
             return
         }
+        // Any other failure keeps the list as it was: an empty one would
+        // look like nothing is saved, and "already saved" checks would miss.
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else { return }
         var prints: [String: Data] = [:]
         var unprotected: [SavedLogin] = []
         let hasPasscode = DeviceOwner.hasPasscode
