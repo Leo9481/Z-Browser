@@ -21,11 +21,16 @@ final class FingerprintShieldTests: XCTestCase {
     // Like WebKit's: a property that can be replaced, not a declaration.
     this.RTCPeerConnection = function RTCPeerConnection(config) { lastConfig = config; };
     RTCPeerConnection.prototype.setConfiguration = function setConfiguration(config) { lastConfig = config; };
+    function Navigator() {}
+    Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', {
+      get: function hardwareConcurrency() { return 6; }, configurable: true, enumerable: true
+    });
+    var navigator = new Navigator();
     """
 
     private func context(
         host: String = "a.example", key: UInt32 = 7, addsNoise: Bool = true,
-        blocksWebRTC: Bool = false, timeZone: String? = nil
+        sendsSignals: Bool = false, blocksWebRTC: Bool = false, timeZone: String? = nil
     ) -> JSContext {
         let context = JSContext()!
         context.exceptionHandler = { _, exception in
@@ -33,7 +38,9 @@ final class FingerprintShieldTests: XCTestCase {
         }
         context.setObject(host, forKeyedSubscript: "HOST" as NSString)
         context.evaluateScript(Self.stubs)
-        let settings = FingerprintShield.Settings(addsNoise: addsNoise, blocksWebRTC: blocksWebRTC, timeZone: timeZone)
+        let settings = FingerprintShield.Settings(
+            addsNoise: addsNoise, sendsSignals: sendsSignals, blocksWebRTC: blocksWebRTC, timeZone: timeZone
+        )
         context.evaluateScript(FingerprintShield.source(key: key, settings: settings))
         return context
     }
@@ -54,6 +61,31 @@ final class FingerprintShieldTests: XCTestCase {
         XCTAssertTrue(plain.contains("var ADD_NOISE = false;"), "the extra noise is off by default")
         XCTAssertTrue(plain.contains("var BLOCK_RTC = false;"))
         XCTAssertTrue(plain.contains("var TIME_ZONE = null;"))
+        XCTAssertTrue(plain.contains("var SIGNALS = false;"), "the privacy signals are off by default")
+    }
+
+    // MARK: - Privacy signals
+
+    func testSignalsWhenChosen() {
+        let context = context(sendsSignals: true)
+        XCTAssertEqual(context.evaluateScript("navigator.doNotTrack").toString(), "1")
+        XCTAssertTrue(context.evaluateScript("navigator.globalPrivacyControl === true").toBool())
+        XCTAssertEqual(context.evaluateScript("navigator.hardwareConcurrency").toInt32(), Int32(FingerprintShield.reportedCores))
+        // The added getters read like the browser's own.
+        let text = context.evaluateScript(
+            "Function.prototype.toString.call(Object.getOwnPropertyDescriptor(Navigator.prototype, 'doNotTrack').get)"
+        ).toString() ?? ""
+        XCTAssertTrue(text.hasPrefix("function doNotTrack("), text)
+        XCTAssertEqual(context.evaluateScript(
+            "Object.getOwnPropertyDescriptor(Navigator.prototype, 'globalPrivacyControl').get.name"
+        ).toString(), "get globalPrivacyControl")
+    }
+
+    func testNoSignalsByDefault() {
+        let context = context()
+        XCTAssertFalse(context.evaluateScript("'doNotTrack' in navigator").toBool())
+        XCTAssertFalse(context.evaluateScript("'globalPrivacyControl' in navigator").toBool())
+        XCTAssertEqual(context.evaluateScript("navigator.hardwareConcurrency").toInt32(), 6)
     }
 
     func testHidesTheGraphicsChipName() {

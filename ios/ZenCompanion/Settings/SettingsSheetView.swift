@@ -846,6 +846,7 @@ private struct PrivacySettingsPage: View {
 
     @State private var isShowingClearWebsiteData = false
     @AppStorage(FingerprintShield.extraNoiseKey) private var addsFingerprintNoise = false
+    @AppStorage(FingerprintShield.privacySignalsKey) private var sendsPrivacySignals = false
 
     var body: some View {
         SettingsSubpage(title: "settings.privacy_blocking", scheme: scheme) {
@@ -868,6 +869,27 @@ private struct PrivacySettingsPage: View {
                     .padding(.horizontal, 4)
 
                 Text("Most people don\u{2019}t need it: iOS already scrambles these fingerprints for each site, in normal and private tabs. Turn it on for a backup in case a site gets around Apple\u{2019}s protection, or a future iOS changes it. Leave it off if photo editors, drawing pages or \u{201C}are you human\u{201D} checks misbehave, or if you want Z-Browser to look just like Safari: a careful page can sometimes tell these functions were changed, and that alone makes you stand out.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+
+                SettingsToggleRow(
+                    title: "Privacy signals",
+                    systemImage: "hand.raised",
+                    scheme: scheme,
+                    subtitle: "Do Not Track, Global Privacy Control and a common core count.",
+                    isOn: $sendsPrivacySignals
+                )
+                .liftCard(scheme)
+
+                Text("When on, pages that check see Do Not Track and Global Privacy Control turned on, asking them not to track or sell your data, and see 4 processor cores instead of your iPhone\u{2019}s real count. Sites are free to ignore the requests, though GPC is a legal opt-out of data sales in some places (such as California). Pages only see them in their scripts: iOS doesn\u{2019}t let browsers add them to every request. It takes effect on the next page you open.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+
+                Text("Off by default because they make you stand out. Safari sends neither signal, so the few browsers that do are easier to pick out of the crowd, and fingerprinting is about exactly that: what sets you apart. Privacy test sites score these as wins, but blending in with every other iPhone protects you more than asking politely. Turn them on if you\u{2019}d rather state your choice than blend in.")
                     .zenFont(13, design: .rounded)
                     .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                     .frame(maxWidth: .infinity, alignment: .leading)

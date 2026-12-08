@@ -13748,6 +13748,52 @@
         }
       }
     },
+    "Do Not Track, Global Privacy Control and a common core count.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control und eine übliche Kernanzahl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control y un número de núcleos común."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control et un nombre de cœurs courant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control e un numero di core comune."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control e um número comum de núcleos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control и обычное число ядер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“请勿跟踪”、全球隐私控制 (GPC) 和常见的核心数。"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "de": {
@@ -22442,6 +22488,52 @@
         }
       }
     },
+    "Off by default because they make you stand out. Safari sends neither signal, so the few browsers that do are easier to pick out of the crowd, and fingerprinting is about exactly that: what sets you apart. Privacy test sites score these as wins, but blending in with every other iPhone protects you more than asking politely. Turn them on if you’d rather state your choice than blend in.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig aus, weil du damit auffällst. Safari sendet keines der Signale, daher sind die wenigen Browser, die es tun, leichter aus der Menge herauszufinden – und genau darum geht es beim Fingerprinting: was dich von anderen unterscheidet. Datenschutz-Testseiten werten sie als Pluspunkt, doch in der Masse der iPhones unterzugehen schützt dich mehr als höfliches Bitten. Schalte sie ein, wenn du deine Wahl lieber kundtun als untergehen willst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado por defecto porque te hace destacar. Safari no envía ninguna de las dos señales, así que los pocos navegadores que lo hacen son más fáciles de distinguir entre la multitud, y de eso trata precisamente el fingerprinting: de lo que te diferencia. Los sitios de prueba de privacidad lo puntúan como un acierto, pero confundirte con cualquier otro iPhone te protege más que pedirlo con educación. Actívalo si prefieres expresar tu elección a pasar desapercibido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivés par défaut car ils vous font remarquer. Safari n’envoie aucun de ces signaux : les rares navigateurs qui le font sont donc plus faciles à repérer dans la foule, et c’est exactement le principe de l’empreinte numérique : ce qui vous distingue. Les sites de test de confidentialité les comptent comme des points positifs, mais se fondre parmi tous les autres iPhone vous protège davantage que demander poliment. Activez-les si vous préférez affirmer votre choix plutôt que passer inaperçu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivati per impostazione predefinita perché ti fanno notare. Safari non invia nessuno dei due segnali, quindi i pochi browser che lo fanno sono più facili da distinguere nella folla, ed è proprio questo il fingerprinting: ciò che ti rende diverso. I siti di test sulla privacy li contano come un punto a favore, ma confonderti con tutti gli altri iPhone ti protegge più che chiedere gentilmente. Attivali se preferisci dichiarare la tua scelta piuttosto che passare inosservato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligado por padrão porque faz você se destacar. O Safari não envia nenhum dos dois sinais, então os poucos navegadores que enviam são mais fáceis de distinguir na multidão, e é exatamente disso que se trata o fingerprinting: o que diferencia você. Sites de teste de privacidade contam isso como ponto positivo, mas se misturar com todos os outros iPhones protege mais do que pedir com educação. Ative se preferir declarar sua escolha a passar despercebido."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию выключено, потому что выделяет вас. Safari не отправляет ни один из этих сигналов, поэтому немногие браузеры, которые их отправляют, легче выделить из толпы, а отпечаток браузера как раз об этом: что отличает вас от других. Сайты проверки приватности засчитывают их как плюс, но слиться с остальными iPhone защищает лучше, чем вежливо просить. Включите, если предпочитаете заявить о своём выборе, а не сливаться с толпой."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认关闭，因为它们会让你显得与众不同。Safari 不发送这两种信号，所以少数发送它们的浏览器更容易从人群中被认出来，而指纹识别正是靠这个：找出你与他人的不同。隐私测试网站会把它们算作加分，但与其他所有 iPhone 混在一起，比礼貌地提出请求更能保护你。如果你宁愿表明自己的选择而不是融入人群，就打开它们。"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "de": {
@@ -24748,6 +24840,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "偏好设置"
+          }
+        }
+      }
+    },
+    "Privacy signals": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzsignale"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Señales de privacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaux de confidentialité"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segnali di privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sinais de privacidade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сигналы приватности"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私信号"
           }
         }
       }
@@ -40167,6 +40305,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "新功能"
+          }
+        }
+      }
+    },
+    "When on, pages that check see Do Not Track and Global Privacy Control turned on, asking them not to track or sell your data, and see 4 processor cores instead of your iPhone’s real count. Sites are free to ignore the requests, though GPC is a legal opt-out of data sales in some places (such as California). Pages only see them in their scripts: iOS doesn’t let browsers add them to every request. It takes effect on the next page you open.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn an, sehen Seiten, die nachsehen, Do Not Track und Global Privacy Control eingeschaltet – die Bitte, dich nicht zu verfolgen und deine Daten nicht zu verkaufen – und 4 Prozessorkerne statt der echten Anzahl deines iPhone. Seiten dürfen die Bitten ignorieren, doch GPC ist an manchen Orten (etwa Kalifornien) ein rechtlich gültiger Widerspruch gegen Datenverkäufe. Seiten sehen sie nur in ihren Skripten: iOS lässt Browser sie nicht jeder Anfrage hinzufügen. Gilt ab der nächsten Seite, die du öffnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está activado, las páginas que lo comprueban ven Do Not Track y Global Privacy Control activados, pidiéndoles que no te rastreen ni vendan tus datos, y ven 4 núcleos de procesador en lugar de los reales de tu iPhone. Los sitios pueden ignorar estas peticiones, aunque GPC es una exclusión legal de la venta de datos en algunos lugares (como California). Las páginas solo los ven en sus scripts: iOS no permite a los navegadores añadirlos a cada solicitud. Se aplica en la próxima página que abras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois activé, les pages qui vérifient voient Do Not Track et Global Privacy Control activés, leur demandant de ne pas vous suivre ni vendre vos données, et voient 4 cœurs de processeur au lieu du nombre réel de votre iPhone. Les sites peuvent ignorer ces demandes, mais GPC est un refus légal de la vente de données à certains endroits (comme la Californie). Les pages ne les voient que dans leurs scripts : iOS ne permet pas aux navigateurs de les ajouter à chaque requête. Prend effet sur la prochaine page ouverte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivo, le pagine che controllano vedono Do Not Track e Global Privacy Control attivi, che chiedono di non tracciarti né vendere i tuoi dati, e vedono 4 core del processore invece del numero reale del tuo iPhone. I siti possono ignorare queste richieste, ma in alcuni luoghi (come la California) GPC vale come opposizione legale alla vendita dei dati. Le pagine li vedono solo nei loro script: iOS non permette ai browser di aggiungerli a ogni richiesta. Vale dalla prossima pagina che apri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando ativado, as páginas que verificam veem Do Not Track e Global Privacy Control ligados, pedindo que não rastreiem nem vendam seus dados, e veem 4 núcleos de processador em vez do número real do seu iPhone. Os sites podem ignorar os pedidos, embora o GPC seja uma recusa legal à venda de dados em alguns lugares (como a Califórnia). As páginas só os veem nos scripts: o iOS não deixa navegadores adicioná-los a cada solicitação. Vale a partir da próxima página que você abrir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда включено, страницы, которые проверяют, видят включённые Do Not Track и Global Privacy Control — просьбу не отслеживать вас и не продавать ваши данные — и 4 ядра процессора вместо настоящего числа в вашем iPhone. Сайты могут игнорировать эти просьбы, но в некоторых местах (например, в Калифорнии) GPC — законный отказ от продажи данных. Страницы видят их только в своих скриптах: iOS не позволяет браузерам добавлять их к каждому запросу. Действует со следующей открытой страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，会检查的页面会看到“请勿跟踪”和全球隐私控制已开启，即请求它们不要跟踪你或出售你的数据；页面还会看到 4 个处理器核心，而不是你 iPhone 的实际数量。网站可以忽略这些请求，不过在某些地区（如加利福尼亚州），GPC 是对出售数据的法定拒绝。页面只能在脚本中看到它们：iOS 不允许浏览器把它们加到每个请求中。从你打开的下一个页面开始生效。"
           }
         }
       }

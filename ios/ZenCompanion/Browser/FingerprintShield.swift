@@ -14,6 +14,10 @@ import WebKit
 ///   and different on another site, in private tabs and after a relaunch.
 ///   WebKit already randomizes these hashes for each site, in normal and
 ///   private tabs, so this is a second layer, not the protection itself.
+/// - Only with "Privacy signals" on (off by default): pages read Do Not
+///   Track and Global Privacy Control as on, and a common core count (4).
+///   Safari sends neither signal, so they make Z-Browser rarer, not
+///   harder to follow; they're there for people who want to send them.
 /// - With the browser VPN on, WebRTC can't open network connections: calls
 ///   go out over UDP, outside the VPN's proxy, and would show the real IP
 ///   (`BrowserVPN.blocksWebRTC`).
@@ -33,11 +37,17 @@ enum FingerprintShield {
 
     /// The reader's choice for the extra canvas, WebGL and audio noise.
     static let extraNoiseKey = "fingerprintShield.extraNoise"
+    /// The reader's choice for Do Not Track, GPC and the core count.
+    static let privacySignalsKey = "fingerprintShield.privacySignals"
+    /// The core count pages read with the signals on: a common one.
+    static let reportedCores = 4
 
     /// What the shield does beyond hiding the graphics chip's name.
     struct Settings: Equatable {
         /// Canvas, WebGL and audio noise on top of WebKit's own.
         var addsNoise = false
+        /// Do Not Track, Global Privacy Control and a common core count.
+        var sendsSignals = false
         var blocksWebRTC = false
         /// The VPN server's time zone for pages' clocks; nil: the phone's.
         var timeZone: String?
@@ -46,6 +56,7 @@ enum FingerprintShield {
             let vpn = BrowserVPN.shared
             return Settings(
                 addsNoise: UserDefaults.standard.bool(forKey: FingerprintShield.extraNoiseKey),
+                sendsSignals: UserDefaults.standard.bool(forKey: FingerprintShield.privacySignalsKey),
                 blocksWebRTC: vpn.blocksWebRTCNow,
                 timeZone: vpn.pageTimeZone
             )
@@ -68,6 +79,8 @@ enum FingerprintShield {
         return script
             .replacingOccurrences(of: "__ZB_KEY__", with: String(key))
             .replacingOccurrences(of: "__ZB_NOISE__", with: settings.addsNoise ? "true" : "false")
+            .replacingOccurrences(of: "__ZB_SIGNALS__", with: settings.sendsSignals ? "true" : "false")
+            .replacingOccurrences(of: "__ZB_CORES__", with: String(reportedCores))
             .replacingOccurrences(of: "__ZB_RTC__", with: settings.blocksWebRTC ? "true" : "false")
             .replacingOccurrences(of: "__ZB_TZ__", with: zone)
     }
@@ -77,6 +90,8 @@ enum FingerprintShield {
       'use strict';
       var KEY = __ZB_KEY__;
       var ADD_NOISE = __ZB_NOISE__;
+      var SIGNALS = __ZB_SIGNALS__;
+      var CORES = __ZB_CORES__;
       var BLOCK_RTC = __ZB_RTC__;
       var TIME_ZONE = __ZB_TZ__;
       // Taken before any page script runs: a page can't swap them later.
@@ -86,6 +101,9 @@ enum FingerprintShield {
       var defineProperty = Object.defineProperty;
       var shielded = new WeakSet();
       var disguised = new WeakMap();
+      // Getters added where the browser has none: the text a built-in
+      // getter of that name would show.
+      var nativeText = new WeakMap();
       var noisedSamples = new WeakSet();
       // Pixels that may change: fixed places for a canvas size, used only
       // where the pixel is opaque (a see-through pixel loses its colour).
@@ -158,11 +176,41 @@ enum FingerprintShield {
         if (shielded.has(w)) return;
         shielded.add(w);
 
+        var nativeToString = w.Function && w.Function.prototype.toString;
         patch(w.Function && w.Function.prototype, 'toString', function (original) {
           return function (self, args) {
+            var text = nativeText.get(self);
+            if (text !== undefined) return text;
             return apply(original, disguised.get(self) || self, args);
           };
         });
+
+        // MARK: Privacy signals, only when chosen
+
+        if (SIGNALS) {
+          var navProto = w.Navigator && w.Navigator.prototype;
+          patchGetter(navProto, 'hardwareConcurrency', function () {
+            return function () { return CORES; };
+          });
+          // A built-in getter's text, to shape the ones added below like it.
+          var shape = 'function hardwareConcurrency() {\n    [native code]\n}';
+          try {
+            var sample = disguised.get(getDescriptor(navProto, 'hardwareConcurrency').get);
+            if (sample && nativeToString) shape = apply(nativeToString, sample, []);
+          } catch (e) {}
+          [['doNotTrack', '1'], ['globalPrivacyControl', true]].forEach(function (pair) {
+            if (!navProto) return;
+            var name = pair[0], value = pair[1];
+            if (getDescriptor(navProto, name)) {
+              patchGetter(navProto, name, function () { return function () { return value; }; });
+              return;
+            }
+            var getter = getDescriptor({ get value() { return value; } }, 'value').get;
+            try { defineProperty(getter, 'name', { value: 'get ' + name, configurable: true }); } catch (e) {}
+            nativeText.set(getter, shape.replace(/function [^(]*\(/, 'function ' + name + '('));
+            defineProperty(navProto, name, { get: getter, enumerable: true, configurable: true });
+          });
+        }
 
         // MARK: Canvas, only with the extra noise on
 
