@@ -674,7 +674,20 @@ struct MiniBrowserView: View {
                 }
             }
             .sheet(isPresented: $showDownloads) {
-                DownloadsPanel()
+                DownloadsPanel { url in
+                    showDownloads = false
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        openNewPage(url: url)
+                    }
+                }
+            }
+            // The page's videos and file links, to download.
+            .sheet(isPresented: Binding(
+                get: { model.showsPageMedia },
+                set: { model.showsPageMedia = $0 }
+            )) {
+                PageMediaSheet(model: model)
             }
             .sheet(isPresented: $showBookmarks) {
                 // The sheet goes first, then the bookmark flies in as a new page.
@@ -2223,10 +2236,19 @@ private struct DownloadCapsuleView: View {
     let shadowScheme: ColorScheme
     let onOpenPanel: () -> Void
     @State private var downloads = BrowserDownloads.shared
+    @State private var manager = DownloadManager.shared
 
     var body: some View {
         if let capsule = BrowserDownloadCapsule.content(for: downloads.capsuleTasks) {
             capsuleView(capsule)
+        } else if let item = manager.capsuleItems.first {
+            ManagerDownloadCapsule(
+                item: item,
+                others: manager.capsuleItems.count - 1,
+                speed: manager.speeds[item.id] ?? 0,
+                shadowScheme: shadowScheme,
+                onOpenPanel: onOpenPanel
+            )
         }
     }
 
@@ -2331,6 +2353,101 @@ private struct DownloadCapsuleView: View {
             return capsule.count == 1
                 ? String(localized: "browser.download.failed_name \(capsule.fileName)")
                 : String(localized: "browser.download.failed_many \(capsule.count)")
+        }
+    }
+}
+
+/// The download manager's capsule: the first download running, with its
+/// percentage and speed, a recording's length, or how it ended.
+private struct ManagerDownloadCapsule: View {
+    let item: DownloadItem
+    /// How many more downloads are running behind this one.
+    let others: Int
+    let speed: Double
+    let shadowScheme: ColorScheme
+    let onOpenPanel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: title)
+                    .zenFont(15, weight: .semibold, design: .rounded)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if item.state == .running, item.kind != .live, let fraction = item.fraction {
+                    GeometryReader { space in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.primary.opacity(0.12))
+                            Capsule()
+                                .fill(.primary.opacity(0.75))
+                                .frame(width: max(2, space.size.width * fraction))
+                        }
+                    }
+                    .frame(width: 148, height: 3)
+                }
+                if let line {
+                    Text(verbatim: line)
+                        .zenFont(12, weight: .regular, design: .rounded)
+                        .foregroundStyle(item.state == .failed ? Color.red : .primary.opacity(0.6))
+                        .monospacedDigit()
+                        .lineLimit(2)
+                }
+            }
+
+            if item.state == .running {
+                Button {
+                    if item.kind == .live {
+                        DownloadManager.shared.stopRecording(item.id)
+                    } else {
+                        DownloadManager.shared.pause(item.id)
+                    }
+                } label: {
+                    Image(systemName: item.kind == .live ? "stop.fill" : "pause.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(item.kind == .live ? Color.red : .primary.opacity(0.6))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(.primary.opacity(0.1)))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.kind == .live ? Text("Stop and save") : Text("Pause"))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .frame(minHeight: 48)
+        .contentShape(Capsule())
+        .onTapGesture(perform: onOpenPanel)
+        .accessibilityAddTraits(.isButton)
+        .liquidGlassCapsule(interactive: true)
+        .floatingGlassShadow(scheme: shadowScheme)
+    }
+
+    private var title: String {
+        switch item.state {
+        case .saved: String(localized: "browser.download.finished \(item.fileName)")
+        case .failed: String(localized: "browser.download.failed_name \(item.fileName)")
+        default: others > 0 ? "\(item.fileName) +\(others)" : item.fileName
+        }
+    }
+
+    private var line: String? {
+        switch item.state {
+        case .running where item.kind == .live:
+            return [String(localized: "Recording \(item.note ?? "0:00")"), DownloadFormat.size(item.bytesReceived)]
+                .joined(separator: " \u{00B7} ")
+        case .running:
+            return DownloadFormat.liveLine(item, speed: speed)
+        case .finishing:
+            return item.kind == .file ? String(localized: "Saving\u{2026}") : String(localized: "Putting the video together\u{2026}")
+        case .saved:
+            return item.kind == .file ? nil : item.note
+        case .failed:
+            return item.failure
+        default:
+            return nil
         }
     }
 }
