@@ -4124,6 +4124,52 @@
         }
       }
     },
+    "Block WebRTC": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WebRTC blockieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear WebRTC"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquer WebRTC"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca WebRTC"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear WebRTC"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать WebRTC"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阻止 WebRTC"
+          }
+        }
+      }
+    },
     "blocking.ads": {
       "localizations": {
         "de": {
@@ -18721,6 +18767,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "为无痕标签页保留 %@ 的登录"
+          }
+        }
+      }
+    },
+    "Keeps your real IP from pages. Calls in pages won’t connect while the VPN is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hält deine echte IP von Seiten fern. Anrufe auf Seiten verbinden sich nicht, solange das VPN an ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta tu IP real a las páginas. Las llamadas en páginas no se conectarán mientras la VPN esté activada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache votre véritable IP aux pages. Les appels dans les pages ne se connecteront pas tant que le VPN est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasconde il tuo vero IP alle pagine. Le chiamate nelle pagine non si collegheranno finché la VPN è attiva."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esconde seu IP real das páginas. Chamadas em páginas não vão se conectar enquanto a VPN estiver ativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает ваш настоящий IP от страниц. Звонки на страницах не будут соединяться, пока VPN включен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不让网页看到你的真实 IP。开启 VPN 时，网页中的通话将无法接通。"
           }
         }
       }

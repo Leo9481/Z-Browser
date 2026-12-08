@@ -64,6 +64,17 @@ final class BrowserVPN {
     /// Stored, so views watching `isEnabled` update.
     private var enabled = UserDefaults.standard.bool(forKey: BrowserVPN.enabledKey)
 
+    /// Pages can't use WebRTC while the VPN is on. Its calls go out over
+    /// UDP, outside the VPN's proxy, so a page could learn the real IP from
+    /// them. On unless the reader allows calls. Pages pick it up from their
+    /// next load (`FingerprintShield`).
+    var blocksWebRTC = UserDefaults.standard.object(forKey: BrowserVPN.webRTCKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(blocksWebRTC, forKey: Self.webRTCKey) }
+    }
+
+    /// Whether pages loading now get WebRTC turned off.
+    var blocksWebRTCNow: Bool { isEnabled && blocksWebRTC }
+
     var activeProfile: Profile? {
         profiles.first { $0.id == activeProfileID } ?? profiles.first
     }
@@ -76,6 +87,7 @@ final class BrowserVPN {
 
     private static let enabledKey = "browserVPN.enabled"
     private static let profileKey = "browserVPN.profile"
+    private static let webRTCKey = "browserVPN.blocksWebRTC"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
     private var port: Int?

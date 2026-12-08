@@ -1469,6 +1469,14 @@ private struct BrowserVPNSettingsPage: View {
                     isOn: Binding(get: { vpn.isEnabled }, set: { vpn.isEnabled = $0 })
                 )
                 .disabled(vpn.servers.isEmpty)
+                SettingsHairline(scheme: scheme)
+                SettingsToggleRow(
+                    title: "Block WebRTC",
+                    systemImage: "phone.down",
+                    scheme: scheme,
+                    subtitle: "Keeps your real IP from pages. Calls in pages won\u{2019}t connect while the VPN is on.",
+                    isOn: $vpn.blocksWebRTC
+                )
             }
             .liftCard(scheme)
 
