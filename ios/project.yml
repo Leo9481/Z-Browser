@@ -121,7 +121,7 @@ targets:
           - processing
         BGTaskSchedulerPermittedIdentifiers:
           - io.github.leo9481.zenbrowser.backup
-          - io.github.leo9481.zenbrowser.downloads
+          - io.github.leo9481.zenbrowser.downloads.*
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

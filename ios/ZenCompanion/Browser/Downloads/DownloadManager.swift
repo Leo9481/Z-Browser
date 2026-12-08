@@ -388,7 +388,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
                 headers: requestHeaders,
                 file: folder.appendingPathComponent("data.part"),
                 progress: loadProgress(id),
-                connections: connections,
+                connections: min(connections, item.connectionLimit ?? connections),
                 configuration: configuration
             ) { [weak self] outcome in
                 Task { @MainActor in self?.fileEnded(id, outcome) }
@@ -401,7 +401,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
                 audioURL: item.audioURL,
                 headers: requestHeaders,
                 folder: folder,
-                connections: connections,
+                connections: min(connections, item.connectionLimit ?? connections),
                 configuration: configuration
             ) { [weak self] report in
                 Task { @MainActor in self?.streamReports[id] = report }
@@ -435,6 +435,9 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
                 // they pause, to pick up again when the app comes back.
                 guard let self, UIApplication.shared.applicationState != .active else { return }
                 self.suspendForBackground()
+            }
+            task.hasWork = { [weak self] in
+                self?.items.contains { $0.state == .running || $0.state == .finishing } ?? false
             }
         }
         task.begin(subtitle: continuedSubtitle)
@@ -513,6 +516,14 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         schedule()
     }
 
+    /// A server that refused (503 busy, 429 too many) or dropped a
+    /// connection: often a limit of one connection per download.
+    nonisolated static func refusesExtraConnections(_ error: Error) -> Bool {
+        if let http = error as? HTTPError { return http.status == 503 || http.status == 429 }
+        if let url = error as? URLError { return url.code == .networkConnectionLost }
+        return false
+    }
+
     /// A failure that's only the network gets a few more tries by itself.
     private func failed(_ id: UUID, _ error: Error) {
         guard let index = index(id) else { return }
@@ -526,6 +537,11 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         }
         if temporary, retriesAutomatically, items[index].retriesUsed < 5 {
             items[index].retriesUsed += 1
+            // Some servers take one connection per download: when they turn
+            // the others away, the next tries use just one.
+            if Self.refusesExtraConnections(error), connections > 1 {
+                items[index].connectionLimit = 1
+            }
             items[index].state = .paused
             items[index].resumesByItself = true
             items[index].failure = String(localized: "Connection lost. Trying again\u{2026}")

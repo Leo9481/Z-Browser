@@ -20427,6 +20427,52 @@
         }
       }
     },
+    "iOS didn’t allow downloads to keep going in the background: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS hat nicht erlaubt, dass Downloads im Hintergrund weiterlaufen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS no permitió que las descargas siguieran en segundo plano: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS n’a pas autorisé les téléchargements à continuer en arrière-plan : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS non ha permesso ai download di continuare in background: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iOS não permitiu que os downloads continuassem em segundo plano: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS не разрешила продолжать загрузки в фоне: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 未允许下载在后台继续：%@"
+          }
+        }
+      }
+    },
     "iOS lets only browsers Apple approved use the passkeys in Apple Passwords or Proton Pass, and a sideloaded app can’t be one. Add a Z-Browser passkey in each account’s security settings; your other passkeys keep working elsewhere.": {
       "localizations": {
         "de": {

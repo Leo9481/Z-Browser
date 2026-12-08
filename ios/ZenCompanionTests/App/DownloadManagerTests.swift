@@ -336,6 +336,15 @@ final class DownloadManagerTests: XCTestCase {
         XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "http://a.example.com/playlist/1")!), "HTTPS only")
     }
 
+    /// A server that turns extra connections away gets one next time.
+    func testRefusedConnectionsAreToldApart() {
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 503)))
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 429)))
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(URLError(.networkConnectionLost)))
+        XCTAssertFalse(DownloadManager.refusesExtraConnections(HTTPError(status: 500)))
+        XCTAssertFalse(DownloadManager.refusesExtraConnections(URLError(.timedOut)))
+    }
+
     func testOnlyPlausibleUserAgentsAreTaken() {
         XCTAssertTrue(PageMedia.isPlausibleUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"))
         XCTAssertFalse(PageMedia.isPlausibleUserAgent(""))

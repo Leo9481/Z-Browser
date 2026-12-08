@@ -119,7 +119,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
             end(.finished)
             return
         }
-        for index in pending { request(piece: index) }
+        // No more at once than the connections allowed: a server that
+        // takes only one would turn the others away (503) on every resume.
+        for index in pending.prefix(connections) { request(piece: index) }
     }
 
     /// Pause or cancel: the requests stop, the progress stays.
@@ -258,8 +260,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         lock.lock()
         let running = Set(pieceForTask.values)
         let waiting = progress.pieces.indices.filter { !running.contains($0) && !progress.pieces[$0].isComplete }
+        let free = max(0, connections - running.count)
         lock.unlock()
-        for index in waiting { request(piece: index) }
+        for index in waiting.prefix(free) { request(piece: index) }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -320,6 +323,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
         if complete, !othersRunning {
             end(.finished)
+        } else if pieceComplete, !complete {
+            // A connection is free: the next waiting piece takes it.
+            requestNewPieces()
         } else if !pieceComplete, let error, (error as? URLError)?.code != .cancelled {
             fail(error)
         } else if !pieceComplete, error == nil {

@@ -1,5 +1,6 @@
 import BackgroundTasks
 import Foundation
+import Observation
 import UIKit
 
 /// iOS 26 and later: downloads keep going after the reader leaves the app,
@@ -12,19 +13,28 @@ import UIKit
 /// while the app is on screen until nothing is left running.
 @available(iOS 26.0, *)
 @MainActor
+@Observable
 final class DownloadBackgroundTask {
     static let shared = DownloadBackgroundTask()
 
-    /// Listed in Info.plist (`BGTaskSchedulerPermittedIdentifiers`).
-    nonisolated static let identifier = "io.github.leo9481.zenbrowser.downloads"
+    /// Listed in Info.plist (`BGTaskSchedulerPermittedIdentifiers`) with a
+    /// wildcard, as iOS wants for continued tasks: each request gets its
+    /// own name under it.
+    nonisolated static let identifierBase = "io.github.leo9481.zenbrowser.downloads"
+    nonisolated static var wildcard: String { identifierBase + ".*" }
 
     /// Called when iOS or the reader ends the task while downloads still
     /// run.
-    var onExpired: (@MainActor () -> Void)?
+    @ObservationIgnored var onExpired: (@MainActor () -> Void)?
+    /// Whether anything is still downloading, for a task iOS starts late.
+    @ObservationIgnored var hasWork: (@MainActor () -> Bool)?
+    /// Why iOS refused the last request, if it did: shown under the list,
+    /// so a refusal isn't silent.
+    private(set) var problem: String?
 
-    private var task: BGContinuedProcessingTask?
-    /// Asked for; iOS hasn't started it yet.
-    private var requested = false
+    @ObservationIgnored private var task: BGContinuedProcessingTask?
+    /// The name of the request iOS hasn't started yet.
+    @ObservationIgnored private var requested: String?
 
     private init() {}
 
@@ -33,7 +43,7 @@ final class DownloadBackgroundTask {
 
     /// The handler, at launch: iOS only takes it then.
     nonisolated static func register() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: wildcard, using: .main) { task in
             MainActor.assumeIsolated {
                 guard let continued = task as? BGContinuedProcessingTask else {
                     task.setTaskCompleted(success: false)
@@ -45,28 +55,36 @@ final class DownloadBackgroundTask {
     }
 
     /// Asks iOS for the task, once, while the app is on screen (iOS only
-    /// starts it for work the reader began there). If iOS says no, the
-    /// downloads still have the usual short while.
+    /// takes it for work the reader began there). If iOS says no, the
+    /// downloads still have the usual short while, and `problem` says why.
     func begin(subtitle: String) {
-        guard task == nil, !requested, UIApplication.shared.applicationState == .active else { return }
+        guard task == nil, requested == nil, UIApplication.shared.applicationState == .active else { return }
+        let name = Self.identifierBase + "." + UUID().uuidString
         let request = BGContinuedProcessingTaskRequest(
-            identifier: Self.identifier,
+            identifier: name,
             title: String(localized: "Downloads"),
             subtitle: subtitle
         )
-        // Now or not at all: a request still waiting when the app leaves
-        // would start with nothing to show.
-        request.strategy = .fail
+        // Started as soon as iOS can; one that starts after the downloads
+        // ended is closed at once (`started`).
+        request.strategy = .queue
         do {
             try BGTaskScheduler.shared.submit(request)
-            requested = true
+            requested = name
+            problem = nil
         } catch {
-            requested = false
+            requested = nil
+            let code = (error as NSError).code
+            problem = "\(error.localizedDescription) (\(code))"
         }
     }
 
     private func started(_ task: BGContinuedProcessingTask) {
-        requested = false
+        requested = nil
+        guard hasWork?() ?? true else {
+            task.setTaskCompleted(success: true)
+            return
+        }
         self.task = task
         task.progress.totalUnitCount = 1000
         task.progress.completedUnitCount = 0
@@ -90,16 +108,17 @@ final class DownloadBackgroundTask {
             task.setTaskCompleted(success: true)
             self.task = nil
         }
-        if requested {
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.identifier)
-            requested = false
+        if let requested {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: requested)
+            self.requested = nil
         }
     }
 
     private func expired() {
         guard let task else { return }
         self.task = nil
-        task.setTaskCompleted(success: false)
+        // The downloads pause first, then iOS hears the task is over.
         onExpired?()
+        task.setTaskCompleted(success: false)
     }
 }
