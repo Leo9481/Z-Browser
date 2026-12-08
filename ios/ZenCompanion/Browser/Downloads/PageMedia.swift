@@ -116,8 +116,9 @@ enum PageMedia {
       if (!handler) return;
       var seen = new Set();
       var pattern = /\\.(m3u8|mpd|mp4|m4v|mov|webm|mkv|mp3|m4a|ogg|oga|opus|flac|wav)(?:[?#]|$)/i;
-      // Asked for by the page's own requests, with an address that may be a
-      // playlist without the name: checked in the app before it's listed.
+      // Asked for by the page's own requests, or given to a video element,
+      // with an address that may be a playlist without the name: checked in
+      // the app before it's listed.
       var maybe = /m3u8|(^|\\/)(playlist|manifest|master)(\\/|$)/i;
       function report(address, requested) {
         if (!address || typeof address !== 'string') return;
@@ -139,9 +140,11 @@ enum PageMedia {
         if (!target || !target.tagName) return;
         var tag = target.tagName.toLowerCase();
         if (tag !== 'video' && tag !== 'audio') return;
-        report(target.currentSrc || target.src);
+        // What a player hands to the element is what it plays: an address
+        // without .m3u8 may still be its playlist (iOS's own player loads it).
+        report(target.currentSrc || target.src, true);
         var sources = target.querySelectorAll ? target.querySelectorAll('source[src]') : [];
-        for (var i = 0; i < sources.length; i++) report(sources[i].src);
+        for (var i = 0; i < sources.length; i++) report(sources[i].src, true);
       }
       ['loadstart', 'loadedmetadata', 'play'].forEach(function (type) {
         document.addEventListener(type, function (event) { element(event.target); }, true);
@@ -249,7 +252,7 @@ struct StreamInfo: Equatable {
 
     /// Reads the playlist (and the first quality's, for live and length).
     static func load(_ url: URL, headers: RequestHeaders) async throws -> StreamInfo {
-        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration() }
+        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration(for: [url, headers.page]) }
         guard let configuration = made else { throw URLError(.notConnectedToInternet) }
         let session = URLSession(configuration: configuration, delegate: RedirectGuard(headers: headers), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }

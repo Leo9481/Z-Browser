@@ -28,6 +28,8 @@ struct SettingsSheet: View {
     @State private var model = SettingsModel()
     @State private var isShowingSignOutConfirm: Bool = false
     @State private var isShowingWhatsNew: Bool = false
+    /// Remembered by `LoginStore`, so opening Settings reads no Keychain.
+    @AppStorage(LoginStore.toMoveCountKey) private var loginsToMove = 0
 
     private var access: SettingsAccess {
         SettingsAccess(isSignedIn: account != nil)
@@ -347,9 +349,9 @@ struct SettingsSheet: View {
                         title: "Autofill",
                         systemImage: "person.badge.key",
                         scheme: scheme,
-                        subtitle: LoginStore.toMove.logins.isEmpty
+                        subtitle: loginsToMove == 0
                             ? nil
-                            : "\(LoginStore.toMove.logins.count) logins to move"
+                            : "\(loginsToMove) logins to move"
                     ) {
                         SettingsChevron(scheme: scheme)
                     }

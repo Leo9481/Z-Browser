@@ -46,9 +46,21 @@ final class LoginStore {
     /// The logins Full mode saves and fills.
     static let shared = LoginStore(label: "Z-Browser")
     /// "To move": logins kept for an export, never filled.
-    static let toMove = LoginStore(label: "Z-Browser to move")
+    static let toMove = LoginStore(label: toMoveLabel)
 
-    private(set) var logins: [SavedLogin] = []
+    private(set) var logins: [SavedLogin] = [] {
+        didSet {
+            if label == Self.toMoveLabel {
+                UserDefaults.standard.set(logins.count, forKey: Self.toMoveCountKey)
+            }
+        }
+    }
+
+    private static let toMoveLabel = "Z-Browser to move"
+    /// How many logins are waiting to be moved, remembered, so Settings can
+    /// say so without reading the Keychain: listing locked passwords makes
+    /// iOS ask for Face ID.
+    nonisolated static let toMoveCountKey = "logins.toMoveCount"
     /// Each login's keyed hash of its password (see `fingerprint`).
     @ObservationIgnored private var fingerprints: [String: Data] = [:]
 

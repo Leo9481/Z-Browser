@@ -150,6 +150,14 @@ final class BrowserVPN {
         return changed
     }
 
+    /// Whether requests to [host] skip the VPN now: a skipped site, or one
+    /// a skipped site's player loads from.
+    func goesDirect(host: String?) -> Bool {
+        guard isEnabled, let host, !host.isEmpty, !skippedSites.isEmpty else { return false }
+        let key = Self.siteKey(of: host)
+        return skippedSites[key] != nil || skippedSites.values.contains { $0.contains(key) }
+    }
+
     /// Every domain the proxy leaves alone, with its subdomains.
     var excludedDomains: [String] {
         let all = Set(skippedSites.keys).union(skippedSites.values.joined())
@@ -580,8 +588,13 @@ final class BrowserVPN {
     /// `GM_xmlhttpRequest`): through the tunnel while the VPN is on, nil
     /// while it is on but not connected. No cookies and no cache, so
     /// nothing is shared with pages, site icons or other scripts.
-    func userScriptConfiguration() -> URLSessionConfiguration? {
-        if isEnabled, port == nil { return nil }
+    ///
+    /// Requests for [addresses] (a download and the page it came from) go
+    /// out directly when one belongs to a site that skips the VPN, or to a
+    /// site its player loads from: those servers refuse the VPN.
+    func userScriptConfiguration(for addresses: [URL?] = []) -> URLSessionConfiguration? {
+        let direct = addresses.contains { goesDirect(host: $0?.host) }
+        if isEnabled, port == nil, !direct { return nil }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
@@ -589,7 +602,7 @@ final class BrowserVPN {
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 30
-        if isEnabled, let port {
+        if isEnabled, let port, !direct {
             configuration.connectionProxyDictionary = [
                 kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
                 kCFStreamPropertySOCKSProxyPort as String: port,

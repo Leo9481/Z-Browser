@@ -395,8 +395,9 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     /// Nil while the browser VPN is on but not connected: nothing may leave
     /// outside it, so downloads wait.
-    private func configuration() -> URLSessionConfiguration? {
-        guard let configuration = BrowserVPN.shared.userScriptConfiguration() else { return nil }
+    /// Direct for a site that skips the VPN (`BrowserVPN.goesDirect`).
+    private func configuration(for item: DownloadItem) -> URLSessionConfiguration? {
+        guard let configuration = BrowserVPN.shared.userScriptConfiguration(for: [item.url, item.pageURL]) else { return nil }
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 7 * 24 * 3600
         return configuration
@@ -404,8 +405,8 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     @discardableResult
     private func start(_ index: Int, finishNow: Bool = false) -> Bool {
-        guard let configuration = configuration() else { return false }
         let item = items[index]
+        guard let configuration = configuration(for: item) else { return false }
         let id = item.id
         let folder = workFolder(id)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
