@@ -1964,6 +1964,52 @@
         }
       }
     },
+    "A second layer on top of the one iOS gives every tab.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine zweite Schicht über der, die iOS jedem Tab gibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una segunda capa sobre la que iOS da a cada pestaña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une seconde couche par-dessus celle qu’iOS donne à chaque onglet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un secondo livello oltre a quello che iOS dà a ogni scheda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma segunda camada além da que o iOS dá a cada aba."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Второй слой поверх того, что iOS даёт каждой вкладке."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iOS 为每个标签页提供的保护之上再加一层。"
+          }
+        }
+      }
+    },
     "A userscript can read and change everything on the sites it runs on. Only install scripts you trust.": {
       "localizations": {
         "de": {
@@ -4764,6 +4810,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "备份已恢复"
+          }
+        }
+      }
+    },
+    "Block WebRTC": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WebRTC blockieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear WebRTC"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquer WebRTC"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca WebRTC"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear WebRTC"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать WebRTC"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "阻止 WebRTC"
           }
         }
       }
@@ -14622,6 +14714,52 @@
         }
       }
     },
+    "Do Not Track, Global Privacy Control and a common core count.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control und eine übliche Kernanzahl."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control y un número de núcleos común."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control et un nombre de cœurs courant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control e un numero di core comune."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control e um número comum de núcleos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Not Track, Global Privacy Control и обычное число ядер."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“请勿跟踪”、全球隐私控制 (GPC) 和常见的核心数。"
+          }
+        }
+      }
+    },
     "Documents": {
       "localizations": {
         "de": {
@@ -16606,6 +16744,52 @@
         }
       }
     },
+    "Extra fingerprint noise": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusätzliches Fingerprint-Rauschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruido extra en la huella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruit d’empreinte supplémentaire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rumore extra sull’impronta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruído extra na impressão digital"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дополнительный шум отпечатка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额外的指纹干扰"
+          }
+        }
+      }
+    },
     "Face ID before filling": {
       "localizations": {
         "de": {
@@ -17384,6 +17568,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "查找页面中的视频"
+          }
+        }
+      }
+    },
+    "Fingerprinting": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fingerprinting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huella digital"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empreinte numérique"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impronta digitale"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impressão digital"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цифровой отпечаток"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器指纹"
           }
         }
       }
@@ -20243,6 +20473,52 @@
         }
       }
     },
+    "Keeps your real IP from pages. Calls in pages won’t connect while the VPN is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hält deine echte IP von Seiten fern. Anrufe auf Seiten verbinden sich nicht, solange das VPN an ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oculta tu IP real a las páginas. Las llamadas en páginas no se conectarán mientras la VPN esté activada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache votre véritable IP aux pages. Les appels dans les pages ne se connecteront pas tant que le VPN est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nasconde il tuo vero IP alle pagine. Le chiamate nelle pagine non si collegheranno finché la VPN è attiva."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esconde seu IP real das páginas. Chamadas em páginas não vão se conectar enquanto a VPN estiver ativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрывает ваш настоящий IP от страниц. Звонки на страницах не будут соединяться, пока VPN включен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不让网页看到你的真实 IP。开启 VPN 时，网页中的通话将无法接通。"
+          }
+        }
+      }
+    },
     "Kept as a .ts video, which VLC and Infuse play; it couldn’t be turned into MP4.": {
       "localizations": {
         "de": {
@@ -22364,6 +22640,52 @@
         }
       }
     },
+    "Most people don’t need it: iOS already scrambles these fingerprints for each site, in normal and private tabs. Turn it on for a backup in case a site gets around Apple’s protection, or a future iOS changes it. Leave it off if photo editors, drawing pages or “are you human” checks misbehave, or if you want Z-Browser to look just like Safari: a careful page can sometimes tell these functions were changed, and that alone makes you stand out.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die meisten brauchen es nicht: iOS verwürfelt diese Fingerprints bereits für jede Website, in normalen und privaten Tabs. Schalte es als Reserve ein, falls eine Website Apples Schutz umgeht oder ein künftiges iOS ihn ändert. Lass es aus, wenn Fotoeditoren, Zeichenseiten oder „Bist du ein Mensch“-Prüfungen spinnen, oder wenn Z-Browser genau wie Safari aussehen soll: Eine gründliche Seite kann manchmal erkennen, dass diese Funktionen geändert wurden, und schon das hebt dich ab."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mayoría no lo necesita: iOS ya altera estas huellas para cada sitio, en pestañas normales y privadas. Actívalo como respaldo por si un sitio esquiva la protección de Apple o un futuro iOS la cambia. Déjalo desactivado si los editores de fotos, las páginas de dibujo o las comprobaciones de «¿eres humano?» fallan, o si quieres que Z-Browser se vea igual que Safari: una página minuciosa a veces nota que estas funciones se cambiaron, y eso solo ya te hace destacar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La plupart des gens n’en ont pas besoin : iOS brouille déjà ces empreintes pour chaque site, dans les onglets normaux et privés. Activez-le en renfort au cas où un site contournerait la protection d’Apple ou qu’un futur iOS la modifierait. Laissez-le désactivé si des éditeurs photo, des pages de dessin ou des vérifications « êtes-vous humain » fonctionnent mal, ou si vous voulez que Z-Browser ressemble exactement à Safari : une page attentive peut parfois voir que ces fonctions ont été modifiées, et cela seul vous distingue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alla maggior parte delle persone non serve: iOS rimescola già queste impronte per ogni sito, nelle schede normali e private. Attivalo come riserva nel caso un sito aggiri la protezione di Apple o un futuro iOS la cambi. Lascialo disattivato se editor di foto, pagine di disegno o controlli “sei umano?” non funzionano bene, o se vuoi che Z-Browser sembri proprio Safari: una pagina attenta a volte capisce che queste funzioni sono state cambiate, e già questo ti fa notare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A maioria das pessoas não precisa: o iOS já embaralha essas impressões digitais para cada site, em abas normais e privadas. Ative como reserva caso um site contorne a proteção da Apple ou um iOS futuro a mude. Deixe desativado se editores de fotos, páginas de desenho ou verificações de “você é humano?” derem problema, ou se quiser que o Z-Browser pareça igual ao Safari: uma página cuidadosa às vezes percebe que essas funções foram alteradas, e só isso já faz você se destacar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Большинству это не нужно: iOS уже перемешивает эти отпечатки для каждого сайта, в обычных и частных вкладках. Включите это как запасной вариант на случай, если сайт обойдёт защиту Apple или будущая iOS её изменит. Оставьте выключенным, если фоторедакторы, страницы для рисования или проверки «вы человек?» работают неправильно, или если хотите, чтобы Z-Browser выглядел в точности как Safari: внимательная страница иногда может заметить, что эти функции изменены, и уже одно это выделяет вас."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多数人不需要它：iOS 已经在普通和无痕标签页中为每个网站打乱这些指纹。如果担心某个网站绕过 Apple 的保护，或者未来的 iOS 改变了它，可以开启作为备用。如果照片编辑器、绘图网页或“你是真人吗”验证出现问题，或者你希望 Z-Browser 看起来和 Safari 完全一样，就保持关闭：细心的网页有时能看出这些函数被改过，单凭这一点就会让你与众不同。"
+          }
+        }
+      }
+    },
     "Move down": {
       "localizations": {
         "de": {
@@ -24328,6 +24650,52 @@
         }
       }
     },
+    "Off by default because they make you stand out. Safari sends neither signal, so the few browsers that do are easier to pick out of the crowd, and fingerprinting is about exactly that: what sets you apart. Privacy test sites score these as wins, but blending in with every other iPhone protects you more than asking politely. Turn them on if you’d rather state your choice than blend in.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig aus, weil du damit auffällst. Safari sendet keines der Signale, daher sind die wenigen Browser, die es tun, leichter aus der Menge herauszufinden – und genau darum geht es beim Fingerprinting: was dich von anderen unterscheidet. Datenschutz-Testseiten werten sie als Pluspunkt, doch in der Masse der iPhones unterzugehen schützt dich mehr als höfliches Bitten. Schalte sie ein, wenn du deine Wahl lieber kundtun als untergehen willst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado por defecto porque te hace destacar. Safari no envía ninguna de las dos señales, así que los pocos navegadores que lo hacen son más fáciles de distinguir entre la multitud, y de eso trata precisamente el fingerprinting: de lo que te diferencia. Los sitios de prueba de privacidad lo puntúan como un acierto, pero confundirte con cualquier otro iPhone te protege más que pedirlo con educación. Actívalo si prefieres expresar tu elección a pasar desapercibido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivés par défaut car ils vous font remarquer. Safari n’envoie aucun de ces signaux : les rares navigateurs qui le font sont donc plus faciles à repérer dans la foule, et c’est exactement le principe de l’empreinte numérique : ce qui vous distingue. Les sites de test de confidentialité les comptent comme des points positifs, mais se fondre parmi tous les autres iPhone vous protège davantage que demander poliment. Activez-les si vous préférez affirmer votre choix plutôt que passer inaperçu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivati per impostazione predefinita perché ti fanno notare. Safari non invia nessuno dei due segnali, quindi i pochi browser che lo fanno sono più facili da distinguere nella folla, ed è proprio questo il fingerprinting: ciò che ti rende diverso. I siti di test sulla privacy li contano come un punto a favore, ma confonderti con tutti gli altri iPhone ti protegge più che chiedere gentilmente. Attivali se preferisci dichiarare la tua scelta piuttosto che passare inosservato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desligado por padrão porque faz você se destacar. O Safari não envia nenhum dos dois sinais, então os poucos navegadores que enviam são mais fáceis de distinguir na multidão, e é exatamente disso que se trata o fingerprinting: o que diferencia você. Sites de teste de privacidade contam isso como ponto positivo, mas se misturar com todos os outros iPhones protege mais do que pedir com educação. Ative se preferir declarar sua escolha a passar despercebido."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По умолчанию выключено, потому что выделяет вас. Safari не отправляет ни один из этих сигналов, поэтому немногие браузеры, которые их отправляют, легче выделить из толпы, а отпечаток браузера как раз об этом: что отличает вас от других. Сайты проверки приватности засчитывают их как плюс, но слиться с остальными iPhone защищает лучше, чем вежливо просить. Включите, если предпочитаете заявить о своём выборе, а не сливаться с толпой."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认关闭，因为它们会让你显得与众不同。Safari 不发送这两种信号，所以少数发送它们的浏览器更容易从人群中被认出来，而指纹识别正是靠这个：找出你与他人的不同。隐私测试网站会把它们算作加分，但与其他所有 iPhone 混在一起，比礼貌地提出请求更能保护你。如果你宁愿表明自己的选择而不是融入人群，就打开它们。"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "de": {
@@ -25608,6 +25976,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "其他语言的页面在打开时自动翻译"
+          }
+        }
+      }
+    },
+    "Pages see the clock of the VPN server’s country, so the time matches the address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seiten sehen die Uhrzeit des Landes, in dem der VPN-Server steht, passend zur Adresse."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas ven la hora del país del servidor VPN, así coincide con la dirección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages voient l’heure du pays du serveur VPN, en accord avec l’adresse."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pagine vedono l’ora del Paese del server VPN, così l’orario corrisponde all’indirizzo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As páginas veem o horário do país do servidor VPN, de acordo com o endereço."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страницы видят время страны VPN-сервера, и оно совпадает с адресом."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页看到的是 VPN 服务器所在国家的时间，与地址相符。"
           }
         }
       }
@@ -27002,6 +27416,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "偏好设置"
+          }
+        }
+      }
+    },
+    "Privacy signals": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzsignale"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Señales de privacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaux de confidentialité"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segnali di privacy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sinais de privacidade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сигналы приватности"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私信号"
           }
         }
       }
@@ -42595,6 +43055,52 @@
         }
       }
     },
+    "Use the server’s time zone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitzone des Servers verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar la zona horaria del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le fuseau horaire du serveur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il fuso orario del server"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar o fuso horário do servidor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часовой пояс сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用服务器的时区"
+          }
+        }
+      }
+    },
     "Use this profile": {
       "localizations": {
         "de": {
@@ -43755,6 +44261,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "新功能"
+          }
+        }
+      }
+    },
+    "When on, pages that check see Do Not Track and Global Privacy Control turned on, asking them not to track or sell your data, and see 4 processor cores instead of your iPhone’s real count. Sites are free to ignore the requests, though GPC is a legal opt-out of data sales in some places (such as California). Pages only see them in their scripts: iOS doesn’t let browsers add them to every request. It takes effect on the next page you open.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn an, sehen Seiten, die nachsehen, Do Not Track und Global Privacy Control eingeschaltet – die Bitte, dich nicht zu verfolgen und deine Daten nicht zu verkaufen – und 4 Prozessorkerne statt der echten Anzahl deines iPhone. Seiten dürfen die Bitten ignorieren, doch GPC ist an manchen Orten (etwa Kalifornien) ein rechtlich gültiger Widerspruch gegen Datenverkäufe. Seiten sehen sie nur in ihren Skripten: iOS lässt Browser sie nicht jeder Anfrage hinzufügen. Gilt ab der nächsten Seite, die du öffnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está activado, las páginas que lo comprueban ven Do Not Track y Global Privacy Control activados, pidiéndoles que no te rastreen ni vendan tus datos, y ven 4 núcleos de procesador en lugar de los reales de tu iPhone. Los sitios pueden ignorar estas peticiones, aunque GPC es una exclusión legal de la venta de datos en algunos lugares (como California). Las páginas solo los ven en sus scripts: iOS no permite a los navegadores añadirlos a cada solicitud. Se aplica en la próxima página que abras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une fois activé, les pages qui vérifient voient Do Not Track et Global Privacy Control activés, leur demandant de ne pas vous suivre ni vendre vos données, et voient 4 cœurs de processeur au lieu du nombre réel de votre iPhone. Les sites peuvent ignorer ces demandes, mais GPC est un refus légal de la vente de données à certains endroits (comme la Californie). Les pages ne les voient que dans leurs scripts : iOS ne permet pas aux navigateurs de les ajouter à chaque requête. Prend effet sur la prochaine page ouverte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivo, le pagine che controllano vedono Do Not Track e Global Privacy Control attivi, che chiedono di non tracciarti né vendere i tuoi dati, e vedono 4 core del processore invece del numero reale del tuo iPhone. I siti possono ignorare queste richieste, ma in alcuni luoghi (come la California) GPC vale come opposizione legale alla vendita dei dati. Le pagine li vedono solo nei loro script: iOS non permette ai browser di aggiungerli a ogni richiesta. Vale dalla prossima pagina che apri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando ativado, as páginas que verificam veem Do Not Track e Global Privacy Control ligados, pedindo que não rastreiem nem vendam seus dados, e veem 4 núcleos de processador em vez do número real do seu iPhone. Os sites podem ignorar os pedidos, embora o GPC seja uma recusa legal à venda de dados em alguns lugares (como a Califórnia). As páginas só os veem nos scripts: o iOS não deixa navegadores adicioná-los a cada solicitação. Vale a partir da próxima página que você abrir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда включено, страницы, которые проверяют, видят включённые Do Not Track и Global Privacy Control — просьбу не отслеживать вас и не продавать ваши данные — и 4 ядра процессора вместо настоящего числа в вашем iPhone. Сайты могут игнорировать эти просьбы, но в некоторых местах (например, в Калифорнии) GPC — законный отказ от продажи данных. Страницы видят их только в своих скриптах: iOS не позволяет браузерам добавлять их к каждому запросу. Действует со следующей открытой страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，会检查的页面会看到“请勿跟踪”和全球隐私控制已开启，即请求它们不要跟踪你或出售你的数据；页面还会看到 4 个处理器核心，而不是你 iPhone 的实际数量。网站可以忽略这些请求，不过在某些地区（如加利福尼亚州），GPC 是对出售数据的法定拒绝。页面只能在脚本中看到它们：iOS 不允许浏览器把它们加到每个请求中。从你打开的下一个页面开始生效。"
+          }
+        }
+      }
+    },
+    "When on, Z-Browser changes a few pixels in canvas drawings and WebGL images, and audio samples by a millionth, before a page reads them. You can’t see or hear it, but the fingerprints pages make from them change on every site and at every launch. It takes effect on the next page you open.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn an, ändert Z-Browser ein paar Pixel in Canvas-Zeichnungen und WebGL-Bildern und Audiosamples um ein Millionstel, bevor eine Seite sie liest. Du siehst und hörst es nicht, aber die Fingerprints, die Seiten daraus bilden, ändern sich auf jeder Website und bei jedem Start. Es gilt ab der nächsten Seite, die du öffnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está activado, Z-Browser cambia unos pocos píxeles en los dibujos de canvas y las imágenes WebGL, y las muestras de audio en una millonésima, antes de que una página los lea. No puedes verlo ni oírlo, pero las huellas que las páginas sacan de ellos cambian en cada sitio y en cada inicio. Se aplica desde la siguiente página que abras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activé, Z-Browser modifie quelques pixels des dessins canvas et des images WebGL, et les échantillons audio d’un millionième, avant qu’une page ne les lise. Vous ne pouvez ni le voir ni l’entendre, mais les empreintes que les pages en tirent changent sur chaque site et à chaque lancement. Cela s’applique à partir de la prochaine page ouverte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivo, Z-Browser modifica alcuni pixel nei disegni canvas e nelle immagini WebGL, e i campioni audio di un milionesimo, prima che una pagina li legga. Non puoi vederlo né sentirlo, ma le impronte che le pagine ne ricavano cambiano su ogni sito e a ogni avvio. Vale dalla prossima pagina che apri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando ativado, o Z-Browser muda alguns pixels em desenhos de canvas e imagens WebGL, e amostras de áudio em um milionésimo, antes que uma página os leia. Você não consegue ver nem ouvir, mas as impressões digitais que as páginas tiram deles mudam em cada site e a cada abertura do app. Vale a partir da próxima página que você abrir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если включено, Z-Browser меняет несколько пикселей в рисунках canvas и изображениях WebGL, а аудиосэмплы — на миллионную долю, прежде чем страница их прочитает. Этого не видно и не слышно, но отпечатки, которые страницы из них делают, меняются на каждом сайте и при каждом запуске. Действует со следующей открытой страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，Z-Browser 会在网页读取之前，改动 canvas 绘图和 WebGL 图像中的少量像素，并把音频样本改变百万分之一。你看不到也听不到，但网页据此生成的指纹在每个网站、每次启动时都会不同。从你打开的下一个网页起生效。"
           }
         }
       }

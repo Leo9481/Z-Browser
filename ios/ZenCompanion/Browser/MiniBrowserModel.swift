@@ -583,6 +583,8 @@ final class MiniBrowserModel {
     /// Whether the scripts on the web view include website dark mode.
     @ObservationIgnored private var appliedDarkMode: Bool?
     @ObservationIgnored private var appliedScriptlets: String?
+    /// What the fingerprint shield on the web view does for the VPN.
+    @ObservationIgnored private var appliedShield: FingerprintShield.Settings?
     /// The userscripts on the web view: which ones, and the store's
     /// revision they were made from (their saved values go in with them).
     @ObservationIgnored private var appliedUserScripts: UserScriptKey?
@@ -793,6 +795,7 @@ final class MiniBrowserModel {
         appliedBlocking = nil
         appliedDarkMode = nil
         appliedScriptlets = nil
+        appliedShield = nil
         appliedUserScripts = nil
         zoomedWebView = nil
         appliedPageZoom = nil
@@ -1453,18 +1456,23 @@ final class MiniBrowserModel {
         let userScripts = (userScriptPageURL ?? currentURL)
             .map { userScriptStore.scripts(forPageAt: $0, isPrivate: isPrivate) } ?? []
         let userScriptKey = UserScriptKey(ids: userScripts.map(\.id), revision: userScriptStore.revision)
+        let shield = FingerprintShield.Settings.current
         guard configuration != appliedBlocking
             || usesDesktopViewport != appliedDesktopViewport
             || darkMode != appliedDarkMode
             || scriptlets != appliedScriptlets
+            || shield != appliedShield
             || userScriptKey != appliedUserScripts else { return }
         appliedBlocking = configuration
         appliedDesktopViewport = usesDesktopViewport
         appliedDarkMode = darkMode
         appliedScriptlets = scriptlets
+        appliedShield = shield
         appliedUserScripts = userScriptKey
         blocker.apply(configuration, to: controller)
         // `apply` clears every user script, this one included.
+        // First, so the page's own scripts and the others find it in place.
+        FingerprintShield.addScript(to: controller, isPrivate: isPrivate, settings: shield)
         BrowserGeolocation.addScript(to: controller)
         BrowserPageShow.addScript(to: controller)
         YouTubeFullscreen.addScript(to: controller)

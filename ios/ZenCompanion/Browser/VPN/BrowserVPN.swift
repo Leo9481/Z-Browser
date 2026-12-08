@@ -64,6 +64,36 @@ final class BrowserVPN {
     /// Stored, so views watching `isEnabled` update.
     private var enabled = UserDefaults.standard.bool(forKey: BrowserVPN.enabledKey)
 
+    /// Pages can't use WebRTC while the VPN is on. Its calls go out over
+    /// UDP, outside the VPN's proxy, so a page could learn the real IP from
+    /// them. On unless the reader allows calls. Pages pick it up from their
+    /// next load (`FingerprintShield`).
+    var blocksWebRTC = UserDefaults.standard.object(forKey: BrowserVPN.webRTCKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(blocksWebRTC, forKey: Self.webRTCKey) }
+    }
+
+    /// Whether pages loading now get WebRTC turned off.
+    var blocksWebRTCNow: Bool { isEnabled && blocksWebRTC }
+
+    /// Pages' clocks run in the server's time zone while the VPN is on, so
+    /// the time a page sees matches the address it sees. On unless the
+    /// reader wants the phone's own time in pages.
+    var followsServerTimeZone = UserDefaults.standard.object(forKey: BrowserVPN.timeZoneKey) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(followsServerTimeZone, forKey: Self.timeZoneKey)
+            if followsServerTimeZone, serverTimeZone == nil { lookUpTimeZone() }
+        }
+    }
+
+    /// The time zone of the server in use, once known (`VPNTimeZone`).
+    private(set) var serverTimeZone: String?
+
+    /// The time zone pages loading now get; nil for the phone's own.
+    var pageTimeZone: String? { isEnabled && followsServerTimeZone ? serverTimeZone : nil }
+
+    /// Zones already found, by server, so connecting again doesn't ask again.
+    private var knownTimeZones: [UUID: String] = [:]
+
     var activeProfile: Profile? {
         profiles.first { $0.id == activeProfileID } ?? profiles.first
     }
@@ -76,6 +106,8 @@ final class BrowserVPN {
 
     private static let enabledKey = "browserVPN.enabled"
     private static let profileKey = "browserVPN.profile"
+    private static let webRTCKey = "browserVPN.blocksWebRTC"
+    private static let timeZoneKey = "browserVPN.followsServerTimeZone"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
     private var port: Int?
@@ -233,6 +265,7 @@ final class BrowserVPN {
         } else {
             status = .off
             port = nil
+            serverTimeZone = nil
             removeProxy()
             let previous = connectTask
             connectTask = Task {
@@ -255,6 +288,15 @@ final class BrowserVPN {
             if let port = await Self.bringUp(server.config, user: proxyUser, pass: proxyPass) {
                 if Task.isCancelled { return }
                 currentIndex = index
+                // The zone before the proxy: no page loads until it is set,
+                // so none starts with the phone's clock.
+                serverTimeZone = knownTimeZones[server.id]
+                if serverTimeZone == nil, followsServerTimeZone,
+                   let found = await VPNTimeZone.lookUp(through: socksConfiguration(port: port)) {
+                    knownTimeZones[server.id] = found
+                    serverTimeZone = found
+                }
+                if Task.isCancelled { return }
                 self.port = port
                 applyProxy(port: port)
                 status = .connected(server.name)
@@ -273,6 +315,7 @@ final class BrowserVPN {
         UserDefaults.standard.set(false, forKey: Self.enabledKey)
         status = .off
         port = nil
+        serverTimeZone = nil
         removeProxy()
         await Task.detached { zbwg_stop() }.value
     }
@@ -319,6 +362,7 @@ final class BrowserVPN {
                     // Nothing new may pick up the dead tunnel's port while
                     // the next server comes up.
                     self.port = nil
+                    self.serverTimeZone = nil
                     self.applyProxy(port: nil)
                     let next = self.currentIndex + 1
                     let previous = self.connectTask
@@ -331,6 +375,35 @@ final class BrowserVPN {
                 }
             }
         }
+    }
+
+    /// The switch turned on while connected: the zone for pages from
+    /// their next load on.
+    private func lookUpTimeZone() {
+        guard case .connected = status, let port, servers.indices.contains(currentIndex) else { return }
+        let id = servers[currentIndex].id
+        if let known = knownTimeZones[id] {
+            serverTimeZone = known
+            return
+        }
+        Task { [self] in
+            guard let found = await VPNTimeZone.lookUp(through: socksConfiguration(port: port)) else { return }
+            knownTimeZones[id] = found
+            if case .connected = status, self.port == port { serverTimeZone = found }
+        }
+    }
+
+    /// A session's settings that go through the tunnel's proxy.
+    private func socksConfiguration(port: Int) -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [
+            kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
+            kCFStreamPropertySOCKSProxyPort as String: port,
+            kCFStreamPropertySOCKSVersion as String: kCFStreamSocketSOCKSVersion5 as String,
+            kCFStreamPropertySOCKSUser as String: proxyUser,
+            kCFStreamPropertySOCKSPassword as String: proxyPass,
+        ]
+        return configuration
     }
 
     // MARK: - WebKit
