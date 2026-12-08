@@ -362,10 +362,10 @@ struct SettingsSheet: View {
                     ZBrowserCodeSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
-                        title: "Z-Browser code",
+                        title: "Security",
                         systemImage: "lock.rectangle",
                         scheme: scheme,
-                        subtitle: ZBrowserCode.shared.isSet ? "On" : nil
+                        subtitle: ZBrowserCode.shared.isSet ? "Z-Browser code on" : nil
                     ) {
                         SettingsChevron(scheme: scheme)
                     }
@@ -775,41 +775,14 @@ private struct PagesSettingsPage: View {
             }
 
             SettingsSection(title: "Private tabs", scheme: scheme) {
-                VStack(spacing: 0) {
-                    SettingsToggleRow(
-                        title: "Lock private tabs",
-                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                        scheme: scheme,
-                        subtitle: ZBrowserCode.shared.isSet
-                            ? "Z-Browser code every time you open them"
-                            : "Face ID or passcode every time you open them",
-                        isOn: Binding(
-                            get: { privateTabs.lockEnabled },
-                            set: { on in
-                                if on {
-                                    privateTabs.lockEnabled = true
-                                } else {
-                                    // Only the owner takes the lock off.
-                                    Task {
-                                        if await DeviceOwner.confirm(String(localized: "Remove the lock on private tabs")) {
-                                            privateTabs.lockEnabled = false
-                                        }
-                                    }
-                                }
-                            }
-                        )
-                    )
-
-                    SettingsHairline(scheme: scheme)
-
-                    SettingsToggleRow(
-                        title: "Keep private tabs",
-                        systemImage: "eye.slash",
-                        scheme: scheme,
-                        subtitle: "Their data is still wiped: they reload signed out",
-                        isOn: $privateTabs.keepTabs
-                    )
-                }
+                // Their lock is under Security, with the Z-Browser code.
+                SettingsToggleRow(
+                    title: "Keep private tabs",
+                    systemImage: "eye.slash",
+                    scheme: scheme,
+                    subtitle: "Their data is still wiped: they reload signed out",
+                    isOn: $privateTabs.keepTabs
+                )
                 .liftCard(scheme)
             }
         }

@@ -37,6 +37,13 @@ enum ZBrowserCodePrompt {
     }
 
     private static func present(_ mode: ZBrowserCodeEntry.Mode) async -> ZBrowserCodeEntry.Outcome {
+        // Face ID's sheet may still be going away: wait a moment for the app
+        // to be itself again rather than give up.
+        var waited = 0
+        while UIApplication.shared.applicationState != .active, waited < 20 {
+            try? await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
         guard let presenter = BrowserDownloads.topViewController() else { return .cancelled }
         return await withCheckedContinuation { continuation in
             let once = Once()

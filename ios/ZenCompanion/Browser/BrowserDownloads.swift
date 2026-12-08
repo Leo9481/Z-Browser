@@ -678,9 +678,11 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
     /// The controller a system screen is presented from: the front of what is
     /// on display, so it also works from a sheet a page opened.
     static func topViewController() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        // Inactive too: right after Face ID the scene is on screen but not
+        // active yet, and what's shown then (the code screen) must still go up.
+        let scene = scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
         let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first
         var top = window?.rootViewController
         while let presented = top?.presentedViewController, !presented.isBeingDismissed {
