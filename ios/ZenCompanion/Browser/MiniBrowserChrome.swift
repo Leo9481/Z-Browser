@@ -652,8 +652,16 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 .liftCard(scheme)
 
             if !BrowserVPN.shared.usableProfiles.isEmpty {
-                vpnRow
-                    .liftCard(scheme)
+                VStack(spacing: 0) {
+                    vpnRow
+                    if BrowserVPN.shared.isEnabled {
+                        rowDivider
+                            .padding(.horizontal, 14)
+                        vpnVideoRow
+                            .padding(.horizontal, 14)
+                    }
+                }
+                .liftCard(scheme)
             }
 
             actionRow
@@ -1311,6 +1319,33 @@ struct MiniBrowserChrome<NavBar: View>: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(CardPressStyle())
+    }
+
+    /// "Play videos through the VPN", under the VPN while it's on
+    /// (`BrowserVPN.playsVideoThroughPage`; explained on the VPN page).
+    private var vpnVideoRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "play.rectangle")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 24)
+            Text("Play videos through the VPN")
+                .zenFont(16, weight: .medium, design: .rounded)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            Toggle("", isOn: Binding(
+                get: { BrowserVPN.shared.playsVideoThroughPage },
+                set: {
+                    BrowserVPN.shared.playsVideoThroughPage = $0
+                    // This page reloads with the change; others on their next load.
+                    model.vpnRouteChanged()
+                }
+            ))
+            .labelsHidden()
+            .tint(ink)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .onChange(of: BrowserVPN.shared.playsVideoThroughPage) { _, _ in AppServices.haptics.selectionChanged() }
     }
 
     private func vpnStatusText(_ vpn: BrowserVPN, current: String?) -> String {

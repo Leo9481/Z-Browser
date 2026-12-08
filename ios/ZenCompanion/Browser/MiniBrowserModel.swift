@@ -1440,8 +1440,9 @@ final class MiniBrowserModel {
         reloadForBlocking()
     }
 
-    /// The browser VPN connected or went off. A page whose privacy script
-    /// no longer matches (the WebRTC block, the time zone) reloads with the
+    /// The browser VPN connected or went off, or its video switch changed in
+    /// the menu. A page whose privacy script no longer matches (the WebRTC
+    /// block, the time zone, the video streams) reloads with the
     /// new one, so it doesn't carry on with the old route's. Pages asleep
     /// pick it up when they wake.
     func vpnRouteChanged() {
