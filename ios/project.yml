@@ -118,8 +118,10 @@ targets:
         UIBackgroundModes:
           - audio
           - fetch
+          - processing
         BGTaskSchedulerPermittedIdentifiers:
           - io.github.leo9481.zenbrowser.backup
+          - io.github.leo9481.zenbrowser.downloads
         LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

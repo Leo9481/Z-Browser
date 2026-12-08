@@ -12,6 +12,8 @@ struct ZenCompanionApp: App {
         WhatsNewStore.recordFirstLaunch()
         // Automatic backups may run while the app is in the background.
         BrowserBackup.registerBackgroundTask()
+        // iOS 26: downloads keep going after the app is left.
+        if #available(iOS 26.0, *) { DownloadBackgroundTask.register() }
         // The tab grid keeps an even column count on a wide phone (a Duo's fold).
         PageGridGeometry.isPhone = UIDevice.current.userInterfaceIdiom == .phone
     }

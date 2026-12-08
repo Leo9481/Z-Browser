@@ -48,7 +48,41 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     // MARK: State
 
-    private(set) var items: [DownloadItem] = []
+    private(set) var items: [DownloadItem] = [] {
+        didSet {
+            let new = Summary(items)
+            if new != summary { summary = new }
+        }
+    }
+    /// Counts for the menu badge and the panel's buttons. Changes only when
+    /// a download's state does, not with every byte, so what shows it
+    /// doesn't redraw twice a second.
+    private(set) var summary = Summary()
+
+    struct Summary: Equatable {
+        var activeCount = 0
+        var canPause = false
+        var canResume = false
+        var hasSaved = false
+        var isEmpty = true
+        var endedCount = 0
+
+        init() {}
+
+        init(_ items: [DownloadItem]) {
+            for item in items {
+                switch item.state {
+                case .running, .finishing: activeCount += 1; canPause = canPause || item.state == .running
+                case .queued: activeCount += 1; canPause = true
+                case .paused: canResume = true
+                case .saved: hasSaved = true
+                default: break
+                }
+                if !item.isActive { endedCount += 1 }
+            }
+            isEmpty = items.isEmpty
+        }
+    }
     /// Bytes a second for each running download.
     private(set) var speeds: [UUID: Double] = [:]
     /// Results shown on the capsule for a few seconds.
@@ -65,11 +99,14 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     @ObservationIgnored private var pickers: [ObjectIdentifier: (picker: UIDocumentPickerViewController, id: UUID, folder: URL)] = [:]
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var retryTasks: [UUID: Task<Void, Never>] = [:]
+    /// Set while the app's time in the background runs out: pausing frees
+    /// room, but nothing new may start just before iOS suspends the app.
+    @ObservationIgnored private var suspending = false
     /// The browser's user agent, as pages report it, so the server sees the
     /// same browser that showed the link.
     @ObservationIgnored var userAgent: String?
 
-    var activeCount: Int { items.filter { $0.state == .running || $0.state == .queued || $0.state == .finishing }.count }
+    var activeCount: Int { summary.activeCount }
 
     /// What the capsule shows: running downloads, then results fading out.
     var capsuleItems: [DownloadItem] {
@@ -309,6 +346,10 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     /// Starts waiting downloads while there's room.
     func schedule() {
+        guard !suspending else {
+            updateTicker()
+            return
+        }
         let running = items.filter { $0.state == .running || $0.state == .finishing }.count
         var room = max(1, simultaneous) - running
         for index in items.indices.reversed() where room > 0 && items[index].state == .queued {
@@ -376,7 +417,45 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
             streams[id] = (transfer, task)
         }
         save(force: true)
+        beginContinuedTask()
         return true
+    }
+
+    // MARK: - Leaving the app (iOS 26)
+
+    /// iOS 26: asks iOS to keep the downloads going after the app is left
+    /// (see `DownloadBackgroundTask`). Earlier versions get the usual short
+    /// while.
+    private func beginContinuedTask() {
+        guard #available(iOS 26.0, *) else { return }
+        let task = DownloadBackgroundTask.shared
+        if task.onExpired == nil {
+            task.onExpired = { [weak self] in
+                // Stopped from the Lock Screen or by iOS: in the background
+                // they pause, to pick up again when the app comes back.
+                guard let self, UIApplication.shared.applicationState != .active else { return }
+                self.suspendForBackground()
+            }
+        }
+        task.begin(subtitle: continuedSubtitle)
+    }
+
+    private func updateContinuedTask() {
+        guard #available(iOS 26.0, *), DownloadBackgroundTask.shared.isRunning else { return }
+        let running = items.filter { ($0.state == .running || $0.state == .finishing) && $0.totalBytes > 0 }
+        let total = running.reduce(Int64(0)) { $0 + $1.totalBytes }
+        let done = running.reduce(Int64(0)) { $0 + min($1.bytesReceived, $1.totalBytes) }
+        DownloadBackgroundTask.shared.update(
+            fraction: total > 0 ? Double(done) / Double(total) : 0,
+            subtitle: continuedSubtitle
+        )
+    }
+
+    /// What's arriving: the first file's name, and how many more.
+    private var continuedSubtitle: String {
+        let running = items.filter { $0.state == .running || $0.state == .finishing }
+        guard let first = running.first else { return "" }
+        return running.count > 1 ? "\(first.fileName) +\(running.count - 1)" : first.fileName
     }
 
     private func fileEnded(_ id: UUID, _ outcome: FileTransfer.Outcome) {
@@ -567,6 +646,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         } else if !running {
             ticker?.cancel()
             ticker = nil
+            if #available(iOS 26.0, *) { DownloadBackgroundTask.shared.end() }
         }
     }
 
@@ -602,6 +682,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
             for (id, transfer) in transfers { persistProgress(id, transfer.snapshot.progress) }
             save(force: true)
         }
+        updateContinuedTask()
         updateTicker()
     }
 
@@ -611,6 +692,8 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     /// pause and carry on when the app comes back.
     @objc private func enteredBackground() {
         guard !transfers.isEmpty || !streams.isEmpty, backgroundTask == .invalid else { return }
+        // iOS 26: iOS keeps them going for as long as they need.
+        if #available(iOS 26.0, *), DownloadBackgroundTask.shared.isRunning { return }
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Downloads") { [weak self] in
             MainActor.assumeIsolated {
                 self?.suspendForBackground()
@@ -619,6 +702,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     }
 
     private func suspendForBackground() {
+        suspending = true
         for item in items where item.state == .running {
             pause(item.id)
             if let index = index(item.id) { items[index].resumesByItself = true }
@@ -631,6 +715,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     }
 
     @objc private func becameActive() {
+        suspending = false
         if backgroundTask != .invalid {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid

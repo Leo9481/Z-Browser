@@ -303,6 +303,25 @@ final class DownloadManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testTheSummaryChangesOnlyWithStates() {
+        func item(_ state: DownloadItem.State) -> DownloadItem {
+            DownloadItem(id: UUID(), kind: .file, state: state, url: URL(string: "https://a.com/f")!, fileName: "f", createdAt: Date())
+        }
+        var items = [item(.running), item(.queued), item(.paused), item(.saved), item(.failed)]
+        let summary = DownloadManager.Summary(items)
+        XCTAssertEqual(summary.activeCount, 2)
+        XCTAssertTrue(summary.canPause)
+        XCTAssertTrue(summary.canResume)
+        XCTAssertTrue(summary.hasSaved)
+        XCTAssertEqual(summary.endedCount, 2)
+        XCTAssertFalse(summary.isEmpty)
+        // Bytes arriving don't change it, so what shows it doesn't redraw.
+        items[0].bytesReceived = 5_000
+        XCTAssertEqual(DownloadManager.Summary(items), summary)
+        XCTAssertTrue(DownloadManager.Summary([]).isEmpty)
+    }
+
+    @MainActor
     func testFileNamesComeFromTheAddress() {
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/dl/My%20File.zip?x=1")!), "My File.zip")
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/")!), "a.com")
