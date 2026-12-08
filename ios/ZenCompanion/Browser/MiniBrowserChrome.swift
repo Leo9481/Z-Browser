@@ -656,17 +656,11 @@ struct MiniBrowserChrome<NavBar: View>: View {
             if !BrowserVPN.shared.usableProfiles.isEmpty {
                 AnyView(VStack(spacing: 0) {
                     vpnRow
-                    if BrowserVPN.shared.isEnabled {
+                    if BrowserVPN.shared.isEnabled, let host = model.blockingHost {
                         rowDivider
                             .padding(.horizontal, 14)
-                        vpnVideoRow
+                        vpnSkipRow(host)
                             .padding(.horizontal, 14)
-                        if let host = model.blockingHost {
-                            rowDivider
-                                .padding(.horizontal, 14)
-                            vpnSkipRow(host)
-                                .padding(.horizontal, 14)
-                        }
                     }
                 }
                 .liftCard(scheme))
@@ -1327,33 +1321,6 @@ struct MiniBrowserChrome<NavBar: View>: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(CardPressStyle())
-    }
-
-    /// "Play videos through the VPN", under the VPN while it's on
-    /// (`BrowserVPN.playsVideoThroughPage`; explained on the VPN page).
-    private var vpnVideoRow: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "play.rectangle")
-                .font(.system(size: 16, weight: .semibold))
-                .frame(width: 24)
-            Text("Play videos through the VPN")
-                .zenFont(16, weight: .medium, design: .rounded)
-                .lineLimit(2)
-            Spacer(minLength: 8)
-            Toggle("", isOn: Binding(
-                get: { BrowserVPN.shared.playsVideoThroughPage },
-                set: {
-                    BrowserVPN.shared.playsVideoThroughPage = $0
-                    // This page reloads with the change; others on their next load.
-                    model.vpnRouteChanged()
-                }
-            ))
-            .labelsHidden()
-            .tint(ink)
-        }
-        .frame(minHeight: 44)
-        .accessibilityElement(children: .combine)
-        .onChange(of: BrowserVPN.shared.playsVideoThroughPage) { _, _ in AppServices.haptics.selectionChanged() }
     }
 
     /// "Skip the VPN on this site", under the VPN while it's on: the site

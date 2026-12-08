@@ -77,10 +77,10 @@ final class BrowserVPN {
 
     /// Video streams are fetched by the page while the VPN is on: pages are
     /// told native HLS is missing, so players use Media Source through the
-    /// VPN's proxy, not iOS's own player, which may go around it. On unless
-    /// the reader wants iOS's player (and AirPlay) back. Pages pick it up
-    /// from their next load (`FingerprintShield`).
-    var playsVideoThroughPage = UserDefaults.standard.object(forKey: BrowserVPN.videoKey) as? Bool ?? true {
+    /// VPN's proxy, not iOS's own player, which may go around it. Off unless
+    /// the reader turns it on in Settings (iOS's player keeps AirPlay).
+    /// Pages pick it up from their next load (`FingerprintShield`).
+    var playsVideoThroughPage = UserDefaults.standard.object(forKey: BrowserVPN.videoKey) as? Bool ?? false {
         didSet { UserDefaults.standard.set(playsVideoThroughPage, forKey: Self.videoKey) }
     }
 
@@ -189,7 +189,8 @@ final class BrowserVPN {
     private static let profileKey = "browserVPN.profile"
     private static let webRTCKey = "browserVPN.blocksWebRTC"
     private static let timeZoneKey = "browserVPN.followsServerTimeZone"
-    private static let videoKey = "browserVPN.videoThroughPage"
+    /// A new name when it became off by default, so it starts off for all.
+    private static let videoKey = "browserVPN.videoThroughPage.v2"
     private static let skippedKey = "browserVPN.skippedSites"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
