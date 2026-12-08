@@ -720,7 +720,13 @@ final class OpenPagesStore: MiniBrowserPageHost {
     }
 
     func pageProcessDidTerminate(_ model: MiniBrowserModel) -> Bool {
-        guard let page = allPages.first(where: { $0.model === model }), page.id != activeID else { return false }
+        guard let page = allPages.first(where: { $0.model === model }) else { return false }
+        guard page.id != activeID else {
+            // The page in front ran out of memory: the others let theirs go,
+            // so its reload has room.
+            trimLivePages(limit: 1)
+            return false
+        }
         putToSleep(page)
         return true
     }

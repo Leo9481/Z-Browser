@@ -1618,11 +1618,26 @@ final class MiniBrowserModel {
     }
 
     func retryFailedLoad() {
+        if pageError == .crashed {
+            reviveAfterCrash()
+            return
+        }
         guard let failedURL else {
             webView?.reload()
             return
         }
         load(url: failedURL)
+    }
+
+    /// The page's process was ended (usually for memory). Asking the same web
+    /// view to load again often does nothing: it stays tied to the ended
+    /// process. A new web view gets a new one, as after a relaunch, and picks
+    /// up the page's history, so Back still works.
+    private func reviveAfterCrash() {
+        let history = sleep()
+        pageError = nil
+        failedURL = nil
+        wake(history: history)
     }
 
     /// Searches for the host that couldn't be found, usually a typo.
