@@ -184,6 +184,13 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: AutofillBridge.handlerName
         )
         MiniBrowserModel.addCredentialScripts(to: configuration.userContentController)
+        // Videos and streams the page loads, for the menu's media sheet.
+        configuration.userContentController.add(
+            PageMedia.Handler(model: model),
+            contentWorld: .page,
+            name: PageMedia.handlerName
+        )
+        PageMedia.addScript(to: configuration.userContentController)
         // A call's sound for a screen recording, taken from inside the page.
         configuration.userContentController.add(
             PageSound.Handler(),
@@ -1009,6 +1016,8 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
         // of the old one waiting in the keyboard bar.
         MainActor.assumeIsolated {
             if model?.videoFullscreen == true { model?.videoFullscreen = false }
+            // A new document starts its own list of media.
+            if model?.pageMedia.isEmpty == false { model?.pageMedia = [] }
             if let model { PasskeyAuthenticator.shared.pageChanged(in: model) }
         }
         // A committed document is on screen: the chrome starts over for it,

@@ -449,6 +449,20 @@ final class BrowserDownloads: NSObject, WKDownloadDelegate, UIDocumentPickerDele
                     self.decline(download, completionHandler)
                     return
                 }
+                // An HTTPS file goes to the download manager: several
+                // connections, pause and resume, and it survives a quit.
+                if let request = download.originalRequest, DownloadManager.canTakeOver(request),
+                   let address = response.url ?? request.url, address.scheme?.lowercased() == "https" {
+                    DownloadManager.shared.addFile(
+                        url: address,
+                        fileName: suggestedName,
+                        page: model.pageURL,
+                        from: model,
+                        expectedBytes: response.expectedContentLength
+                    )
+                    self.decline(download, completionHandler)
+                    return
+                }
                 guard let folder = Self.makeTemporaryFolder() else {
                     self.fail(
                         download,
