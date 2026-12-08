@@ -204,6 +204,8 @@ private struct PageMediaRow: View {
             info = try await StreamInfo.load(media.url, headers: headers)
         } catch {
             loadFailed = true
+            // Only a guess, and not a playlist after all: not a video.
+            if media.isGuess { model.pageMedia.removeAll { $0.url == media.url } }
         }
     }
 

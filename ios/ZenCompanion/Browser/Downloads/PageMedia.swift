@@ -11,9 +11,14 @@ struct DetectedMedia: Identifiable, Equatable {
     var id: URL { url }
     let url: URL
     let kind: Kind
-    /// The page that played it.
+    /// The page that played it: the frame's own address when a frame did,
+    /// so its requests carry what the frame's player sends.
     let pageURL: URL?
     let pageTitle: String
+    /// A stream known only by an address that looks like a playlist (no
+    /// `.m3u8` in the name, as some players serve them): listed once its
+    /// playlist reads, dropped if it isn't one.
+    var isGuess = false
 }
 
 /// Watches pages for media without changing them: it reads the requests the
@@ -69,19 +74,34 @@ enum PageMedia {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
             let isMain = message.frameInfo.isMainFrame
+            let frameURL = message.frameInfo.request.url
             MainActor.assumeIsolated {
-                guard let model, let text = body["url"] as? String, let url = URL(string: text),
-                      let kind = PageMedia.kind(of: url) else { return }
+                guard let model, let text = body["url"] as? String, let url = URL(string: text) else { return }
+                let known = PageMedia.kind(of: url)
+                let guess = known == nil && body["guess"] as? Bool == true && PageMedia.looksLikePlaylist(url)
+                guard let kind = known ?? (guess ? .hls : nil) else { return }
                 guard !model.pageMedia.contains(where: { $0.url == url }), model.pageMedia.count < PageMedia.limit else { return }
                 let title = isMain ? (body["title"] as? String ?? "") : ""
+                let frame = frameURL.flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
                 model.pageMedia.append(DetectedMedia(
                     url: url,
                     kind: kind,
-                    pageURL: model.pageURL,
-                    pageTitle: title.isEmpty ? model.pageTitle : title
+                    pageURL: isMain ? model.pageURL : (frame ?? model.pageURL),
+                    pageTitle: title.isEmpty ? model.pageTitle : title,
+                    isGuess: guess
                 ))
             }
         }
+    }
+
+    /// An address a player may load a playlist from without naming it
+    /// `.m3u8`: "m3u8" somewhere in it, or a path part called playlist,
+    /// manifest or master (`https://host/playlist/803138?token=…`).
+    static func looksLikePlaylist(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https" else { return false }
+        if url.absoluteString.lowercased().contains("m3u8") { return true }
+        let parts = url.path.lowercased().split(separator: "/")
+        return parts.contains { ["playlist", "manifest", "master"].contains(String($0)) }
     }
 
     /// Printable ASCII and not too long, as real ones are.
@@ -96,17 +116,24 @@ enum PageMedia {
       if (!handler) return;
       var seen = new Set();
       var pattern = /\\.(m3u8|mpd|mp4|m4v|mov|webm|mkv|mp3|m4a|ogg|oga|opus|flac|wav)(?:[?#]|$)/i;
-      function report(address) {
+      // Asked for by the page's own requests, with an address that may be a
+      // playlist without the name: checked in the app before it's listed.
+      var maybe = /m3u8|(^|\\/)(playlist|manifest|master)(\\/|$)/i;
+      function report(address, requested) {
         if (!address || typeof address !== 'string') return;
         if (address.indexOf('blob:') === 0 || address.indexOf('data:') === 0) return;
         var absolute;
         try { absolute = new URL(address, location.href).href; } catch (e) { return; }
         var path = absolute.split('#')[0];
         try { path = new URL(absolute).pathname; } catch (e) {}
-        if (!pattern.test(path)) return;
+        var named = pattern.test(path);
+        var guess = !named && requested && absolute.indexOf('https:') === 0 && maybe.test(absolute.split('#')[0]);
+        if (!named && !guess) return;
         if (seen.has(absolute)) return;
         seen.add(absolute);
-        try { handler.postMessage({ url: absolute, title: document.title || '' }); } catch (e) {}
+        var message = { url: absolute, title: document.title || '' };
+        if (guess) message.guess = true;
+        try { handler.postMessage(message); } catch (e) {}
       }
       function element(target) {
         if (!target || !target.tagName) return;
@@ -121,7 +148,9 @@ enum PageMedia {
       });
       try {
         var observer = new PerformanceObserver(function (list) {
-          list.getEntries().forEach(function (entry) { report(entry.name); });
+          list.getEntries().forEach(function (entry) {
+            report(entry.name, entry.initiatorType === 'xmlhttprequest' || entry.initiatorType === 'fetch');
+          });
         });
         observer.observe({ type: 'resource', buffered: true });
       } catch (e) {}

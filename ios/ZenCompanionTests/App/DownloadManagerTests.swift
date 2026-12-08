@@ -326,6 +326,16 @@ final class DownloadManagerTests: XCTestCase {
         XCTAssertNotEqual(locked.segments.first?.key.method, .aes128)
     }
 
+    /// Players that load their playlist from an address without ".m3u8".
+    func testPlaylistAddressesWithoutTheNameAreGuessed() {
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://vixcloud.example/playlist/803138?token=x&b=1")!))
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/get?type=m3u8")!))
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/v/42/master")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/api/stats")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/playlists/42")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "http://a.example.com/playlist/1")!), "HTTPS only")
+    }
+
     func testOnlyPlausibleUserAgentsAreTaken() {
         XCTAssertTrue(PageMedia.isPlausibleUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"))
         XCTAssertFalse(PageMedia.isPlausibleUserAgent(""))
