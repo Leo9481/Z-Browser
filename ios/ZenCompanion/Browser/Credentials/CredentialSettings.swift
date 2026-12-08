@@ -107,10 +107,17 @@ final class CredentialSettings {
 /// Face ID, if that's on), otherwise Face ID, Touch ID or the iPhone's
 /// passcode, asked by iOS itself.
 enum DeviceOwner {
-    /// Whether the iPhone has a passcode: without one nothing can be locked,
-    /// so passkeys and saved passwords stay off.
+    /// Whether the iPhone has a passcode: without one iOS locks nothing, so
+    /// passkeys stay off and saved passwords need the Z-Browser code.
     static var hasPasscode: Bool {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+    }
+
+    /// Whether there's a way to ask the owner, so saved passwords can be
+    /// kept: the iPhone's passcode, or else a Z-Browser code.
+    @MainActor
+    static var canLock: Bool {
+        hasPasscode || ZBrowserCode.shared.isSet
     }
 
     /// Asks with [reason]; false when refused or cancelled.
@@ -119,6 +126,7 @@ enum DeviceOwner {
         if ZBrowserCode.shared.isSet {
             let answer = await ZBrowserCode.shared.confirmWithContext(reason)
             if answer.confirmed, let context = answer.faceID { recent = (context, Date()) }
+            if answer.confirmed { codeGiven = Date() }
             return answer.confirmed
         }
         let context = LAContext()
@@ -135,6 +143,9 @@ enum DeviceOwner {
     /// The last unlock by Face ID, Touch ID or the passcode, and when.
     @MainActor private static var recent: (context: LAContext, at: Date)?
 
+    /// When the Z-Browser code was last given.
+    @MainActor private static var codeGiven: Date?
+
     /// An unlock the Keychain takes for saved passwords, which it only hands
     /// over to the owner: the one just given (for a minute, so reading
     /// several asks once), or else a new one. A new one is asked for only
@@ -142,6 +153,14 @@ enum DeviceOwner {
     /// check; nil when refused.
     @MainActor
     static func keychainContext() async -> LAContext? {
+        if !hasPasscode {
+            // Passwords kept with the Z-Browser code alone: iOS doesn't lock
+            // them, so the code is the lock.
+            guard ZBrowserCode.shared.isSet else { return nil }
+            if let codeGiven, Date().timeIntervalSince(codeGiven) < 60 { return LAContext() }
+            guard await confirm(String(localized: "Unlock your saved passwords")) else { return nil }
+            return LAContext()
+        }
         if let recent, Date().timeIntervalSince(recent.at) < 60 { return recent.context }
         let context = LAContext()
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil),

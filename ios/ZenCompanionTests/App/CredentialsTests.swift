@@ -244,6 +244,12 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(LoginStore.logins(csv: csv)).logins.count, 1)
     }
 
+    /// A password kept with the code alone is told apart by its comment,
+    /// which no fingerprint (base64) can start with.
+    func testTheCodeOnlyMarkIsNoFingerprint() {
+        XCTAssertNil(Data(base64Encoded: LoginStore.codeOnlyMark))
+    }
+
     /// A backup can't bring back a Z-Browser code, nor the passwords' key.
     func testTheCodeAndTheFingerprintKeyStayOnThisIPhone() {
         XCTAssertFalse(BackupSecrets.isSweptAlong(ZBrowserCode.Keychain.service))

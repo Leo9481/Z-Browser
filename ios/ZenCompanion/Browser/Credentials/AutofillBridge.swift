@@ -459,7 +459,7 @@ final class PageAutofill {
         guard mode != .off,
               let model, !model.isPrivate,
               scheme.lowercased() == "https", !password.isEmpty,
-              DeviceOwner.hasPasscode else { return }
+              DeviceOwner.canLock else { return }
         let host = host.lowercased()
         if mode == .hybrid {
             usernameSent(username, password: password, host: host)

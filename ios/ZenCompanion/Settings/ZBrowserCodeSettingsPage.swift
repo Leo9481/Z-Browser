@@ -3,12 +3,13 @@ import SwiftUI
 
 /// Settings › Security: the Z-Browser code (a code of the app's own, asked
 /// by every lock instead of the iPhone's passcode, optionally after Face
-/// ID) and the lock on private tabs.
+/// ID), and every lock it answers: private tabs, filling, contact info.
 struct ZBrowserCodeSettingsPage: View {
     let scheme: ColorScheme
 
     private var code: ZBrowserCode { .shared }
     @Bindable private var privateTabs = PrivateTabsSettings.shared
+    @Bindable private var credentials = CredentialSettings.shared
     @State private var working = false
     @State private var message: String?
     /// Read once: asking iOS makes a new LAContext each time.
@@ -46,7 +47,67 @@ struct ZBrowserCodeSettingsPage: View {
                 )
                 .liftCard(scheme)
             }
+
+            SettingsSection(title: "Autofill", scheme: scheme) {
+                autofillSection
+            }
         }
+    }
+
+    /// The locks on filling. Saved passwords always ask: iOS (or, without
+    /// a passcode, the code) locks each one.
+    @ViewBuilder
+    private var autofillSection: some View {
+        VStack(spacing: 0) {
+            SettingsToggleRow(
+                title: code.isSet ? "Z-Browser code before filling" : "Face ID before filling",
+                systemImage: code.isSet ? "lock.rectangle" : "faceid",
+                scheme: scheme,
+                subtitle: "Usernames in Hybrid mode, and to see them",
+                isOn: Binding(
+                    get: { credentials.usernameAuth },
+                    set: { on in
+                        if on {
+                            credentials.usernameAuth = true
+                        } else {
+                            // Only the owner takes the lock off.
+                            Task {
+                                if await DeviceOwner.confirm(String(localized: "Remove the lock before filling")) {
+                                    credentials.usernameAuth = false
+                                }
+                            }
+                        }
+                    }
+                )
+            )
+            SettingsHairline(scheme: scheme)
+            SettingsToggleRow(
+                title: "Lock contact info",
+                systemImage: code.isSet ? "lock.rectangle" : "faceid",
+                scheme: scheme,
+                subtitle: "Asked to open it and before every fill",
+                isOn: Binding(
+                    get: { credentials.contactLocked },
+                    set: { on in
+                        if on {
+                            credentials.contactLocked = true
+                        } else {
+                            Task {
+                                if await DeviceOwner.confirm(String(localized: "Remove the lock on your contact info")) {
+                                    credentials.contactLocked = false
+                                }
+                            }
+                        }
+                    }
+                )
+            )
+        }
+        .liftCard(scheme)
+
+        Text("Saved passwords always ask for Face ID, the passcode or the Z-Browser code before filling.")
+            .zenFont(13, design: .rounded)
+            .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -144,7 +205,11 @@ struct ZBrowserCodeSettingsPage: View {
         message = nil
         guard await ZBrowserCodePrompt.ask(reason: String(localized: "Turn off the Z-Browser code"), faceID: false) else { return }
         code.remove()
-        message = String(localized: "The Z-Browser code is off. The locks ask for Face ID or the iPhone\u{2019}s passcode again.")
+        if DeviceOwner.hasPasscode {
+            message = String(localized: "The Z-Browser code is off. The locks ask for Face ID or the iPhone\u{2019}s passcode again.")
+        } else {
+            message = String(localized: "The Z-Browser code is off. Without a passcode on this iPhone, saved passwords can\u{2019}t be used until you set a code again.")
+        }
     }
 
     /// Turning Face ID on asks for the code; turning it off only makes the

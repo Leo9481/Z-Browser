@@ -4400,6 +4400,52 @@
         }
       }
     },
+    "Asked to open it and before every fill": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Öffnen und vor jedem Ausfüllen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al abrirlos y antes de cada relleno"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’ouverture et avant chaque remplissage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All’apertura e prima di ogni compilazione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao abrir e antes de cada preenchimento"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При открытии и перед каждым заполнением"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开时及每次填充前都会询问"
+          }
+        }
+      }
+    },
     "Asked to open this page and before every fill": {
       "localizations": {
         "de": {
@@ -22778,6 +22824,52 @@
         }
       }
     },
+    "Lock contact info": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontaktdaten sperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear datos de contacto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouiller les coordonnées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca dati di contatto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear dados de contato"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать контактные данные"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定联系信息"
+          }
+        }
+      }
+    },
     "Lock private tabs": {
       "localizations": {
         "de": {
@@ -31832,6 +31924,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存储的密码中已包含全部。"
+          }
+        }
+      }
+    },
+    "Saved passwords always ask for Face ID, the passcode or the Z-Browser code before filling.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesicherte Passwörter fragen vor dem Ausfüllen immer nach Face ID, dem iPhone-Code oder dem Z-Browser-Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las contraseñas guardadas siempre piden Face ID, el código del iPhone o el código de Z-Browser antes de rellenar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots de passe enregistrés demandent toujours Face ID, le code de l’iPhone ou le code Z-Browser avant le remplissage."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le password salvate chiedono sempre Face ID, il codice dell’iPhone o il codice Z-Browser prima di compilare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As senhas salvas sempre pedem o Face ID, o código do iPhone ou o código do Z-Browser antes de preencher."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые пароли всегда запрашивают Face ID, код-пароль или код Z-Browser перед заполнением."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存储的密码在填充前始终要求面容 ID、iPhone 密码或 Z-Browser 密码。"
           }
         }
       }
@@ -42027,6 +42165,52 @@
         }
       }
     },
+    "The Z-Browser code is off. Without a passcode on this iPhone, saved passwords can’t be used until you set a code again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Z-Browser-Code ist ausgeschaltet. Ohne iPhone-Code können gesicherte Passwörter erst wieder verwendet werden, wenn du einen Code festlegst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de Z-Browser está desactivado. Sin código en este iPhone, las contraseñas guardadas no se pueden usar hasta que vuelvas a configurar uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code Z-Browser est désactivé. Sans code sur cet iPhone, les mots de passe enregistrés ne peuvent pas être utilisés tant que vous n’en définissez pas un nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice Z-Browser è disattivato. Senza un codice su questo iPhone, le password salvate non si possono usare finché non ne imposti uno di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código do Z-Browser está desativado. Sem código neste iPhone, as senhas salvas não podem ser usadas até você definir um código novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser выключен. Без код-пароля на этом iPhone сохранённые пароли нельзя использовать, пока вы снова не зададите код."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码已关闭。由于这台 iPhone 未设置密码，在重新设置 Z-Browser 密码之前无法使用已存储的密码。"
+          }
+        }
+      }
+    },
     "The Z-Browser code is on.": {
       "localizations": {
         "de": {
@@ -42345,6 +42529,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备没有安全隔区。请改为将通行密钥存储在钥匙串中。"
+          }
+        }
+      }
+    },
+    "This iPhone has no passcode. Set a Z-Browser code to keep saved passwords; passkeys need a passcode.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses iPhone hat keinen Code. Lege einen Z-Browser-Code fest, um Passwörter zu sichern; Passkeys brauchen einen iPhone-Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no tiene código. Configura un código de Z-Browser para guardar contraseñas; las llaves de acceso necesitan un código en el iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone n’a pas de code. Définissez un code Z-Browser pour enregistrer des mots de passe ; les clés d’identification nécessitent un code sur l’iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo iPhone non ha un codice. Imposta un codice Z-Browser per salvare le password; le passkey richiedono un codice sull’iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone não tem código. Defina um código do Z-Browser para salvar senhas; as chaves-senha precisam de um código no iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом iPhone нет код-пароля. Задайте код Z-Browser, чтобы сохранять пароли; для ключей входа нужен код-пароль iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 未设置密码。请设置 Z-Browser 密码以存储密码；通行密钥需要 iPhone 密码。"
+          }
+        }
+      }
+    },
+    "This iPhone has no passcode: saved passwords are locked by the Z-Browser code alone, and passkeys are off. Set a passcode for both.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses iPhone hat keinen Code: Gesicherte Passwörter sind nur durch den Z-Browser-Code geschützt, und Passkeys sind aus. Lege einen iPhone-Code fest, um beides zu schützen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no tiene código: las contraseñas guardadas solo están protegidas por el código de Z-Browser y las llaves de acceso están desactivadas. Configura un código en el iPhone para ambas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone n’a pas de code : les mots de passe enregistrés ne sont protégés que par le code Z-Browser, et les clés d’identification sont désactivées. Définissez un code sur l’iPhone pour les deux."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo iPhone non ha un codice: le password salvate sono protette solo dal codice Z-Browser e le passkey sono disattivate. Imposta un codice sull’iPhone per entrambe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone não tem código: as senhas salvas são protegidas apenas pelo código do Z-Browser, e as chaves-senha estão desativadas. Defina um código no iPhone para ambos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом iPhone нет код-пароля: сохранённые пароли защищены только кодом Z-Browser, а ключи входа выключены. Установите код-пароль iPhone, чтобы защитить и то и другое."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 未设置密码：已存储的密码仅受 Z-Browser 密码保护，通行密钥已关闭。请设置 iPhone 密码以同时使用两者。"
           }
         }
       }
@@ -44523,6 +44799,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "用户名在这里，密码在 Apple“密码”中"
+          }
+        }
+      }
+    },
+    "Usernames in Hybrid mode, and to see them": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzernamen im Modus „Hybrid“ und um sie anzusehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres de usuario en el modo Híbrido, y para verlos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noms d’utilisateur en mode Hybride, et pour les afficher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomi utente in modalità Ibrida, e per vederli"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomes de usuário no modo Híbrido, e para vê-los"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имена пользователей в гибридном режиме и для их просмотра"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "混合模式下的用户名，以及查看用户名时"
           }
         }
       }

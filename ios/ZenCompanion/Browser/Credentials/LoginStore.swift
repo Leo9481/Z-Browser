@@ -81,6 +81,7 @@ final class LoginStore {
         }
         var prints: [String: Data] = [:]
         var unprotected: [SavedLogin] = []
+        let hasPasscode = DeviceOwner.hasPasscode
         logins = items.compactMap { item -> SavedLogin? in
             guard let host = item[kSecAttrServer as String] as? String else { return nil }
             let login = SavedLogin(
@@ -88,16 +89,21 @@ final class LoginStore {
                 username: item[kSecAttrAccount as String] as? String ?? "",
                 createdAt: item[kSecAttrCreationDate as String] as? Date
             )
-            if let text = item[kSecAttrComment as String] as? String, let print = Data(base64Encoded: text) {
+            let comment = item[kSecAttrComment as String] as? String
+            let byCode = comment?.hasPrefix(Self.codeOnlyMark) == true
+            let text = byCode ? String(comment!.dropFirst(Self.codeOnlyMark.count)) : comment
+            if let text, let print = Data(base64Encoded: text), !print.isEmpty {
                 prints[login.id] = print
-            } else {
+                // Kept with the code alone: locked by iOS once it can be.
+                if byCode && hasPasscode { unprotected.append(login) }
+            } else if !byCode || hasPasscode {
                 unprotected.append(login)
             }
             return login
         }
         .sorted { ($0.site, $0.host, $0.username) < ($1.site, $1.host, $1.username) }
         fingerprints = prints
-        if !unprotected.isEmpty, lockOlderLogins(unprotected) { reload() }
+        if !unprotected.isEmpty, hasPasscode, lockOlderLogins(unprotected) { reload() }
     }
 
     // MARK: Locking
@@ -124,17 +130,28 @@ final class LoginStore {
     /// The Keychain item for a login, locked; nil when no lock can be made.
     /// The hash goes in the comment, as text: internet-password items take
     /// only their own attributes (a generic item's would refuse the save).
+    /// On an iPhone without a passcode iOS can't lock it: it's kept on this
+    /// iPhone only, behind the Z-Browser code, and marked so that it gets
+    /// the lock once a passcode is set.
     private func entry(host: String, username: String, password: String) -> [String: Any]? {
-        guard let lock = Self.lock() else { return nil }
         var entry = match(host: host, username: username)
         entry[kSecValueData as String] = Data(password.utf8)
         entry[kSecAttrProtocol as String] = kSecAttrProtocolHTTPS
-        entry[kSecAttrAccessControl as String] = lock
-        if let key = Self.fingerprintKey {
-            entry[kSecAttrComment as String] = Self.fingerprint(password, key: key).base64EncodedString()
+        let print = Self.fingerprintKey.map { Self.fingerprint(password, key: $0).base64EncodedString() }
+        if DeviceOwner.hasPasscode, let lock = Self.lock() {
+            entry[kSecAttrAccessControl as String] = lock
+            if let print { entry[kSecAttrComment as String] = print }
+        } else if ZBrowserCode.shared.isSet {
+            entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            entry[kSecAttrComment as String] = Self.codeOnlyMark + (print ?? "")
+        } else {
+            return nil
         }
         return entry
     }
+
+    /// Starts the comment of a password kept with the Z-Browser code alone.
+    nonisolated static let codeOnlyMark = "code:"
 
     /// Passwords saved before they were locked by the Keychain get the
     /// lock, once, without asking (they can still be read freely until

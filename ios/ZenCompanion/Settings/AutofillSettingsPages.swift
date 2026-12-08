@@ -19,10 +19,26 @@ struct AutofillSettingsPage: View {
     var body: some View {
         SettingsSubpage(title: "Autofill", scheme: scheme) {
             if !DeviceOwner.hasPasscode {
-                Label("Set a passcode on this iPhone to use passkeys and saved passwords.", systemImage: "exclamationmark.triangle")
-                    .zenFont(14, design: .rounded)
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if ZBrowserCode.shared.isSet {
+                    Label("This iPhone has no passcode: saved passwords are locked by the Z-Browser code alone, and passkeys are off. Set a passcode for both.", systemImage: "exclamationmark.triangle")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Label("This iPhone has no passcode. Set a Z-Browser code to keep saved passwords; passkeys need a passcode.", systemImage: "exclamationmark.triangle")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    NavigationLink {
+                        ZBrowserCodeSettingsPage(scheme: scheme)
+                    } label: {
+                        SettingsRow(title: "Set a Z-Browser code", systemImage: "lock.rectangle", scheme: scheme) {
+                            SettingsChevron(scheme: scheme)
+                        }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .liftCard(scheme)
+                }
             }
 
             passkeySection
@@ -132,28 +148,6 @@ struct AutofillSettingsPage: View {
                         scheme: scheme,
                         subtitle: "For the search in Apple Passwords",
                         isOn: $settings.copySiteName
-                    )
-                    SettingsHairline(scheme: scheme)
-                    SettingsToggleRow(
-                        title: ZBrowserCode.shared.isSet ? "Z-Browser code before filling" : "Face ID before filling",
-                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                        scheme: scheme,
-                        subtitle: "Also to see the usernames",
-                        isOn: Binding(
-                            get: { settings.usernameAuth },
-                            set: { on in
-                                if on {
-                                    settings.usernameAuth = true
-                                } else {
-                                    // Only the owner takes the lock off.
-                                    Task {
-                                        if await DeviceOwner.confirm(String(localized: "Remove the lock before filling")) {
-                                            settings.usernameAuth = false
-                                        }
-                                    }
-                                }
-                            }
-                        )
                     )
                 }
                 SettingsHairline(scheme: scheme)
@@ -992,31 +986,6 @@ private struct ContactInfoPage: View {
 
     var body: some View {
         SettingsSubpage(title: "Contact info", scheme: scheme) {
-            VStack(spacing: 0) {
-                SettingsToggleRow(
-                    title: ZBrowserCode.shared.isSet ? "Lock with the Z-Browser code" : "Lock with Face ID",
-                    systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                    scheme: scheme,
-                    subtitle: "Asked to open this page and before every fill",
-                    isOn: Binding(
-                        get: { settings.contactLocked },
-                        set: { on in
-                            if on {
-                                settings.contactLocked = true
-                            } else {
-                                // Only the owner takes the lock off.
-                                Task {
-                                    if await DeviceOwner.confirm(String(localized: "Remove the lock on your contact info")) {
-                                        settings.contactLocked = false
-                                    }
-                                }
-                            }
-                        }
-                    )
-                )
-            }
-            .liftCard(scheme)
-
             UnlockGate(
                 scheme: scheme,
                 reason: String(localized: "Show your contact info"),

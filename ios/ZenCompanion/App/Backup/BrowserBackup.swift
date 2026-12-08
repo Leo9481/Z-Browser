@@ -315,7 +315,7 @@ final class BrowserBackup {
     /// changed.
     func setPassword(_ password: String?) async -> Bool {
         if let password, password.count < Self.minimumPasswordLength { return false }
-        if hasPassword, DeviceOwner.hasPasscode {
+        if hasPassword, DeviceOwner.canLock {
             let reason = password == nil
                 ? String(localized: "Remove the backup password")
                 : String(localized: "Change the backup password")
