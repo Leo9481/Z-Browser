@@ -303,8 +303,11 @@ final class StreamTransfer: @unchecked Sendable {
     /// Looks at the playlist again every few seconds and takes each new
     /// piece, until the reader stops or the stream ends.
     private func record(videoURL: URL, audioURL: URL?) async throws {
-        var lastVideo = -1
-        var lastAudio = -1
+        // Picks up after the last piece already in hand: started again (the
+        // VPN changed, a pause, a relaunch), it doesn't take the pieces the
+        // playlist still lists a second time.
+        var lastVideo = lastRecorded("video")
+        var lastAudio = lastRecorded("audio")
         var videoCount = existingCount("video")
         var audioCount = existingCount("audio")
         var failures = 0
@@ -320,6 +323,7 @@ final class StreamTransfer: @unchecked Sendable {
                 if !fresh.isEmpty {
                     try await fetch(fresh, into: "video", numberFrom: videoCount)
                     videoCount += fresh.count
+                    setLastRecorded(lastVideo, "video")
                 }
                 if let audioURL {
                     let text = try await self.text(audioURL)
@@ -329,6 +333,7 @@ final class StreamTransfer: @unchecked Sendable {
                         if !freshAudio.isEmpty {
                             try await fetch(freshAudio, into: "audio", numberFrom: audioCount)
                             audioCount += freshAudio.count
+                            setLastRecorded(lastAudio, "audio")
                         }
                     }
                 }
@@ -346,6 +351,19 @@ final class StreamTransfer: @unchecked Sendable {
             }
             try await Task.sleep(for: .seconds(wait))
         }
+    }
+
+    /// The sequence number of the last piece of a live track recorded, kept
+    /// in the download's folder; -1 before the first.
+    private func lastRecorded(_ track: String) -> Int {
+        let file = folder.appendingPathComponent("\(track).last")
+        guard let text = try? String(contentsOf: file, encoding: .utf8),
+              let value = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return -1 }
+        return value
+    }
+
+    private func setLastRecorded(_ sequence: Int, _ track: String) {
+        try? String(sequence).write(to: folder.appendingPathComponent("\(track).last"), atomically: true, encoding: .utf8)
     }
 
     private func existingCount(_ track: String) -> Int {
