@@ -25,7 +25,7 @@ import WebKit
 ///   run in the server's time zone, so the time a page sees matches the
 ///   address it sees (`BrowserVPN.followsServerTimeZone`). Workers keep the
 ///   phone's zone.
-/// - With the browser VPN on, pages are told native HLS is missing, so
+/// - With the browser VPN on and its video switch on, pages are told native HLS is missing, so
 ///   players fetch video streams themselves (Media Source) through the
 ///   VPN's proxy, not through the system's player, which may go around it
 ///   (`BrowserVPN.playsVideoThroughPage`).
