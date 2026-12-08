@@ -24,7 +24,8 @@ final class FingerprintShieldTests: XCTestCase {
     """
 
     private func context(
-        host: String = "a.example", key: UInt32 = 7, blocksWebRTC: Bool = false, timeZone: String? = nil
+        host: String = "a.example", key: UInt32 = 7, addsNoise: Bool = true,
+        blocksWebRTC: Bool = false, timeZone: String? = nil
     ) -> JSContext {
         let context = JSContext()!
         context.exceptionHandler = { _, exception in
@@ -32,7 +33,7 @@ final class FingerprintShieldTests: XCTestCase {
         }
         context.setObject(host, forKeyedSubscript: "HOST" as NSString)
         context.evaluateScript(Self.stubs)
-        let settings = FingerprintShield.Settings(blocksWebRTC: blocksWebRTC, timeZone: timeZone)
+        let settings = FingerprintShield.Settings(addsNoise: addsNoise, blocksWebRTC: blocksWebRTC, timeZone: timeZone)
         context.evaluateScript(FingerprintShield.source(key: key, settings: settings))
         return context
     }
@@ -43,12 +44,14 @@ final class FingerprintShieldTests: XCTestCase {
     }
 
     func testSourceFillsInItsSettings() {
-        let source = FingerprintShield.source(key: 42, settings: .init(blocksWebRTC: true, timeZone: "Europe/Vienna"))
+        let source = FingerprintShield.source(key: 42, settings: .init(addsNoise: true, blocksWebRTC: true, timeZone: "Europe/Vienna"))
         XCTAssertFalse(source.contains("__ZB_"))
         XCTAssertTrue(source.contains("var KEY = 42;"))
+        XCTAssertTrue(source.contains("var ADD_NOISE = true;"))
         XCTAssertTrue(source.contains("var BLOCK_RTC = true;"))
         XCTAssertTrue(source.contains(#"var TIME_ZONE = "Europe\/Vienna";"#) || source.contains(#"var TIME_ZONE = "Europe/Vienna";"#))
         let plain = FingerprintShield.source(key: 1, settings: .init())
+        XCTAssertTrue(plain.contains("var ADD_NOISE = false;"), "the extra noise is off by default")
         XCTAssertTrue(plain.contains("var BLOCK_RTC = false;"))
         XCTAssertTrue(plain.contains("var TIME_ZONE = null;"))
     }
@@ -82,6 +85,13 @@ final class FingerprintShieldTests: XCTestCase {
         XCTAssertNotEqual(first, otherLaunch)
         XCTAssertTrue(first.contains { $0 != 0 })
         XCTAssertTrue(first.allSatisfy { abs($0) <= 1.001e-6 })
+    }
+
+    func testNoNoiseWhenTurnedOff() {
+        let context = context(addsNoise: false)
+        XCTAssertTrue(samples(context).allSatisfy { $0 == 0 })
+        // The graphics chip's name is hidden either way.
+        XCTAssertTrue(context.evaluateScript("new WebGLRenderingContext().getParameter(0x9246) === null").toBool())
     }
 
     func testAudioNoiseIsAddedOnce() {

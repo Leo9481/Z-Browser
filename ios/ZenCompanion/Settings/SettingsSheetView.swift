@@ -845,10 +845,34 @@ private struct PrivacySettingsPage: View {
     let scheme: ColorScheme
 
     @State private var isShowingClearWebsiteData = false
+    @AppStorage(FingerprintShield.extraNoiseKey) private var addsFingerprintNoise = false
 
     var body: some View {
         SettingsSubpage(title: "settings.privacy_blocking", scheme: scheme) {
             ContentBlockingSettingsView(scheme: scheme)
+
+            SettingsSection(title: "Fingerprinting", scheme: scheme) {
+                SettingsToggleRow(
+                    title: "Extra fingerprint noise",
+                    systemImage: "waveform.path",
+                    scheme: scheme,
+                    subtitle: "A second layer on top of the one iOS gives every tab.",
+                    isOn: $addsFingerprintNoise
+                )
+                .liftCard(scheme)
+
+                Text("When on, Z-Browser changes a few pixels in canvas drawings and WebGL images, and audio samples by a millionth, before a page reads them. You can\u{2019}t see or hear it, but the fingerprints pages make from them change on every site and at every launch. It takes effect on the next page you open.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+
+                Text("Most people don\u{2019}t need it: iOS already scrambles these fingerprints for each site, in normal and private tabs. Turn it on for a backup in case a site gets around Apple\u{2019}s protection, or a future iOS changes it. Leave it off if photo editors, drawing pages or \u{201C}are you human\u{201D} checks misbehave, or if you want Z-Browser to look just like Safari: a careful page can sometimes tell these functions were changed, and that alone makes you stand out.")
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
 
             SettingsSection(title: "settings.website_data", scheme: scheme) {
                 VStack(spacing: 0) {

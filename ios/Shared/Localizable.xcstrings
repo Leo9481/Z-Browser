@@ -1688,6 +1688,52 @@
         }
       }
     },
+    "A second layer on top of the one iOS gives every tab.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine zweite Schicht über der, die iOS jedem Tab gibt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una segunda capa sobre la que iOS da a cada pestaña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une seconde couche par-dessus celle qu’iOS donne à chaque onglet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un secondo livello oltre a quello che iOS dà a ogni scheda."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma segunda camada além da que o iOS dá a cada aba."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Второй слой поверх того, что iOS даёт каждой вкладке."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iOS 为每个标签页提供的保护之上再加一层。"
+          }
+        }
+      }
+    },
     "A userscript can read and change everything on the sites it runs on. Only install scripts you trust.": {
       "localizations": {
         "de": {
@@ -15456,6 +15502,52 @@
         }
       }
     },
+    "Extra fingerprint noise": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusätzliches Fingerprint-Rauschen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruido extra en la huella"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bruit d’empreinte supplémentaire"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rumore extra sull’impronta"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruído extra na impressão digital"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дополнительный шум отпечатка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额外的指纹干扰"
+          }
+        }
+      }
+    },
     "Face ID before filling": {
       "localizations": {
         "de": {
@@ -16096,6 +16188,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "在页面上查找"
+          }
+        }
+      }
+    },
+    "Fingerprinting": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fingerprinting"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huella digital"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empreinte numérique"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impronta digitale"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impressão digital"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цифровой отпечаток"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器指纹"
           }
         }
       }
@@ -20566,6 +20704,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "为其他密码 App 保留的登录信息"
+          }
+        }
+      }
+    },
+    "Most people don’t need it: iOS already scrambles these fingerprints for each site, in normal and private tabs. Turn it on for a backup in case a site gets around Apple’s protection, or a future iOS changes it. Leave it off if photo editors, drawing pages or “are you human” checks misbehave, or if you want Z-Browser to look just like Safari: a careful page can sometimes tell these functions were changed, and that alone makes you stand out.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die meisten brauchen es nicht: iOS verwürfelt diese Fingerprints bereits für jede Website, in normalen und privaten Tabs. Schalte es als Reserve ein, falls eine Website Apples Schutz umgeht oder ein künftiges iOS ihn ändert. Lass es aus, wenn Fotoeditoren, Zeichenseiten oder „Bist du ein Mensch“-Prüfungen spinnen, oder wenn Z-Browser genau wie Safari aussehen soll: Eine gründliche Seite kann manchmal erkennen, dass diese Funktionen geändert wurden, und schon das hebt dich ab."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La mayoría no lo necesita: iOS ya altera estas huellas para cada sitio, en pestañas normales y privadas. Actívalo como respaldo por si un sitio esquiva la protección de Apple o un futuro iOS la cambia. Déjalo desactivado si los editores de fotos, las páginas de dibujo o las comprobaciones de «¿eres humano?» fallan, o si quieres que Z-Browser se vea igual que Safari: una página minuciosa a veces nota que estas funciones se cambiaron, y eso solo ya te hace destacar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La plupart des gens n’en ont pas besoin : iOS brouille déjà ces empreintes pour chaque site, dans les onglets normaux et privés. Activez-le en renfort au cas où un site contournerait la protection d’Apple ou qu’un futur iOS la modifierait. Laissez-le désactivé si des éditeurs photo, des pages de dessin ou des vérifications « êtes-vous humain » fonctionnent mal, ou si vous voulez que Z-Browser ressemble exactement à Safari : une page attentive peut parfois voir que ces fonctions ont été modifiées, et cela seul vous distingue."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alla maggior parte delle persone non serve: iOS rimescola già queste impronte per ogni sito, nelle schede normali e private. Attivalo come riserva nel caso un sito aggiri la protezione di Apple o un futuro iOS la cambi. Lascialo disattivato se editor di foto, pagine di disegno o controlli “sei umano?” non funzionano bene, o se vuoi che Z-Browser sembri proprio Safari: una pagina attenta a volte capisce che queste funzioni sono state cambiate, e già questo ti fa notare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A maioria das pessoas não precisa: o iOS já embaralha essas impressões digitais para cada site, em abas normais e privadas. Ative como reserva caso um site contorne a proteção da Apple ou um iOS futuro a mude. Deixe desativado se editores de fotos, páginas de desenho ou verificações de “você é humano?” derem problema, ou se quiser que o Z-Browser pareça igual ao Safari: uma página cuidadosa às vezes percebe que essas funções foram alteradas, e só isso já faz você se destacar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Большинству это не нужно: iOS уже перемешивает эти отпечатки для каждого сайта, в обычных и частных вкладках. Включите это как запасной вариант на случай, если сайт обойдёт защиту Apple или будущая iOS её изменит. Оставьте выключенным, если фоторедакторы, страницы для рисования или проверки «вы человек?» работают неправильно, или если хотите, чтобы Z-Browser выглядел в точности как Safari: внимательная страница иногда может заметить, что эти функции изменены, и уже одно это выделяет вас."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大多数人不需要它：iOS 已经在普通和无痕标签页中为每个网站打乱这些指纹。如果担心某个网站绕过 Apple 的保护，或者未来的 iOS 改变了它，可以开启作为备用。如果照片编辑器、绘图网页或“你是真人吗”验证出现问题，或者你希望 Z-Browser 看起来和 Safari 完全一样，就保持关闭：细心的网页有时能看出这些函数被改过，单凭这一点就会让你与众不同。"
           }
         }
       }
@@ -39983,6 +40167,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "新功能"
+          }
+        }
+      }
+    },
+    "When on, Z-Browser changes a few pixels in canvas drawings and WebGL images, and audio samples by a millionth, before a page reads them. You can’t see or hear it, but the fingerprints pages make from them change on every site and at every launch. It takes effect on the next page you open.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn an, ändert Z-Browser ein paar Pixel in Canvas-Zeichnungen und WebGL-Bildern und Audiosamples um ein Millionstel, bevor eine Seite sie liest. Du siehst und hörst es nicht, aber die Fingerprints, die Seiten daraus bilden, ändern sich auf jeder Website und bei jedem Start. Es gilt ab der nächsten Seite, die du öffnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si está activado, Z-Browser cambia unos pocos píxeles en los dibujos de canvas y las imágenes WebGL, y las muestras de audio en una millonésima, antes de que una página los lea. No puedes verlo ni oírlo, pero las huellas que las páginas sacan de ellos cambian en cada sitio y en cada inicio. Se aplica desde la siguiente página que abras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activé, Z-Browser modifie quelques pixels des dessins canvas et des images WebGL, et les échantillons audio d’un millionième, avant qu’une page ne les lise. Vous ne pouvez ni le voir ni l’entendre, mais les empreintes que les pages en tirent changent sur chaque site et à chaque lancement. Cela s’applique à partir de la prochaine page ouverte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivo, Z-Browser modifica alcuni pixel nei disegni canvas e nelle immagini WebGL, e i campioni audio di un milionesimo, prima che una pagina li legga. Non puoi vederlo né sentirlo, ma le impronte che le pagine ne ricavano cambiano su ogni sito e a ogni avvio. Vale dalla prossima pagina che apri."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando ativado, o Z-Browser muda alguns pixels em desenhos de canvas e imagens WebGL, e amostras de áudio em um milionésimo, antes que uma página os leia. Você não consegue ver nem ouvir, mas as impressões digitais que as páginas tiram deles mudam em cada site e a cada abertura do app. Vale a partir da próxima página que você abrir."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если включено, Z-Browser меняет несколько пикселей в рисунках canvas и изображениях WebGL, а аудиосэмплы — на миллионную долю, прежде чем страница их прочитает. Этого не видно и не слышно, но отпечатки, которые страницы из них делают, меняются на каждом сайте и при каждом запуске. Действует со следующей открытой страницы."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，Z-Browser 会在网页读取之前，改动 canvas 绘图和 WebGL 图像中的少量像素，并把音频样本改变百万分之一。你看不到也听不到，但网页据此生成的指纹在每个网站、每次启动时都会不同。从你打开的下一个网页起生效。"
           }
         }
       }

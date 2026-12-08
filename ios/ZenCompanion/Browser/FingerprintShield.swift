@@ -6,11 +6,14 @@ import WebKit
 ///
 /// - The graphics chip's name stays hidden (`WEBGL_debug_renderer_info`).
 ///   Every iPhone says "Apple GPU", so hiding it costs nothing.
-/// - Canvas drawings, WebGL pixels and offline audio come back with a few
-///   tiny changes: a pixel's colour off by one, samples off by a millionth.
+/// - Only with "Extra fingerprint noise" on (off by default): canvas
+///   drawings, WebGL pixels and offline audio come back with a few tiny
+///   changes: a pixel's colour off by one, samples off by a millionth.
 ///   Nobody can see or hear them, but the hashes made from them change. The
 ///   changes are the same on every visit to one site during one app launch,
 ///   and different on another site, in private tabs and after a relaunch.
+///   WebKit already randomizes these hashes for each site, in normal and
+///   private tabs, so this is a second layer, not the protection itself.
 /// - With the browser VPN on, WebRTC can't open network connections: calls
 ///   go out over UDP, outside the VPN's proxy, and would show the real IP
 ///   (`BrowserVPN.blocksWebRTC`).
@@ -28,15 +31,24 @@ enum FingerprintShield {
     private static let launchKey = UInt32.random(in: .min ... .max)
     private static let privateKey = UInt32.random(in: .min ... .max)
 
-    /// What the shield does beyond fingerprints, which follows the VPN.
+    /// The reader's choice for the extra canvas, WebGL and audio noise.
+    static let extraNoiseKey = "fingerprintShield.extraNoise"
+
+    /// What the shield does beyond hiding the graphics chip's name.
     struct Settings: Equatable {
+        /// Canvas, WebGL and audio noise on top of WebKit's own.
+        var addsNoise = false
         var blocksWebRTC = false
         /// The VPN server's time zone for pages' clocks; nil: the phone's.
         var timeZone: String?
 
         @MainActor static var current: Settings {
             let vpn = BrowserVPN.shared
-            return Settings(blocksWebRTC: vpn.blocksWebRTCNow, timeZone: vpn.pageTimeZone)
+            return Settings(
+                addsNoise: UserDefaults.standard.bool(forKey: FingerprintShield.extraNoiseKey),
+                blocksWebRTC: vpn.blocksWebRTCNow,
+                timeZone: vpn.pageTimeZone
+            )
         }
     }
 
@@ -55,6 +67,7 @@ enum FingerprintShield {
             .flatMap { String(data: $0, encoding: .utf8) } ?? "null"
         return script
             .replacingOccurrences(of: "__ZB_KEY__", with: String(key))
+            .replacingOccurrences(of: "__ZB_NOISE__", with: settings.addsNoise ? "true" : "false")
             .replacingOccurrences(of: "__ZB_RTC__", with: settings.blocksWebRTC ? "true" : "false")
             .replacingOccurrences(of: "__ZB_TZ__", with: zone)
     }
@@ -63,6 +76,7 @@ enum FingerprintShield {
     (function () {
       'use strict';
       var KEY = __ZB_KEY__;
+      var ADD_NOISE = __ZB_NOISE__;
       var BLOCK_RTC = __ZB_RTC__;
       var TIME_ZONE = __ZB_TZ__;
       // Taken before any page script runs: a page can't swap them later.
@@ -150,8 +164,9 @@ enum FingerprintShield {
           };
         });
 
-        // MARK: Canvas
+        // MARK: Canvas, only with the extra noise on
 
+        if (ADD_NOISE) {
         var context2D = w.CanvasRenderingContext2D && w.CanvasRenderingContext2D.prototype;
         var getImageData = context2D && context2D.getImageData;
         var putImageData = context2D && context2D.putImageData;
@@ -214,6 +229,7 @@ enum FingerprintShield {
             };
           });
         });
+        }
 
         // MARK: WebGL
 
@@ -244,7 +260,7 @@ enum FingerprintShield {
               return apply(original, self, args);
             };
           });
-          patch(proto, 'readPixels', function (original) {
+          if (ADD_NOISE) patch(proto, 'readPixels', function (original) {
             return function (self, args) {
               var result = apply(original, self, args);
               try {
@@ -260,8 +276,9 @@ enum FingerprintShield {
           });
         });
 
-        // MARK: Audio
+        // MARK: Audio, only with the extra noise on
 
+        if (ADD_NOISE) {
         var bufferProto = w.AudioBuffer && w.AudioBuffer.prototype;
         var getChannelData = bufferProto && bufferProto.getChannelData;
 
@@ -287,6 +304,7 @@ enum FingerprintShield {
             return apply(original, self, args);
           };
         });
+        }
 
         // MARK: WebRTC, with the VPN on
 
