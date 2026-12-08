@@ -594,6 +594,11 @@ final class MiniBrowserModel {
     @ObservationIgnored var userScriptBridges = UserScriptInjection.Bridges()
     /// A userscript waiting on the review sheet.
     var userScriptReview: UserScriptDraft?
+    /// Videos, sounds and streams this page loaded, for the menu's
+    /// "Videos on this page" (see `PageMedia`).
+    var pageMedia: [DetectedMedia] = []
+    /// The media and link sheet is up.
+    var showsPageMedia = false
     @ObservationIgnored let blocker: ContentBlocker
 
     /// Scroll offset captured when the reader asked for a reload.
@@ -1465,6 +1470,7 @@ final class MiniBrowserModel {
         YouTubeFullscreen.addScript(to: controller)
         BackFlash.addScript(to: controller)
         BackgroundPlayback.addScript(to: controller)
+        PageMedia.addScript(to: controller)
         Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,

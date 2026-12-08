@@ -1343,6 +1343,7 @@ private struct DownloadsSettingsPage: View {
     let scheme: ColorScheme
 
     @Bindable private var folder = BrowserDownloadFolder.shared
+    @Bindable private var manager = DownloadManager.shared
     @State private var picking = false
     @State private var error: String?
 
@@ -1398,7 +1399,51 @@ private struct DownloadsSettingsPage: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            Text("If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Every download shows in the browser menu \u{203A} Downloads until the app quits.\n\nIf Files\u{2019} Open button does nothing when you choose a folder, iOS doesn\u{2019}t trust how this copy of the app was signed. This happens with sideloaded apps. Re-sign it with your signer\u{2019}s fix for Files access (in FlareStore: \u{201C}Fix Files import (App ID)\u{201D}), then install it again. Until then, Ask every time works: the save screen opens in the folder you used last, so it\u{2019}s one tap on Save.")
+            Text("If the folder you picked can\u{2019}t be reached (it was moved, deleted, or its app signed out), files go to \(BrowserDownloadFolder.appFolderName)\u{2019}s folder instead and the download says so. Downloads stay listed in the browser menu \u{203A} Downloads until you remove them.\n\nIf Files\u{2019} Open button does nothing when you choose a folder, iOS doesn\u{2019}t trust how this copy of the app was signed. This happens with sideloaded apps. Re-sign it with your signer\u{2019}s fix for Files access (in FlareStore: \u{201C}Fix Files import (App ID)\u{201D}), then install it again. Until then, Ask every time works: the save screen opens in the folder you used last, so it\u{2019}s one tap on Save.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            SettingsSection(title: "Downloader", scheme: scheme) {
+                VStack(spacing: 0) {
+                    SettingsRow(
+                        title: "Downloads at once",
+                        systemImage: "square.stack.3d.down.right",
+                        scheme: scheme,
+                        subtitle: "The rest wait their turn"
+                    ) {
+                        countStepper($manager.simultaneous, range: 1...6, label: "Downloads at once")
+                    }
+                    SettingsHairline(scheme: scheme)
+                    SettingsRow(
+                        title: "Connections per file",
+                        systemImage: "point.3.connected.trianglepath.dotted",
+                        scheme: scheme,
+                        subtitle: "More can be faster; some sites limit it"
+                    ) {
+                        countStepper($manager.connections, range: 1...8, label: "Connections per file")
+                    }
+                    SettingsHairline(scheme: scheme)
+                    SettingsToggleRow(
+                        title: "Retry automatically",
+                        systemImage: "arrow.clockwise",
+                        scheme: scheme,
+                        subtitle: "After a dropped connection or a busy server",
+                        isOn: $manager.retriesAutomatically
+                    )
+                    SettingsHairline(scheme: scheme)
+                    SettingsToggleRow(
+                        title: "Find videos on pages",
+                        systemImage: "film.stack",
+                        scheme: scheme,
+                        subtitle: "Lists them in the menu \u{203A} Videos and links",
+                        isOn: $manager.findsMedia
+                    )
+                }
+                .liftCard(scheme)
+            }
+
+            Text("Files from secure (https) sites download in parts at once, pause and resume, and survive a relaunch. Videos made of many small pieces (HLS streams) are joined into one MP4; live streams record until you tap Stop. Videos protected against copying (DRM) can\u{2019}t be saved. Leaving the app pauses downloads after a short while; they resume when you come back.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1409,6 +1454,22 @@ private struct DownloadsSettingsPage: View {
             folder.presentPicker { kept in
                 if !kept { error = String(localized: "Couldn\u{2019}t keep access to that folder. Try another one.") }
             }
+        }
+    }
+
+    private func countStepper(_ value: Binding<Int>, range: ClosedRange<Int>, label: LocalizedStringKey) -> some View {
+        HStack(spacing: 8) {
+            Text(verbatim: "\(value.wrappedValue)")
+                .zenFont(16, weight: .semibold, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme))
+                .monospacedDigit()
+                .accessibilityHidden(true)
+            Stepper(value: value, in: range) {
+                Text(verbatim: "\(value.wrappedValue)")
+            }
+            .labelsHidden()
+            .accessibilityLabel(Text(label))
+            .accessibilityValue(Text(verbatim: "\(value.wrappedValue)"))
         }
     }
 
