@@ -480,8 +480,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Save")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         case .save:
             model.showNotice(
@@ -489,8 +492,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Save")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         case .update:
             let name = username.isEmpty ? site : username
@@ -499,8 +505,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Update")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password updated"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password updated"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         }
     }

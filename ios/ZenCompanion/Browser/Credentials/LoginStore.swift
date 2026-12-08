@@ -88,7 +88,7 @@ final class LoginStore {
                 username: item[kSecAttrAccount as String] as? String ?? "",
                 createdAt: item[kSecAttrCreationDate as String] as? Date
             )
-            if let print = item[kSecAttrGeneric as String] as? Data {
+            if let text = item[kSecAttrComment as String] as? String, let print = Data(base64Encoded: text) {
                 prints[login.id] = print
             } else {
                 unprotected.append(login)
@@ -117,13 +117,23 @@ final class LoginStore {
 
     /// Saves one login locked, with its password's keyed hash beside it.
     private func add(host: String, username: String, password: String) -> Bool {
-        guard let lock = Self.lock() else { return false }
+        guard let entry = entry(host: host, username: username, password: password) else { return false }
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// The Keychain item for a login, locked; nil when no lock can be made.
+    /// The hash goes in the comment, as text: internet-password items take
+    /// only their own attributes (a generic item's would refuse the save).
+    private func entry(host: String, username: String, password: String) -> [String: Any]? {
+        guard let lock = Self.lock() else { return nil }
         var entry = match(host: host, username: username)
         entry[kSecValueData as String] = Data(password.utf8)
         entry[kSecAttrProtocol as String] = kSecAttrProtocolHTTPS
         entry[kSecAttrAccessControl as String] = lock
-        if let key = Self.fingerprintKey { entry[kSecAttrGeneric as String] = Self.fingerprint(password, key: key) }
-        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+        if let key = Self.fingerprintKey {
+            entry[kSecAttrComment as String] = Self.fingerprint(password, key: key).base64EncodedString()
+        }
+        return entry
     }
 
     /// Passwords saved before they were locked by the Keychain get the
@@ -246,8 +256,11 @@ final class LoginStore {
     @discardableResult
     func save(host: String, username: String, password: String) -> Bool {
         let host = host.lowercased()
+        // Made before the old one goes, so a lock that can't be made (no
+        // passcode) leaves the saved password as it was.
+        guard let entry = entry(host: host, username: username, password: password) else { return false }
         SecItemDelete(match(host: host, username: username) as CFDictionary)
-        let saved = add(host: host, username: username, password: password)
+        let saved = SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
         reload()
         return saved
     }
