@@ -478,7 +478,7 @@ final class MiniBrowserModelTests: XCTestCase {
         XCTAssertEqual(webView.scrollView.contentOffset.y, -24)
     }
 
-    func testCrashKeepsThePageAddressAndReloadsIt() {
+    func testCrashKeepsThePageAddress() {
         let (model, _) = makeModel(initialURL: nil)
         let webView = FakeWebView(frame: .zero, configuration: WKWebViewConfiguration())
         let page = URL(string: "https://maps.example/route")!
@@ -486,10 +486,26 @@ final class MiniBrowserModelTests: XCTestCase {
         model.webView = webView
 
         model.webContentProcessDidTerminate()
-        model.retryFailedLoad()
 
         XCTAssertEqual(model.pageError, .crashed)
-        XCTAssertEqual(webView.loaded, [page])
+        XCTAssertEqual(model.failedURL, page)
+    }
+
+    /// The ended page's web view stays tied to its ended process, so Reload
+    /// starts over in a new one, as a relaunch would.
+    func testReloadAfterACrashUsesANewWebView() {
+        let (model, _) = makeModel(initialURL: nil)
+        let webView = FakeWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        webView.stubbedURL = URL(string: "https://maps.example/route")!
+        model.webView = webView
+
+        model.webContentProcessDidTerminate()
+        model.retryFailedLoad()
+
+        XCTAssertNil(model.pageError)
+        XCTAssertNotNil(model.webView)
+        XCTAssertFalse(model.webView === webView)
+        XCTAssertTrue(webView.loaded.isEmpty, "the ended web view isn't asked again")
     }
 
     func testGoBackRevealsTheOldPageOrClosesTheBrowser() {
