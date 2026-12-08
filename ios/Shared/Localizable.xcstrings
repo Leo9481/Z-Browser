@@ -4050,6 +4050,52 @@
         }
       }
     },
+    "Also: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außerdem: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "А также: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另外：%@"
+          }
+        }
+      }
+    },
     "Any public website": {
       "localizations": {
         "de": {
@@ -25272,6 +25318,52 @@
         }
       }
     },
+    "None yet. Turn on “Skip the VPN on this site” in the browser’s menu while you’re on one.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine. Schalte im Menü des Browsers „VPN auf dieser Website umgehen“ ein, während du auf einer bist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno todavía. Activa «Omitir la VPN en este sitio» en el menú del navegador mientras estés en uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun pour l’instant. Activez « Ne pas utiliser le VPN sur ce site » dans le menu du navigateur lorsque vous êtes sur un site."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuno. Attiva «Salta la VPN su questo sito» nel menu del browser mentre sei su un sito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum ainda. Ative “Ignorar a VPN neste site” no menu do navegador enquanto estiver em um."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет. Включите «Не использовать VPN на этом сайте» в меню браузера, находясь на нужном сайте."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无。在某个网站上时，在浏览器菜单中打开“在此网站上绕过 VPN”。"
+          }
+        }
+      }
+    },
     "None: it runs as part of the page": {
       "localizations": {
         "de": {
@@ -28912,6 +29004,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "受 DRM 保护：无法下载。菜单中的“录制屏幕”仍可录下来。"
+          }
+        }
+      }
+    },
+    "Put %@ back on the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wieder über das VPN laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a usar la VPN en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réutiliser le VPN sur %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riporta %@ sulla VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar a usar a VPN em %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снова использовать VPN для %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 %@ 重新使用 VPN"
           }
         }
       }
@@ -38769,6 +38907,52 @@
         }
       }
     },
+    "Sites that skip the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites ohne VPN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios que omiten la VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites sans VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siti che saltano la VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites que ignoram a VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайты без VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过 VPN 的网站"
+          }
+        }
+      }
+    },
     "Sites where you turned on Stay signed in, from a private tab's menu. Their sign-ins stay on this iPhone only, never in a backup.": {
       "localizations": {
         "de": {
@@ -38815,6 +38999,52 @@
         }
       }
     },
+    "Skip the VPN on this site": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN auf dieser Website umgehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir la VPN en este sitio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas utiliser le VPN sur ce site"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salta la VPN su questo sito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar a VPN neste site"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не использовать VPN на этом сайте"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此网站上绕过 VPN"
+          }
+        }
+      }
+    },
     "Skipped: %lld": {
       "localizations": {
         "de": {
@@ -38857,6 +39087,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已跳过：%lld"
+          }
+        }
+      }
+    },
+    "Some sites refuse visitors coming from a VPN, or their videos won’t play through one. The sites here go out directly, without the VPN, and see your real address. So do the servers their video players load from, found while a video plays and listed under each site.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche Websites weisen Besucher über ein VPN ab, oder ihre Videos spielen darüber nicht. Die Websites hier werden direkt, ohne VPN, aufgerufen und sehen deine echte Adresse. Ebenso die Server, von denen ihre Videoplayer laden: Sie werden beim Abspielen eines Videos gefunden und unter der jeweiligen Website aufgeführt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos sitios rechazan a quien llega desde una VPN, o sus vídeos no se reproducen a través de una. Los sitios de esta lista se conectan directamente, sin la VPN, y ven tu dirección real. Lo mismo ocurre con los servidores de los que cargan sus reproductores de vídeo, que se detectan mientras se reproduce un vídeo y aparecen bajo cada sitio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains sites refusent les visiteurs passant par un VPN, ou leurs vidéos ne se lisent pas à travers un VPN. Les sites listés ici sont contactés directement, sans le VPN, et voient votre adresse réelle. Il en va de même pour les serveurs d’où leurs lecteurs vidéo chargent, repérés pendant la lecture d’une vidéo et listés sous chaque site."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcuni siti rifiutano chi arriva da una VPN, oppure i loro video non si riproducono attraverso una VPN. I siti qui elencati vengono raggiunti direttamente, senza VPN, e vedono il tuo indirizzo reale. Lo stesso vale per i server da cui caricano i loro lettori video, individuati mentre un video è in riproduzione ed elencati sotto ogni sito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns sites recusam visitantes vindos de uma VPN, ou seus vídeos não tocam por ela. Os sites desta lista são acessados diretamente, sem a VPN, e veem seu endereço real. O mesmo vale para os servidores de onde os players de vídeo deles carregam, encontrados enquanto um vídeo toca e listados abaixo de cada site."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые сайты не пускают посетителей через VPN, или их видео через VPN не воспроизводятся. Сайты из этого списка открываются напрямую, без VPN, и видят ваш настоящий адрес. Так же и серверы, с которых загружают видео их плееры: они находятся во время воспроизведения и показываются под каждым сайтом."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些网站会拒绝通过 VPN 访问的用户，或者其视频无法通过 VPN 播放。此处的网站会直接连接，不经过 VPN，因此能看到你的真实地址。它们的视频播放器加载内容所用的服务器也是如此：这些服务器会在播放视频时被发现，并列在各网站下方。"
           }
         }
       }
@@ -43197,6 +43473,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "此网站的相机无法使用闪光灯。"
+          }
+        }
+      }
+    },
+    "This site’s video servers skip the VPN too. Reloading…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Videoserver dieser Website umgehen das VPN jetzt auch. Wird neu geladen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los servidores de vídeo de este sitio también omiten ahora la VPN. Recargando…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les serveurs vidéo de ce site n’utilisent plus le VPN non plus. Rechargement…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche i server video di questo sito ora saltano la VPN. Ricaricamento…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os servidores de vídeo deste site também ignoram a VPN agora. Recarregando…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видеосерверы этого сайта теперь тоже работают без VPN. Перезагрузка…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此网站的视频服务器现在也绕过 VPN。正在重新加载…"
           }
         }
       }

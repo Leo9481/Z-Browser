@@ -87,6 +87,75 @@ final class BrowserVPN {
     /// Whether pages loading now fetch video streams themselves.
     var playsVideoThroughPageNow: Bool { isEnabled && playsVideoThroughPage }
 
+    // MARK: Sites that skip the VPN
+
+    /// Sites that go out directly, not through the VPN, for the ones that
+    /// refuse VPN addresses. Each keeps the other sites its video player
+    /// was seen loading from (`VPNSkipHosts`), which skip it too, or the
+    /// video still wouldn't play. Kept by registrable domain.
+    private(set) var skippedSites: [String: [String]] =
+        UserDefaults.standard.dictionary(forKey: BrowserVPN.skippedKey) as? [String: [String]] ?? [:] {
+        didSet {
+            UserDefaults.standard.set(skippedSites, forKey: Self.skippedKey)
+            // Open pages move on the notification this posts.
+            if isEnabled { applyProxy(port: port) }
+        }
+    }
+
+    /// The most other sites one skipped site takes along.
+    nonisolated static let companionLimit = 30
+
+    /// The key a host is kept under: its registrable domain.
+    nonisolated static func siteKey(of host: String) -> String {
+        let host = blockingSiteKey(host)
+        return WebAuthn.registrableDomain(of: host) ?? host
+    }
+
+    /// Whether pages of [host]'s site skip the VPN (set, whether it's on or not).
+    func skips(host: String?) -> Bool {
+        guard let host, !host.isEmpty, !skippedSites.isEmpty else { return false }
+        return skippedSites[Self.siteKey(of: host)] != nil
+    }
+
+    /// Whether a page of [host] loading now goes around the VPN.
+    func skipsNow(host: String?) -> Bool { isEnabled && skips(host: host) }
+
+    func setSkips(_ skip: Bool, host: String) {
+        let site = Self.siteKey(of: host)
+        guard !site.isEmpty, skip != (skippedSites[site] != nil) else { return }
+        skippedSites[site] = skip ? [] : nil
+    }
+
+    /// Stops skipping [site] and the sites it took along.
+    func removeSkippedSite(_ site: String) {
+        skippedSites[site] = nil
+    }
+
+    /// Adds the sites a skipped site's player loads from; whether any was new.
+    @discardableResult
+    func addCompanions(_ hosts: [String], toSiteOf host: String) -> Bool {
+        let site = Self.siteKey(of: host)
+        guard var list = skippedSites[site] else { return false }
+        var changed = false
+        for other in hosts {
+            let key = blockingSiteKey(other)
+            // A whole shared host (github.io) never; only one owner's part.
+            guard let owner = WebAuthn.registrableDomain(of: key), owner != site,
+                  !list.contains(owner), skippedSites[owner] == nil,
+                  list.count < Self.companionLimit else { continue }
+            list.append(owner)
+            changed = true
+        }
+        if changed { skippedSites[site] = list.sorted() }
+        return changed
+    }
+
+    /// Every domain the proxy leaves alone, with its subdomains.
+    var excludedDomains: [String] {
+        let all = Set(skippedSites.keys).union(skippedSites.values.joined())
+        return all.sorted().flatMap { [$0, "*." + $0] }
+    }
+
     /// Pages' clocks run in the server's time zone while the VPN is on, so
     /// the time a page sees matches the address it sees. On unless the
     /// reader wants the phone's own time in pages.
@@ -121,6 +190,7 @@ final class BrowserVPN {
     private static let webRTCKey = "browserVPN.blocksWebRTC"
     private static let timeZoneKey = "browserVPN.followsServerTimeZone"
     private static let videoKey = "browserVPN.videoThroughPage"
+    private static let skippedKey = "browserVPN.skippedSites"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
     private var port: Int?
@@ -558,6 +628,8 @@ final class BrowserVPN {
         let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port ?? 9)) ?? 9)
         var configuration = ProxyConfiguration(socksv5Proxy: endpoint)
         configuration.applyCredential(username: proxyUser, password: proxyPass)
+        // Sites that skip the VPN go out directly, even while it connects.
+        configuration.excludedDomains = excludedDomains
         return configuration
     }
 

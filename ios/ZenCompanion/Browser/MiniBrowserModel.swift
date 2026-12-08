@@ -585,6 +585,8 @@ final class MiniBrowserModel {
     @ObservationIgnored private var appliedScriptlets: String?
     /// What the fingerprint shield on the web view does for the VPN.
     @ObservationIgnored private var appliedShield: FingerprintShield.Settings?
+    /// Whether the page's scripts were set up for a site that skips the VPN.
+    @ObservationIgnored private var appliedVPNSkip: Bool?
     /// The userscripts on the web view: which ones, and the store's
     /// revision they were made from (their saved values go in with them).
     @ObservationIgnored private var appliedUserScripts: UserScriptKey?
@@ -801,6 +803,7 @@ final class MiniBrowserModel {
         appliedDarkMode = nil
         appliedScriptlets = nil
         appliedShield = nil
+        appliedVPNSkip = nil
         appliedUserScripts = nil
         zoomedWebView = nil
         appliedPageZoom = nil
@@ -1446,8 +1449,38 @@ final class MiniBrowserModel {
     /// new one, so it doesn't carry on with the old route's. Pages asleep
     /// pick it up when they wake.
     func vpnRouteChanged() {
-        guard webView != nil, let appliedShield, appliedShield != FingerprintShield.Settings.current else { return }
+        guard webView != nil, let appliedShield,
+              appliedShield != FingerprintShield.Settings.current(host: currentURL?.host)
+                || appliedVPNSkip != BrowserVPN.shared.skipsNow(host: currentURL?.host) else { return }
         reloadForBlocking()
+    }
+
+    /// "Skip the VPN on this site" changed in the menu: the page reloads
+    /// on its new route (the others of the site with the notification).
+    func vpnSkipChanged() {
+        guard webView != nil else { return }
+        reloadForBlocking()
+    }
+
+    /// Automatic reloads for a skipped site's player, on this page.
+    @ObservationIgnored private var vpnSkipReloads = (page: URL?.none, count: 0)
+    @ObservationIgnored private var vpnSkipReloadTask: Task<Void, Never>?
+
+    /// The player of a site that skips the VPN loaded from sites it didn't
+    /// know yet, now skipping it too: the page reloads once they're all in,
+    /// so the video comes through them. A few times per page at most.
+    func vpnSkipGrew() {
+        let page = currentURL.map(Self.withoutFragment)
+        if vpnSkipReloads.page != page { vpnSkipReloads = (page, 0) }
+        guard vpnSkipReloads.count < 3 else { return }
+        vpnSkipReloadTask?.cancel()
+        vpnSkipReloadTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self, self.currentURL.map(Self.withoutFragment) == page else { return }
+            self.vpnSkipReloads.count += 1
+            self.showNotice(String(localized: "This site\u{2019}s video servers skip the VPN too. Reloading\u{2026}"), symbol: "arrow.triangle.branch")
+            self.reloadForBlocking()
+        }
     }
 
     private func reloadForBlocking() {
@@ -1471,8 +1504,10 @@ final class MiniBrowserModel {
         let userScripts = (userScriptPageURL ?? currentURL)
             .map { userScriptStore.scripts(forPageAt: $0, isPrivate: isPrivate) } ?? []
         let userScriptKey = UserScriptKey(ids: userScripts.map(\.id), revision: userScriptStore.revision)
-        let shield = FingerprintShield.Settings.current
+        let shield = FingerprintShield.Settings.current(host: host)
+        let vpnSkip = BrowserVPN.shared.skipsNow(host: host)
         guard configuration != appliedBlocking
+            || vpnSkip != appliedVPNSkip
             || usesDesktopViewport != appliedDesktopViewport
             || darkMode != appliedDarkMode
             || scriptlets != appliedScriptlets
@@ -1483,6 +1518,7 @@ final class MiniBrowserModel {
         appliedDarkMode = darkMode
         appliedScriptlets = scriptlets
         appliedShield = shield
+        appliedVPNSkip = vpnSkip
         appliedUserScripts = userScriptKey
         blocker.apply(configuration, to: controller)
         // `apply` clears every user script, this one included.
@@ -1494,6 +1530,7 @@ final class MiniBrowserModel {
         BackFlash.addScript(to: controller)
         BackgroundPlayback.addScript(to: controller)
         PageMedia.addScript(to: controller)
+        if vpnSkip { VPNSkipHosts.addScript(to: controller) }
         Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,

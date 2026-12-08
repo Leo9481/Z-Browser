@@ -661,6 +661,12 @@ struct MiniBrowserChrome<NavBar: View>: View {
                             .padding(.horizontal, 14)
                         vpnVideoRow
                             .padding(.horizontal, 14)
+                        if let host = model.blockingHost {
+                            rowDivider
+                                .padding(.horizontal, 14)
+                            vpnSkipRow(host)
+                                .padding(.horizontal, 14)
+                        }
                     }
                 }
                 .liftCard(scheme))
@@ -1348,6 +1354,40 @@ struct MiniBrowserChrome<NavBar: View>: View {
         .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
         .onChange(of: BrowserVPN.shared.playsVideoThroughPage) { _, _ in AppServices.haptics.selectionChanged() }
+    }
+
+    /// "Skip the VPN on this site", under the VPN while it's on: the site
+    /// goes out directly (`BrowserVPN.skippedSites`; listed and explained on
+    /// the VPN page).
+    private func vpnSkipRow(_ host: String) -> some View {
+        let site = BrowserVPN.siteKey(of: host)
+        return HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Skip the VPN on this site")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .lineLimit(2)
+                Text(verbatim: site)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: Binding(
+                get: { BrowserVPN.shared.skips(host: host) },
+                set: {
+                    BrowserVPN.shared.setSkips($0, host: host)
+                    model.vpnSkipChanged()
+                }
+            ))
+            .labelsHidden()
+            .tint(ink)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .onChange(of: BrowserVPN.shared.skips(host: host)) { _, _ in AppServices.haptics.selectionChanged() }
     }
 
     private func vpnStatusText(_ vpn: BrowserVPN, current: String?) -> String {

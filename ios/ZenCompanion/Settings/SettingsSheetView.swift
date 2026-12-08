@@ -1583,6 +1583,29 @@ private struct BrowserVPNSettingsPage: View {
             }
             .liftCard(scheme)
 
+            SettingsSection(title: "Sites that skip the VPN", scheme: scheme) {
+                VStack(spacing: 0) {
+                    let sites = vpn.skippedSites.keys.sorted()
+                    if sites.isEmpty {
+                        Text("None yet. Turn on \u{201C}Skip the VPN on this site\u{201D} in the browser\u{2019}s menu while you\u{2019}re on one.")
+                            .zenFont(15, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                    }
+                    ForEach(sites, id: \.self) { site in
+                        if site != sites.first { SettingsHairline(scheme: scheme) }
+                        skippedSiteRow(site)
+                    }
+                }
+                .liftCard(scheme)
+            }
+
+            Text("Some sites refuse visitors coming from a VPN, or their videos won\u{2019}t play through one. The sites here go out directly, without the VPN, and see your real address. So do the servers their video players load from, found while a video plays and listed under each site.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             SettingsSection(title: "Profiles", scheme: scheme) {
                 VStack(spacing: 0) {
                     ForEach(vpn.profiles) { profile in
@@ -1623,6 +1646,45 @@ private struct BrowserVPNSettingsPage: View {
         case .connecting(let name): return String(localized: "\(profile.name): connecting to \(name)\u{2026}")
         case .connected(let name): return String(localized: "\(profile.name): connected via \(name)")
         }
+    }
+
+    /// A site that skips the VPN, the sites its player took along, and a
+    /// button to put it back on the VPN.
+    private func skippedSiteRow(_ site: String) -> some View {
+        let companions = vpn.skippedSites[site] ?? []
+        return HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: site)
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme))
+                    .lineLimit(1)
+                if !companions.isEmpty {
+                    Text("Also: \(companions.joined(separator: ", "))")
+                        .zenFont(13, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                }
+            }
+            Spacer(minLength: 8)
+            Button {
+                withAnimation { vpn.removeSkippedSite(site) }
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Put \(site) back on the VPN"))
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .frame(minHeight: 52)
     }
 
     private func profileRow(_ profile: BrowserVPN.Profile) -> some View {

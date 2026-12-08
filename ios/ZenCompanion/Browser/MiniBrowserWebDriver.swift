@@ -191,6 +191,12 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: PageMedia.handlerName
         )
         PageMedia.addScript(to: configuration.userContentController)
+        // Where a player loads from, on a site that skips the VPN.
+        configuration.userContentController.add(
+            VPNSkipHosts.Handler(model: model),
+            contentWorld: .defaultClient,
+            name: VPNSkipHosts.handlerName
+        )
         // A call's sound for a screen recording, taken from inside the page.
         configuration.userContentController.add(
             PageSound.Handler(),

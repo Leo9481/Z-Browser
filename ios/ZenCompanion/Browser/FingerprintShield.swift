@@ -59,14 +59,20 @@ enum FingerprintShield {
         /// system's player (which may not use it).
         var streamsInPage = false
 
-        @MainActor static var current: Settings {
+        @MainActor static var current: Settings { current(host: nil) }
+
+        /// For a page of [host]: one that skips the VPN goes out directly,
+        /// so nothing tied to the VPN applies to it (the phone's own time
+        /// zone, iOS's player, calls).
+        @MainActor static func current(host: String?) -> Settings {
             let vpn = BrowserVPN.shared
+            let skipped = vpn.skipsNow(host: host)
             return Settings(
                 addsNoise: UserDefaults.standard.bool(forKey: FingerprintShield.extraNoiseKey),
                 sendsSignals: UserDefaults.standard.bool(forKey: FingerprintShield.privacySignalsKey),
-                blocksWebRTC: vpn.blocksWebRTCNow,
-                timeZone: vpn.pageTimeZone,
-                streamsInPage: vpn.playsVideoThroughPageNow
+                blocksWebRTC: !skipped && vpn.blocksWebRTCNow,
+                timeZone: skipped ? nil : vpn.pageTimeZone,
+                streamsInPage: !skipped && vpn.playsVideoThroughPageNow
             )
         }
     }
