@@ -68,15 +68,36 @@ final class DownloadBackgroundTask {
         // Started as soon as iOS can; one that starts after the downloads
         // ended is closed at once (`started`).
         request.strategy = .queue
-        do {
-            try BGTaskScheduler.shared.submit(request)
-            requested = name
-            problem = nil
-        } catch {
-            requested = nil
-            let code = (error as NSError).code
-            problem = "\(error.localizedDescription) (\(code))"
+        requested = name
+        problem = nil
+        if #available(iOS 27.0, *) {
+            // iOS 27 reports every refusal here, which `submit` couldn't.
+            Task { @MainActor in
+                do {
+                    try await BGTaskScheduler.shared.submitTaskRequest(request)
+                } catch {
+                    refused(name, error)
+                }
+            }
+        } else {
+            do {
+                try BGTaskScheduler.shared.submit(request)
+            } catch {
+                refused(name, error)
+            }
         }
+    }
+
+    private func refused(_ name: String, _ error: Error) {
+        guard requested == name else { return }
+        requested = nil
+        let code = (error as NSError).code
+        var text = "\(error.localizedDescription) (\(code))"
+        // iOS only takes names under the app's own ID: a signer that
+        // changed it breaks them.
+        let app = Bundle.main.bundleIdentifier ?? "?"
+        if !Self.identifierBase.hasPrefix(app + ".") { text += " [\(app)]" }
+        problem = text
     }
 
     private func started(_ task: BGContinuedProcessingTask) {
