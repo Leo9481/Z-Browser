@@ -197,6 +197,14 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
     }
 
+    func testAWebsiteTypedByHandGivesItsHost() {
+        XCTAssertEqual(LoginStore.host(typed: " Example.com/ "), "example.com")
+        XCTAssertEqual(LoginStore.host(typed: "https://accounts.example.com/login?x=1"), "accounts.example.com")
+        XCTAssertNil(LoginStore.host(typed: "example"))
+        XCTAssertNil(LoginStore.host(typed: "two words.com"))
+        XCTAssertNil(LoginStore.host(typed: ""))
+    }
+
     /// A backup can't bring back a Z-Browser code, nor the passwords' key.
     func testTheCodeAndTheFingerprintKeyStayOnThisIPhone() {
         XCTAssertFalse(BackupSecrets.isSweptAlong(ZBrowserCode.Keychain.service))

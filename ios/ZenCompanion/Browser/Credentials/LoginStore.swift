@@ -275,16 +275,46 @@ final class LoginStore {
         reload()
     }
 
-    /// Adds usernames without a password, ready for one at the next sign-in.
-    /// The number added; a login already here is left as it is.
-    @discardableResult
-    func addUsernames(_ usernames: [SavedUsername]) -> Int {
-        let existing = Set(logins.map(\.id))
+    /// How a copy of usernames went.
+    struct CopyResult: Equatable {
         var added = 0
-        for name in usernames where !existing.contains(name.host + "\u{1F}" + name.username) {
-            if save(host: name.host, username: name.username, password: "") { added += 1 }
+        var alreadyHere = 0
+        var failed = 0
+    }
+
+    /// Adds usernames without a password, ready for one at the next sign-in.
+    /// A login already here is left as it is.
+    @discardableResult
+    func addUsernames(_ usernames: [SavedUsername]) -> CopyResult {
+        let existing = Set(logins.map(\.id))
+        var result = CopyResult()
+        for name in usernames {
+            if existing.contains(name.host + "\u{1F}" + name.username) {
+                result.alreadyHere += 1
+            } else if save(host: name.host, username: name.username, password: "") {
+                result.added += 1
+            } else {
+                result.failed += 1
+            }
         }
-        return added
+        return result
+    }
+
+    /// The host of a website typed by hand: "example.com",
+    /// "https://example.com/login" and "Example.com/" all give
+    /// "example.com". Nil for anything else.
+    nonisolated static func host(typed text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
+        let url = URL(string: trimmed.contains("://") ? trimmed : "https://" + trimmed)
+        guard let host = url?.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
+        return host
+    }
+
+    /// Whether this exact login is saved.
+    func contains(host: String, username: String) -> Bool {
+        let host = host.lowercased()
+        return logins.contains { $0.host == host && $0.username == username }
     }
 
     // MARK: What a sign-in form sent

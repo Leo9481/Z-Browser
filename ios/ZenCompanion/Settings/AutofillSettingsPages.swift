@@ -404,6 +404,7 @@ private struct LoginListPage: View {
 
     private var store: LoginStore { .shared }
     @State private var search = ""
+    @State private var adding = false
 
     private var shown: [SavedLogin] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
@@ -452,6 +453,101 @@ private struct LoginListPage: View {
                 }
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarIconButton(systemName: "plus", accessibilityKey: "Add password") { adding = true }
+            }
+        }
+        .navigationDestination(isPresented: $adding) {
+            AddLoginPage(scheme: scheme)
+        }
+    }
+}
+
+/// One login typed in by hand: a website, a username and its password,
+/// saved like one Z-Browser offered to save.
+private struct AddLoginPage: View {
+    let scheme: ColorScheme
+
+    private var store: LoginStore { .shared }
+    @Environment(\.dismiss) private var dismiss
+    @State private var website = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var problem: String?
+
+    private var canSave: Bool {
+        !website.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    }
+
+    var body: some View {
+        SettingsSubpage(title: "Add password", scheme: scheme) {
+            VStack(spacing: 0) {
+                TextField("Website, like example.com", text: $website)
+                    .textContentType(.URL)
+                    .keyboardType(.URL)
+                    .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                TextField("Username", text: $username)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .modifier(AddLoginField(scheme: scheme))
+            }
+            .liftCard(scheme)
+
+            if let problem {
+                Text(verbatim: problem)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                save()
+            } label: {
+                SettingsRow(title: "Save", systemImage: "checkmark", scheme: scheme) { EmptyView() }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .liftCard(scheme)
+            .disabled(!canSave)
+            .opacity(canSave ? 1 : 0.5)
+        }
+    }
+
+    private func save() {
+        guard let host = LoginStore.host(typed: website) else {
+            problem = String(localized: "Enter a website, like example.com.")
+            return
+        }
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Never over a saved one: changing a password is done by signing in.
+        guard !store.contains(host: host, username: name) else {
+            problem = String(localized: "A password for this account is already saved.")
+            return
+        }
+        if store.save(host: host, username: name, password: password) {
+            dismiss()
+        } else {
+            problem = String(localized: "The password couldn\u{2019}t be saved. Try again.")
+        }
+    }
+}
+
+private struct AddLoginField: ViewModifier {
+    let scheme: ColorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .zenFont(16, design: .rounded)
+            .foregroundStyle(Palette.ink(scheme))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
     }
 }
 
@@ -564,7 +660,7 @@ private struct UsernameListPage: View {
     private var store: UsernameStore { .shared }
     private var settings: CredentialSettings { .shared }
     @State private var deleting: SavedUsername?
-    @State private var copiedOver: Int?
+    @State private var copied: LoginStore.CopyResult?
 
     var body: some View {
         SettingsSubpage(title: "Saved usernames", scheme: scheme) {
@@ -584,7 +680,7 @@ private struct UsernameListPage: View {
                     .liftCard(scheme)
 
                     Button {
-                        copiedOver = LoginStore.shared.addUsernames(store.usernames)
+                        copied = LoginStore.shared.addUsernames(store.usernames)
                     } label: {
                         SettingsRow(
                             title: "Copy to saved passwords",
@@ -596,10 +692,8 @@ private struct UsernameListPage: View {
                     .buttonStyle(PressedButtonStyle())
                     .liftCard(scheme)
 
-                    if let copiedOver {
-                        Text(verbatim: copiedOver == 0
-                             ? String(localized: "Saved passwords already have all of them.")
-                             : String(localized: "Copied \(copiedOver) to saved passwords."))
+                    if let copied {
+                        Text(verbatim: Self.message(copied))
                             .zenFont(13, design: .rounded)
                             .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -618,6 +712,17 @@ private struct UsernameListPage: View {
         }
     }
 
+    /// What a copy did; a failure is said, never taken for "already there".
+    private static func message(_ result: LoginStore.CopyResult) -> String {
+        if result.failed > 0 {
+            return String(localized: "Couldn\u{2019}t copy to saved passwords. Try again.")
+        }
+        if result.added > 0 {
+            return String(localized: "Copied \(result.added) to saved passwords.")
+        }
+        return String(localized: "Saved passwords already have all of them.")
+    }
+
     private func row(_ entry: SavedUsername) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
@@ -632,6 +737,25 @@ private struct UsernameListPage: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if LoginStore.shared.contains(host: entry.host, username: entry.username) {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.45))
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel(Text("In saved passwords"))
+            } else {
+                // Just this one, for Full mode.
+                Button {
+                    copied = LoginStore.shared.addUsernames([entry])
+                } label: {
+                    Image(systemName: "arrow.right.doc.on.clipboard")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(PressedButtonStyle())
+                .accessibilityLabel(Text("Copy to saved passwords"))
+            }
             Button {
                 deleting = entry
             } label: {
