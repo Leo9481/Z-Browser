@@ -514,12 +514,13 @@ final class ContentBlocker {
         }
         if !compiled.isEmpty { return compiled }
 
-        // WebKit refused a part: the domain rules alone, which always compiled before.
+        // WebKit refused a part: the domain rules alone, which always compiled
+        // before. Without the frame rules, so they fit in one list.
         NSLog("Content blocking: %@ pattern rules refused, using domain rules only", category.rawValue)
         for index in parts.indices { await store.remove(prefix + String(index)) }
         let json = await Task.detached(priority: .utility) { () -> String in
             var seen = Set<String>()
-            let blocks = sources.flatMap { $0.domains.blockRules() }.filter { seen.insert($0).inserted }
+            let blocks = sources.flatMap { $0.domains.blockRules(frames: false) }.filter { seen.insert($0).inserted }
             let exceptions = sources.flatMap { $0.domains.exceptionRules() }.filter { seen.insert($0).inserted }
             return "[" + (blocks + exceptions).joined(separator: ",") + "]"
         }.value

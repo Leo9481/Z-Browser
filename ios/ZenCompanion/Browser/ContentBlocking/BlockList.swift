@@ -257,22 +257,37 @@ struct BlockList: Sendable {
     /// "popup") are never blocked, so a tapped link always opens.
     private static let resourceTypes = ["image", "style-sheet", "script", "font", "raw", "svg-document", "media", "ping"]
 
+    /// For frames: WebKit counts a frame as a "document", like a tapped
+    /// link's page, so a frame from a listed domain needs a rule of its own,
+    /// limited to frames inside a page. Ad slots and invisible trackers are
+    /// often frames.
+    private static let frameTrigger = #""resource-type":["document"],"load-context":["child-frame"]"#
+
     /// The list as a WebKit content rule list: blocks first, exceptions after,
     /// because `ignore-previous-rules` only undoes rules above it.
     func contentRuleListJSON() -> String {
         "[" + (blockRules() + exceptionRules()).joined(separator: ",") + "]"
     }
 
-    /// The domain blocks as WebKit rules (JSON objects).
-    func blockRules() -> [String] {
+    /// The domain blocks as WebKit rules (JSON objects): with `frames`, a
+    /// second rule for each domain blocks its frames inside pages too.
+    func blockRules(frames: Bool = true) -> [String] {
         var rules: [String] = []
-        rules.reserveCapacity(ruleCount)
+        rules.reserveCapacity(frames ? ruleCount * 2 : ruleCount)
         let types = "[" + Self.resourceTypes.map { "\"\($0)\"" }.joined(separator: ",") + "]"
         for domain in anywhere.sorted() {
-            rules.append(#"{"trigger":{"url-filter":"\#(Self.filter(domain))","resource-type":\#(types)},"action":{"type":"block"}}"#)
+            let filter = Self.filter(domain)
+            rules.append(#"{"trigger":{"url-filter":"\#(filter)","resource-type":\#(types)},"action":{"type":"block"}}"#)
+            if frames {
+                rules.append(#"{"trigger":{"url-filter":"\#(filter)",\#(Self.frameTrigger)},"action":{"type":"block"}}"#)
+            }
         }
         for domain in thirdParty.sorted() {
-            rules.append(#"{"trigger":{"url-filter":"\#(Self.filter(domain))","resource-type":\#(types),"load-type":["third-party"]},"action":{"type":"block"}}"#)
+            let filter = Self.filter(domain)
+            rules.append(#"{"trigger":{"url-filter":"\#(filter)","resource-type":\#(types),"load-type":["third-party"]},"action":{"type":"block"}}"#)
+            if frames {
+                rules.append(#"{"trigger":{"url-filter":"\#(filter)",\#(Self.frameTrigger),"load-type":["third-party"]},"action":{"type":"block"}}"#)
+            }
         }
         return rules
     }
