@@ -640,6 +640,8 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 rowDivider
                 downloadsRow
                 rowDivider
+                pageMediaRow
+                rowDivider
                 homeScreenRow
             }
             .padding(.horizontal, 14)
@@ -1030,6 +1032,35 @@ struct MiniBrowserChrome<NavBar: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(CardPressStyle())
+    }
+
+    /// The page's videos, streams and file links, ready to download.
+    private var pageMediaRow: some View {
+        Button {
+            withAnimation(motion) { model.collapseMenu() }
+            model.showsPageMedia = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "film.stack")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 24)
+                    .foregroundStyle(Color.primary)
+                Text("Videos and links")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                if !model.pageMedia.isEmpty {
+                    Text(verbatim: "\(model.pageMedia.count)")
+                        .zenFont(13, weight: .semibold, design: .rounded)
+                        .foregroundStyle(Color.primary.opacity(0.6))
+                        .monospacedDigit()
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(CardPressStyle())
+        .disabled(model.effectiveURL == nil)
     }
 
     /// Lifts the article out of the page. Same shape as the other rows.
@@ -2041,10 +2072,12 @@ private extension BlockingCard {
 /// so the open menu doesn't redraw for each download's progress.
 private struct ActiveDownloadCount: View {
     @State private var downloads = BrowserDownloads.shared
+    @State private var manager = DownloadManager.shared
 
     var body: some View {
-        if downloads.activeCount > 0 {
-            Text(verbatim: "\(downloads.activeCount)")
+        let count = downloads.activeCount + manager.activeCount
+        if count > 0 {
+            Text(verbatim: "\(count)")
                 .zenFont(13, weight: .semibold, design: .rounded)
                 .foregroundStyle(Color.primary.opacity(0.6))
                 .monospacedDigit()
