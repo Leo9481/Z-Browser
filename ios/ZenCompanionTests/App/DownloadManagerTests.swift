@@ -337,6 +337,24 @@ final class DownloadManagerTests: XCTestCase {
     }
 
     /// A server that turns extra connections away gets one next time.
+    /// Kick starts a video packet with the end of the picture before.
+    func testAPictureEndsAtTheNextStartCode() {
+        XCTAssertEqual(TSRemuxer.firstStartCode([0xBE, 0x1A, 0, 0, 0, 1, 9]), 2)
+        XCTAssertEqual(TSRemuxer.firstStartCode([0, 0, 1, 9]), 0)
+        XCTAssertEqual(TSRemuxer.firstStartCode([0, 0, 0, 1, 9]), 0)
+        XCTAssertNil(TSRemuxer.firstStartCode([0xBE, 0, 0, 3, 1]))
+    }
+
+    /// AAC LC, 48 kHz, stereo: a whole ES descriptor, as players expect.
+    func testTheSoundCookieIsAWholeDescriptor() {
+        let cookie = TSRemuxer.audioCookie(objectType: 2, rateIndex: 3, channels: 2)
+        XCTAssertEqual(cookie.count, 27)
+        XCTAssertEqual(Array(cookie.prefix(2)), [0x03, 25])
+        XCTAssertEqual(Array(cookie[5...8]), [0x04, 17, 0x40, 0x15])
+        XCTAssertEqual(Array(cookie[20...23]), [0x05, 0x02, 0x11, 0x90])
+        XCTAssertEqual(Array(cookie.suffix(3)), [0x06, 0x01, 0x02])
+    }
+
     func testRefusedConnectionsAreToldApart() {
         XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 503)))
         XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 429)))

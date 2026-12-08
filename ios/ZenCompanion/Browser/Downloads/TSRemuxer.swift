@@ -33,6 +33,34 @@ enum TSRemuxer {
         }
     }
 
+    /// Where the first `00 00 01` (or `00 00 00 01`) starts.
+    static func firstStartCode(_ d: [UInt8]) -> Int? {
+        var i = 0
+        while i + 2 < d.count {
+            if d[i] == 0, d[i + 1] == 0, d[i + 2] == 1 {
+                return i > 0 && d[i - 1] == 0 ? i - 1 : i
+            }
+            i += 1
+        }
+        return nil
+    }
+
+    /// The writer copies the cookie into the MP4's `esds` box as it is,
+    /// so it must be a whole MPEG-4 ES descriptor around the
+    /// AudioSpecificConfig: given the config alone, players find no
+    /// sound.
+    static func audioCookie(objectType: Int, rateIndex: Int, channels: Int) -> [UInt8] {
+        // AudioSpecificConfig: object type, rate index, channels.
+        let config = UInt16(objectType) << 11 | UInt16(rateIndex) << 7 | UInt16(channels) << 3
+        let specific: [UInt8] = [0x05, 0x02, UInt8(config >> 8), UInt8(config & 0xFF)]
+        // Decoder config: AAC (0x40), audio stream (0x15), no buffer
+        // size or bit rates given.
+        let decoder: [UInt8] = [0x04, UInt8(13 + specific.count), 0x40, 0x15] + [UInt8](repeating: 0, count: 11) + specific
+        let sync: [UInt8] = [0x06, 0x01, 0x02]
+        let body: [UInt8] = [0x00, 0x00, 0x00] + decoder + sync
+        return [0x03, UInt8(body.count)] + body
+    }
+
     // MARK: - The work
 
     private enum Codec { case h264, hevc, aac }
@@ -54,6 +82,11 @@ enum TSRemuxer {
         var format: CMFormatDescription?
         var input: AVAssetWriterInput?
         var parameterSets: [UInt8: [UInt8]] = [:]
+        /// The picture being gathered: PES packets needn't line up with
+        /// pictures, so it ends only when the next one starts.
+        var unit: [UInt8] = []
+        var unitPTS: Int64?
+        var unitDTS: Int64 = 0
         var pending: Sample?
         var queue: [Sample] = []
         var queueStart = 0
@@ -132,6 +165,8 @@ enum TSRemuxer {
                 track.pes = []
                 track.pesStarted = false
                 track.lastPTS = nil
+                track.unit = []
+                track.unitPTS = nil
                 track.carry = []
                 track.nextAudioPTS = nil
             }
@@ -188,6 +223,9 @@ enum TSRemuxer {
             // The last PES of each stream has no next start to end it.
             for track in tracks.values where track.pesStarted && !track.pes.isEmpty {
                 try finishPES(track)
+            }
+            for track in tracks.values where track.codec != .aac {
+                try finishPicture(track)
             }
         }
 
@@ -280,8 +318,7 @@ enum TSRemuxer {
             let data = Array(p[dataStart...])
             switch track.codec {
             case .h264, .hevc:
-                guard let pts else { return }
-                try video(track, data: data, pts: pts, dts: dts ?? pts)
+                try videoPES(track, data: data, pts: pts, dts: dts)
             case .aac:
                 try audio(track, data: data, pts: pts)
             }
@@ -314,6 +351,33 @@ enum TSRemuxer {
         }
 
         // MARK: Video
+
+        /// Some servers (Kick's, for one) start a PES packet with the last
+        /// bytes of the picture before: everything up to the first start
+        /// code still belongs to it. A packet without a time carries on the
+        /// picture being gathered.
+        private func videoPES(_ track: Track, data: [UInt8], pts: Int64?, dts: Int64?) throws {
+            guard let pts else {
+                if track.unitPTS != nil { track.unit.append(contentsOf: data) }
+                return
+            }
+            let first = TSRemuxer.firstStartCode(data) ?? data.count
+            if track.unitPTS != nil { track.unit.append(contentsOf: data[..<first]) }
+            guard first < data.count else { return }
+            try finishPicture(track)
+            track.unit = Array(data[first...])
+            track.unitPTS = pts
+            track.unitDTS = dts ?? pts
+        }
+
+        private func finishPicture(_ track: Track) throws {
+            let data = track.unit
+            let pts = track.unitPTS
+            track.unit = []
+            track.unitPTS = nil
+            guard let pts, !data.isEmpty else { return }
+            try video(track, data: data, pts: pts, dts: track.unitDTS)
+        }
 
         private func video(_ track: Track, data: [UInt8], pts: Int64, dts: Int64) throws {
             var sample: [UInt8] = []
@@ -480,9 +544,7 @@ enum TSRemuxer {
                 mBitsPerChannel: 0,
                 mReserved: 0
             )
-            // AudioSpecificConfig: object type, rate index, channels.
-            let config = UInt16(track.objectType) << 11 | UInt16(track.sampleRateIndex) << 7 | UInt16(track.channels) << 3
-            let cookie: [UInt8] = [UInt8(config >> 8), UInt8(config & 0xFF)]
+            let cookie = TSRemuxer.audioCookie(objectType: track.objectType, rateIndex: track.sampleRateIndex, channels: track.channels)
             var format: CMFormatDescription?
             let status = cookie.withUnsafeBufferPointer { bytes in
                 CMAudioFormatDescriptionCreate(
