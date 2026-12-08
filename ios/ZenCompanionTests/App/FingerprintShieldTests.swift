@@ -188,6 +188,52 @@ final class FingerprintShieldTests: XCTestCase {
         XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 1)
     }
 
+    // MARK: - Streams
+
+    private static let mediaStubs = """
+    function HTMLMediaElement() { this.disableRemotePlayback = false; this.given = null; }
+    HTMLMediaElement.prototype.canPlayType = function canPlayType(type) { return 'maybe'; };
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      get: function src() { return this.given; }, set: function src(v) { this.given = v; }, configurable: true
+    });
+    function ManagedMediaSource() {}
+    var URL = { createObjectURL: function createObjectURL(o) { return 'blob:x/' + Math.random(); } };
+    """
+
+    private func mediaContext(streamsInPage: Bool) -> JSContext {
+        let context = JSContext()!
+        context.exceptionHandler = { _, exception in
+            XCTFail("JavaScript error: \(exception?.toString() ?? "?")")
+        }
+        context.setObject("a.example", forKeyedSubscript: "HOST" as NSString)
+        context.evaluateScript(Self.stubs)
+        context.evaluateScript(Self.mediaStubs)
+        let settings = FingerprintShield.Settings(streamsInPage: streamsInPage)
+        context.evaluateScript(FingerprintShield.source(key: 1, settings: settings))
+        return context
+    }
+
+    func testStreamsGoThroughThePageWithTheVPN() {
+        let context = mediaContext(streamsInPage: true)
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('application/vnd.apple.mpegURL')").toString(), "")
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('audio/x-mpegurl')").toString(), "")
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('video/mp4')").toString(), "maybe")
+        XCTAssertTrue(context.evaluateScript("MediaSource === ManagedMediaSource").toBool())
+        XCTAssertTrue(context.evaluateScript("""
+            var v = new HTMLMediaElement(); v.src = URL.createObjectURL(new ManagedMediaSource());
+            v.disableRemotePlayback && v.src.indexOf('blob:') === 0
+            """).toBool(), "a managed source only opens on an element that can't AirPlay")
+        XCTAssertFalse(context.evaluateScript("""
+            var p = new HTMLMediaElement(); p.src = 'https://a.example/v.mp4'; p.disableRemotePlayback
+            """).toBool())
+    }
+
+    func testNativeStreamsWithoutTheVPN() {
+        let context = mediaContext(streamsInPage: false)
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('application/vnd.apple.mpegurl')").toString(), "maybe")
+        XCTAssertTrue(context.evaluateScript("typeof MediaSource === 'undefined'").toBool())
+    }
+
     // MARK: - Clock
 
     /// Tokyo has no daylight saving time: +9 hours all year.

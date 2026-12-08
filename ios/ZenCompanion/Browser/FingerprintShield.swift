@@ -25,6 +25,9 @@ import WebKit
 ///   run in the server's time zone, so the time a page sees matches the
 ///   address it sees (`BrowserVPN.followsServerTimeZone`). Workers keep the
 ///   phone's zone.
+/// - With the browser VPN on, pages are told native HLS is missing, so
+///   players fetch video streams themselves (Media Source) through the
+///   VPN's proxy, not through the system's player, which may go around it.
 ///
 /// Changed functions still look built in (`toString`, `name`, `length`). A
 /// same-site `about:blank` frame gets the same treatment when the page first
@@ -51,6 +54,9 @@ enum FingerprintShield {
         var blocksWebRTC = false
         /// The VPN server's time zone for pages' clocks; nil: the phone's.
         var timeZone: String?
+        /// Video streams fetched by the page (through the VPN), not by the
+        /// system's player (which may not use it).
+        var streamsInPage = false
 
         @MainActor static var current: Settings {
             let vpn = BrowserVPN.shared
@@ -58,7 +64,8 @@ enum FingerprintShield {
                 addsNoise: UserDefaults.standard.bool(forKey: FingerprintShield.extraNoiseKey),
                 sendsSignals: UserDefaults.standard.bool(forKey: FingerprintShield.privacySignalsKey),
                 blocksWebRTC: vpn.blocksWebRTCNow,
-                timeZone: vpn.pageTimeZone
+                timeZone: vpn.pageTimeZone,
+                streamsInPage: vpn.isEnabled
             )
         }
     }
@@ -83,6 +90,7 @@ enum FingerprintShield {
             .replacingOccurrences(of: "__ZB_CORES__", with: String(reportedCores))
             .replacingOccurrences(of: "__ZB_RTC__", with: settings.blocksWebRTC ? "true" : "false")
             .replacingOccurrences(of: "__ZB_TZ__", with: zone)
+            .replacingOccurrences(of: "__ZB_STREAMS__", with: settings.streamsInPage ? "true" : "false")
     }
 
     static let script = #"""
@@ -94,6 +102,7 @@ enum FingerprintShield {
       var CORES = __ZB_CORES__;
       var BLOCK_RTC = __ZB_RTC__;
       var TIME_ZONE = __ZB_TZ__;
+      var STREAMS_IN_PAGE = __ZB_STREAMS__;
       // Taken before any page script runs: a page can't swap them later.
       var apply = Reflect.apply;
       var construct = Reflect.construct;
@@ -104,6 +113,7 @@ enum FingerprintShield {
       var weakSetHas = WeakSet.prototype.has, weakSetAdd = WeakSet.prototype.add;
       var mapGet = Map.prototype.get, mapSet = Map.prototype.set;
       var arraySlice = Array.prototype.slice, arrayConcat = Array.prototype.concat;
+      var toLowerCase = String.prototype.toLowerCase, indexOf = String.prototype.indexOf;
       var M = {
         imul: Math.imul, floor: Math.floor, round: Math.round,
         min: Math.min, abs: Math.abs, trunc: Math.trunc
@@ -183,6 +193,16 @@ enum FingerprintShield {
         var impl = wrap(original);
         var fake = getDescriptor({ get value() { return impl(this); } }, 'value').get;
         desc.get = disguise(fake, original);
+        defineProperty(proto, name, desc);
+      }
+
+      function patchSetter(proto, name, wrap) {
+        var desc = proto && getDescriptor(proto, name);
+        if (!desc || typeof desc.set !== 'function') return;
+        var original = desc.set;
+        var impl = wrap(original);
+        var fake = getDescriptor({ set value(v) { impl(this, v); } }, 'value').set;
+        desc.set = disguise(fake, original);
         defineProperty(proto, name, desc);
       }
 
@@ -422,6 +442,54 @@ enum FingerprintShield {
               return apply(original, self, [quiet(args[0])]);
             };
           });
+        }
+
+        // MARK: Streams, with the VPN on
+
+        if (STREAMS_IN_PAGE) {
+          // Native HLS is played by the system's media player, which may not
+          // use the VPN's proxy. Saying it's missing makes players fetch the
+          // stream themselves (Media Source), through the page and the VPN.
+          patch(w.HTMLMediaElement && w.HTMLMediaElement.prototype, 'canPlayType', function (original) {
+            return function (self, args) {
+              var type = apply(toLowerCase, String(args[0]), []);
+              if (apply(indexOf, type, ['mpegurl']) >= 0) return '';
+              return apply(original, self, args);
+            };
+          });
+          var Managed = w.ManagedMediaSource;
+          if (typeof Managed === 'function') {
+            // iPhones only have ManagedMediaSource; older players look for
+            // MediaSource.
+            if (typeof w.MediaSource !== 'function') {
+              defineProperty(w, 'MediaSource', { value: Managed, writable: true, configurable: true, enumerable: false });
+            }
+            // A managed source only opens on an element that can't AirPlay.
+            var managedURLs = new Map();
+            patch(w.URL, 'createObjectURL', function (original) {
+              return function (self, args) {
+                var made = apply(original, self, args);
+                if (args[0] instanceof Managed) mSet(managedURLs, made, true);
+                return made;
+              };
+            });
+            patchSetter(w.HTMLMediaElement && w.HTMLMediaElement.prototype, 'src', function (original) {
+              return function (self, value) {
+                if (mGet(managedURLs, String(value))) {
+                  try { self.disableRemotePlayback = true; } catch (e) {}
+                }
+                apply(original, self, [value]);
+              };
+            });
+            patchSetter(w.HTMLMediaElement && w.HTMLMediaElement.prototype, 'srcObject', function (original) {
+              return function (self, value) {
+                if (value instanceof Managed) {
+                  try { self.disableRemotePlayback = true; } catch (e) {}
+                }
+                apply(original, self, [value]);
+              };
+            });
+          }
         }
 
         // MARK: Clock, in the VPN server's time zone
