@@ -27,7 +27,7 @@ enum PageMedia {
     /// doesn't flood the sheet.
     static let limit = 60
 
-    static func addScript(to controller: WKUserContentController) {
+    @MainActor static func addScript(to controller: WKUserContentController) {
         guard DownloadManager.shared.findsMedia else { return }
         controller.addUserScript(WKUserScript(
             source: script,

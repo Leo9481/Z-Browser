@@ -89,7 +89,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     // MARK: - Adding
 
     /// Whether WebKit's download can be handed over: an HTTPS GET.
-    static func canTakeOver(_ request: URLRequest?) -> Bool {
+    nonisolated static func canTakeOver(_ request: URLRequest?) -> Bool {
         guard let request, let url = request.url, url.scheme?.lowercased() == "https" else { return false }
         let method = request.httpMethod?.uppercased() ?? "GET"
         return method == "GET" && request.httpBody == nil
@@ -177,7 +177,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         return result
     }
 
-    static func cookie(_ cookie: HTTPCookie, appliesTo url: URL) -> Bool {
+    nonisolated static func cookie(_ cookie: HTTPCookie, appliesTo url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         if let expires = cookie.expiresDate, expires < Date() { return false }
         if cookie.isSecure, url.scheme != "https" { return false }
@@ -190,7 +190,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         return cookie.path == "/" || path == cookie.path || path.hasPrefix(cookie.path.hasSuffix("/") ? cookie.path : cookie.path + "/")
     }
 
-    static func fileName(from url: URL) -> String {
+    nonisolated static func fileName(from url: URL) -> String {
         let last = url.lastPathComponent.removingPercentEncoding ?? url.lastPathComponent
         return last.isEmpty || last == "/" ? (url.host ?? "download") : last
     }
