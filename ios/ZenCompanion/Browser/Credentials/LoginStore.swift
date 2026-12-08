@@ -376,4 +376,143 @@ final class LoginStore {
         }
         return restored
     }
+
+    // MARK: Importing a CSV file
+
+    /// What a CSV file held: the logins found, and the rows left out (no
+    /// website, an app's address, no password).
+    struct CSVLogins {
+        var logins: [SavedLoginBackupItem] = []
+        var skipped = 0
+    }
+
+    /// How an import went.
+    struct ImportResult: Equatable {
+        var added = 0
+        var alreadyHere = 0
+        var skipped = 0
+        var failed = 0
+    }
+
+    /// Reads a passwords file exported by Chrome, Safari, Firefox,
+    /// Bitwarden, 1Password and others: a header row naming the columns,
+    /// then one login a row. Columns are found by name, in any order.
+    /// Nil when there's no website or password column.
+    nonisolated static func logins(csv text: String) -> CSVLogins? {
+        let rows = csvRows(text)
+        guard let header = rows.first else { return nil }
+        let names = header.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        func column(_ choices: [String]) -> Int? {
+            for choice in choices { if let index = names.firstIndex(of: choice) { return index } }
+            return nil
+        }
+        guard let urlColumn = column(["url", "login_uri", "website", "web site", "origin", "uri", "hostname", "login url"]),
+              let passwordColumn = column(["password", "login_password"]) else { return nil }
+        let userColumn = column(["username", "login_username", "user name", "login", "user", "email", "e-mail"])
+        var result = CSVLogins()
+        var seen = Set<String>()
+        for row in rows.dropFirst() {
+            // Blank lines are no rows at all.
+            if row.allSatisfy({ $0.trimmingCharacters(in: .whitespaces).isEmpty }) { continue }
+            func value(_ index: Int?) -> String {
+                guard let index, index < row.count else { return "" }
+                return row[index]
+            }
+            let address = value(urlColumn).trimmingCharacters(in: .whitespacesAndNewlines)
+            let password = value(passwordColumn)
+            let username = value(userColumn).trimmingCharacters(in: .whitespacesAndNewlines)
+            // Apps' addresses (android://…) and other schemes are no website.
+            let scheme = address.range(of: "://").map { address[..<$0.lowerBound].lowercased() }
+            guard scheme == nil || scheme == "http" || scheme == "https",
+                  let host = host(typed: address), !password.isEmpty else {
+                result.skipped += 1
+                continue
+            }
+            guard seen.insert(host + "\u{1F}" + username).inserted else { continue }
+            result.logins.append(SavedLoginBackupItem(host: host, username: username, password: password))
+        }
+        return result
+    }
+
+    /// The rows and fields of CSV text: commas between fields, quotes
+    /// around ones holding commas, quotes or line breaks ("" for a quote).
+    nonisolated static func csvRows(_ text: String) -> [[String]] {
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field = ""
+        var quoted = false
+        var characters = Substring(text)
+        if characters.first == "\u{FEFF}" { characters = characters.dropFirst() }
+        var iterator = characters.makeIterator()
+        var pending: Character?
+        func next() -> Character? {
+            if let character = pending { pending = nil; return character }
+            return iterator.next()
+        }
+        while let character = next() {
+            if quoted {
+                if character == "\"" {
+                    let following = next()
+                    if following == "\"" {
+                        field.append("\"")
+                    } else {
+                        quoted = false
+                        pending = following
+                    }
+                } else {
+                    field.append(character)
+                }
+                continue
+            }
+            switch character {
+            case "\"" where field.isEmpty:
+                quoted = true
+            case ",":
+                row.append(field)
+                field = ""
+            // "\r\n" is one Character in Swift.
+            case "\n", "\r\n", "\r":
+                row.append(field)
+                rows.append(row)
+                row = []
+                field = ""
+            default:
+                field.append(character)
+            }
+        }
+        if !field.isEmpty || !row.isEmpty {
+            row.append(field)
+            rows.append(row)
+        }
+        return rows
+    }
+
+    /// Saves imported logins. One already here keeps its password, unless
+    /// it has none yet (a username copied over without one).
+    func importLogins(_ found: CSVLogins) -> ImportResult {
+        var result = ImportResult(skipped: found.skipped)
+        let emptyPrint = Self.fingerprintKey.map { Self.fingerprint("", key: $0) }
+        let saved = Set(logins.map(\.id))
+        for item in found.logins {
+            let id = item.host + "\u{1F}" + item.username
+            let here = saved.contains(id)
+            if here, fingerprints[id] == nil || fingerprints[id] != emptyPrint {
+                result.alreadyHere += 1
+                continue
+            }
+            // Made before the old one goes, so a failure keeps the username.
+            guard let entry = entry(host: item.host, username: item.username, password: item.password) else {
+                result.failed += 1
+                continue
+            }
+            if here { SecItemDelete(match(host: item.host, username: item.username) as CFDictionary) }
+            if SecItemAdd(entry as CFDictionary, nil) == errSecSuccess {
+                result.added += 1
+            } else {
+                result.failed += 1
+            }
+        }
+        reload()
+        return result
+    }
 }

@@ -1,6 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - Autofill
 
@@ -420,6 +421,8 @@ private struct LoginListPage: View {
                         .zenFont(14, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    ImportLoginsButton(store: store, scheme: scheme)
                 } else {
                     TextField("Search", text: $search)
                         .textInputAutocapitalization(.never)
@@ -448,6 +451,8 @@ private struct LoginListPage: View {
                         }
                     }
                     .liftCard(scheme)
+
+                    ImportLoginsButton(store: store, scheme: scheme)
 
                     ExportLoginsButton(store: store, logins: store.logins, scheme: scheme)
                 }
@@ -835,6 +840,84 @@ private struct ToMovePage: View {
 
 /// Moves logins to another password app with Credential Exchange. Before
 /// iOS 26 it says what's missing instead.
+/// Brings in passwords exported by another browser or password app as a
+/// CSV file. Logins already here keep their password.
+private struct ImportLoginsButton: View {
+    let store: LoginStore
+    let scheme: ColorScheme
+
+    @State private var choosing = false
+    @State private var reading = false
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                result = nil
+                choosing = true
+            } label: {
+                SettingsRow(
+                    title: "Import from a CSV file",
+                    systemImage: "square.and.arrow.down",
+                    scheme: scheme,
+                    subtitle: "From Chrome, Safari, Firefox, Bitwarden, 1Password and others"
+                ) {
+                    if reading { ProgressView() }
+                }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .disabled(reading)
+            .liftCard(scheme)
+            if let result {
+                Text(verbatim: result)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.commaSeparatedText, .plainText]) { picked in
+            guard case .success(let url) = picked else { return }
+            Task { await importFile(url) }
+        }
+    }
+
+    private func importFile(_ url: URL) async {
+        reading = true
+        defer { reading = false }
+        // Read off the main thread: the file may first come from iCloud.
+        let found = await Task.detached(priority: .userInitiated) { () -> LoginStore.CSVLogins? in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 10_000_000,
+                  let data = try? Data(contentsOf: url) else { return nil }
+            let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+            return LoginStore.logins(csv: text)
+        }.value
+        guard let found else {
+            result = String(localized: "Couldn\u{2019}t read that file. Export your passwords as a CSV file and try again.")
+            return
+        }
+        guard !found.logins.isEmpty else {
+            result = String(localized: "No passwords found in that file.")
+            return
+        }
+        result = Self.message(store.importLogins(found))
+    }
+
+    static func message(_ result: LoginStore.ImportResult) -> String {
+        var parts: [String] = []
+        if result.added > 0 { parts.append(String(localized: "Added: \(result.added)")) }
+        if result.alreadyHere > 0 { parts.append(String(localized: "Already saved: \(result.alreadyHere)")) }
+        if result.skipped > 0 { parts.append(String(localized: "Skipped: \(result.skipped)")) }
+        if result.failed > 0 { parts.append(String(localized: "Not saved: \(result.failed)")) }
+        var message = parts.joined(separator: " \u{00B7} ")
+        if result.added > 0 {
+            message += "\n" + String(localized: "Now delete the CSV file: it holds your passwords unprotected.")
+        }
+        return message
+    }
+}
+
 private struct ExportLoginsButton: View {
     let store: LoginStore
     let logins: [SavedLogin]
