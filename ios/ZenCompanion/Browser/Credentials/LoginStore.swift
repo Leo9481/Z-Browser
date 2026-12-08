@@ -27,6 +27,8 @@ struct SavedLoginBackupItem: Codable {
     let host: String
     let username: String
     let password: String
+    /// The reader's note on the login; absent in older backups.
+    var note: String? = nil
 }
 
 /// Saved passwords, as Keychain internet-password items on this iPhone only.
@@ -284,12 +286,77 @@ final class LoginStore {
 
     func delete(_ login: SavedLogin) {
         SecItemDelete(match(host: login.host, username: login.username) as CFDictionary)
+        SecItemDelete(noteMatch(login.id) as CFDictionary)
         reload()
     }
 
     func deleteAll() {
         SecItemDelete(match() as CFDictionary)
+        for login in logins { SecItemDelete(noteMatch(login.id) as CFDictionary) }
         reload()
+    }
+
+    // MARK: Notes
+
+    /// Where notes are kept: an item of their own beside each login, locked
+    /// like its password. Never swept into a backup as such: they travel
+    /// with their login.
+    nonisolated static let notesService = "io.github.leo9481.zenbrowser.loginnotes"
+
+    private func noteMatch(_ id: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.notesService,
+            kSecAttrAccount as String: label + "\u{1F}" + id,
+        ]
+    }
+
+    /// The login's note, after the same unlock as its password; "" when
+    /// there's none.
+    func note(for login: SavedLogin) async -> String? {
+        await notes(for: [login]).first ?? nil
+    }
+
+    private func notes(for logins: [SavedLogin]) async -> [String?] {
+        guard !logins.isEmpty else { return [] }
+        guard let context = await DeviceOwner.keychainContext() else { return logins.map { _ in nil } }
+        let queries: [[String: Any]] = logins.map { login in
+            var query = noteMatch(login.id)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            query[kSecUseAuthenticationContext as String] = context
+            return query
+        }
+        return await Task.detached(priority: .userInitiated) {
+            queries.map { query -> String? in
+                var item: CFTypeRef?
+                switch SecItemCopyMatching(query as CFDictionary, &item) {
+                case errSecSuccess: return (item as? Data).map { String(decoding: $0, as: UTF8.self) } ?? ""
+                case errSecItemNotFound: return ""
+                default: return nil
+                }
+            }
+        }.value
+    }
+
+    /// Replaces the login's note; an empty one removes it.
+    @discardableResult
+    func setNote(_ text: String, for login: SavedLogin) -> Bool {
+        let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var entry = noteMatch(login.id)
+        if !note.isEmpty {
+            entry[kSecValueData as String] = Data(note.utf8)
+            if DeviceOwner.hasPasscode, let lock = Self.lock() {
+                entry[kSecAttrAccessControl as String] = lock
+            } else if ZBrowserCode.shared.isSet {
+                entry[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            } else {
+                return false
+            }
+        }
+        SecItemDelete(noteMatch(login.id) as CFDictionary)
+        guard !note.isEmpty else { return true }
+        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
     }
 
     /// How a copy of usernames went.
@@ -326,6 +393,13 @@ final class LoginStore {
         let url = URL(string: trimmed.contains("://") ? trimmed : "https://" + trimmed)
         guard let host = url?.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
         return host
+    }
+
+    /// Whether the login has a password, told without unlocking it: a
+    /// username copied over without one has none yet.
+    func hasPassword(_ login: SavedLogin) -> Bool {
+        guard let key = Self.fingerprintKey, let print = fingerprints[login.id] else { return true }
+        return print != Self.fingerprint("", key: key)
     }
 
     /// Whether this exact login is saved.
@@ -378,8 +452,11 @@ final class LoginStore {
     func backupItems() async -> [SavedLoginBackupItem] {
         let list = logins
         let found = await passwords(for: list)
-        return zip(list, found).compactMap { login, password in
-            password.map { SavedLoginBackupItem(host: login.host, username: login.username, password: $0) }
+        let notes = await notes(for: list)
+        return zip(list, zip(found, notes)).compactMap { login, values in
+            values.0.map {
+                SavedLoginBackupItem(host: login.host, username: login.username, password: $0, note: values.1.flatMap { $0.isEmpty ? nil : $0 })
+            }
         }
     }
 
@@ -389,7 +466,10 @@ final class LoginStore {
         let existing = Set(logins.map(\.id))
         var restored = 0
         for item in items where !existing.contains(item.host.lowercased() + "\u{1F}" + item.username) {
-            if save(host: item.host, username: item.username, password: item.password) { restored += 1 }
+            if save(host: item.host, username: item.username, password: item.password) {
+                restored += 1
+                if let note = item.note { setNote(note, for: SavedLogin(host: item.host.lowercased(), username: item.username, createdAt: nil)) }
+            }
         }
         return restored
     }
@@ -426,6 +506,7 @@ final class LoginStore {
         guard let urlColumn = column(["url", "login_uri", "website", "web site", "origin", "uri", "hostname", "login url"]),
               let passwordColumn = column(["password", "login_password"]) else { return nil }
         let userColumn = column(["username", "login_username", "user name", "login", "user", "email", "e-mail"])
+        let noteColumn = column(["note", "notes", "extra", "comments", "comment"])
         var result = CSVLogins()
         var seen = Set<String>()
         for row in rows.dropFirst() {
@@ -446,7 +527,8 @@ final class LoginStore {
                 continue
             }
             guard seen.insert(host + "\u{1F}" + username).inserted else { continue }
-            result.logins.append(SavedLoginBackupItem(host: host, username: username, password: password))
+            let note = value(noteColumn).trimmingCharacters(in: .whitespacesAndNewlines)
+            result.logins.append(SavedLoginBackupItem(host: host, username: username, password: password, note: note.isEmpty ? nil : note))
         }
         return result
     }
@@ -525,6 +607,7 @@ final class LoginStore {
             if here { SecItemDelete(match(host: item.host, username: item.username) as CFDictionary) }
             if SecItemAdd(entry as CFDictionary, nil) == errSecSuccess {
                 result.added += 1
+                if let note = item.note { setNote(note, for: SavedLogin(host: item.host, username: item.username, createdAt: nil)) }
             } else {
                 result.failed += 1
             }

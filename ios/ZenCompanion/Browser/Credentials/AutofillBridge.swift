@@ -340,19 +340,31 @@ final class PageAutofill {
         }
         if login != nil, settings.loginMode == .full {
             let logins = LoginStore.shared.logins(forHost: host)
-            guard !logins.isEmpty else { return nil }
-            let title = logins.count == 1
-                ? logins[0].displayName
-                : String(localized: "\(logins.count) saved passwords")
-            return FillSuggestion(
-                title: title,
-                systemImage: "key.fill",
-                options: logins.map { saved in
-                    FillSuggestion.Option(title: saved.displayName) { [weak self] in
-                        Task { await self?.fill(saved, host: host) }
-                    }
+            // Usernames kept without a password (from Hybrid mode) too:
+            // filled alone, then the password typed is offered for saving.
+            let names = UsernameStore.shared.usernames(forHost: host)
+                .filter { name in !logins.contains { $0.username == name.username } }
+            let count = logins.count + names.count
+            guard count > 0 else { return nil }
+            let title: String
+            if count == 1 {
+                title = logins.first?.displayName ?? names[0].username
+            } else if names.isEmpty {
+                title = String(localized: "\(logins.count) saved passwords")
+            } else {
+                title = String(localized: "\(count) saved accounts")
+            }
+            let passwords = logins.map { saved in
+                FillSuggestion.Option(title: saved.displayName) { [weak self] in
+                    Task { await self?.fill(saved, host: host) }
                 }
-            )
+            }
+            let usernames = names.map { saved in
+                FillSuggestion.Option(title: saved.username) { [weak self] in
+                    Task { await self?.fillUsername(saved, host: host) }
+                }
+            }
+            return FillSuggestion(title: title, systemImage: "key.fill", options: passwords + usernames)
         }
         if contact != nil {
             let info = ContactInfoStore.shared.info
@@ -404,6 +416,16 @@ final class PageAutofill {
         guard let page = securePage,
               WebAuthn.offers(savedHost: page.host, onHost: host),
               WebAuthn.offers(savedHost: login.host, onHost: page.host) else { return }
+        guard LoginStore.shared.hasPassword(login) else {
+            // A username saved without a password yet: filled alone, and the
+            // password typed is offered for saving.
+            if CredentialSettings.shared.usernameAuth {
+                guard await DeviceOwner.confirm(String(localized: "Fill your username for \(login.site)")),
+                      securePage?.origin == page.origin else { return }
+            }
+            await run(["login": ["username": login.username]], origin: page.origin)
+            return
+        }
         guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")),
               securePage?.origin == page.origin,
               let password = await LoginStore.shared.password(for: login) else { return }
@@ -419,7 +441,7 @@ final class PageAutofill {
                   securePage?.origin == page.origin else { return }
         }
         await run(["login": ["username": saved.username]], origin: page.origin)
-        if CredentialSettings.shared.copySiteName {
+        if CredentialSettings.shared.loginMode == .hybrid, CredentialSettings.shared.copySiteName {
             copySearchTerm(UsernameStore.searchTerm(forHost: page.host))
         }
     }

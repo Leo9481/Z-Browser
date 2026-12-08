@@ -155,6 +155,7 @@ enum BackupSecrets {
             && service != PrivateSignIns.service
             && service != ZBrowserCode.Keychain.service
             && service != LoginStore.fingerprintService
+            && service != LoginStore.notesService
     }
 
     /// Every password item the app keeps, but the backup password and the

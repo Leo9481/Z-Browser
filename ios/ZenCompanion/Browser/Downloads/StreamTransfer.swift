@@ -53,6 +53,9 @@ final class StreamTransfer: @unchecked Sendable {
     private let lock = NSLock()
     private var report = Report()
     private var stopRequested = false
+    /// Told the last pieces taken once a stopped recording ends, so a new
+    /// one can carry on from the next.
+    private var handOff: ((_ lastVideo: Int, _ lastAudio: Int) -> Void)?
     private var keys: [URL: Data] = [:]
 
     init(
@@ -82,6 +85,22 @@ final class StreamTransfer: @unchecked Sendable {
         lock.lock()
         stopRequested = true
         lock.unlock()
+    }
+
+    /// Ends the recording like `stopRecording`, then tells `then` the last
+    /// pieces it took, for a recording that carries on from the next.
+    func stopRecording(then: @escaping (_ lastVideo: Int, _ lastAudio: Int) -> Void) {
+        lock.lock()
+        stopRequested = true
+        handOff = then
+        lock.unlock()
+    }
+
+    /// Makes a new recording's folder start after these pieces.
+    static func continueRecording(in folder: URL, afterVideo video: Int, audio: Int) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try String(video).write(to: folder.appendingPathComponent("video.last"), atomically: true, encoding: .utf8)
+        try String(audio).write(to: folder.appendingPathComponent("audio.last"), atomically: true, encoding: .utf8)
     }
 
     private var shouldStop: Bool {
@@ -351,6 +370,11 @@ final class StreamTransfer: @unchecked Sendable {
             }
             try await Task.sleep(for: .seconds(wait))
         }
+        lock.lock()
+        let then = stopRequested ? handOff : nil
+        handOff = nil
+        lock.unlock()
+        then?(lastVideo, lastAudio)
     }
 
     /// The sequence number of the last piece of a live track recorded, kept

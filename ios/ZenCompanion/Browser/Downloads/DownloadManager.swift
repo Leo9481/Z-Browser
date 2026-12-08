@@ -285,6 +285,39 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         streams[id]?.transfer.stopRecording()
     }
 
+    /// Saves what a live recording has so far, and records on in a new
+    /// download from the piece after the last one saved: nothing missed,
+    /// nothing twice.
+    func saveAndKeepRecording(_ id: UUID) {
+        guard let index = index(id), items[index].kind == .live, items[index].state == .running,
+              let stream = streams[id] else { return }
+        let old = items[index]
+        stream.transfer.stopRecording { [weak self] lastVideo, lastAudio in
+            Task { @MainActor in self?.continueRecording(old, afterVideo: lastVideo, audio: lastAudio) }
+        }
+    }
+
+    private func continueRecording(_ old: DownloadItem, afterVideo video: Int, audio: Int) {
+        let stem = (old.fileName as NSString).deletingPathExtension
+        var next = DownloadItem(
+            id: UUID(),
+            kind: .live,
+            state: .queued,
+            url: old.url,
+            audioURL: old.audioURL,
+            pageURL: old.pageURL,
+            fileName: uniqueName(stem + ".mp4"),
+            quality: old.quality,
+            createdAt: Date()
+        )
+        next.isPrivate = old.isPrivate
+        guard (try? StreamTransfer.continueRecording(in: workFolder(next.id), afterVideo: video, audio: audio)) != nil else { return }
+        headers[next.id] = headers[old.id]
+        items.insert(next, at: 0)
+        save(force: true)
+        schedule()
+    }
+
     /// Puts together the pieces of a stream that are in, and saves that.
     func saveDownloadedPart(_ id: UUID) {
         guard let index = index(id), items[index].kind != .file else { return }

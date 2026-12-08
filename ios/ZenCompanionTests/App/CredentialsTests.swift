@@ -234,6 +234,12 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertEqual(login.password, "say \"hi\"\r\nthere")
     }
 
+    func testCSVNotesComeAlong() throws {
+        let csv = "name,url,username,password,note\r\nExample,https://example.com/login,ann,pw,\"A note, with a comma\"\r\nOther,https://other.example,bo,pw,\r\n"
+        let found = try XCTUnwrap(LoginStore.logins(csv: csv))
+        XCTAssertEqual(found.logins.map(\.note), ["A note, with a comma", nil])
+    }
+
     func testCSVWithoutAPasswordColumnIsNoPasswordsFile() {
         XCTAssertNil(LoginStore.logins(csv: "name,email\nAnn,ann@example.com\n"))
         XCTAssertNil(LoginStore.logins(csv: ""))

@@ -395,7 +395,10 @@ private struct DownloadRow: View {
     private var control: some View {
         switch item.state {
         case .running where item.kind == .live:
-            iconButton("stop.circle.fill", label: "Stop and save", tint: .red) { manager.stopRecording(item.id) }
+            HStack(spacing: 0) {
+                iconButton("square.and.arrow.down.fill", label: "Save so far") { manager.saveAndKeepRecording(item.id) }
+                iconButton("stop.circle.fill", label: "Stop and save", tint: .red) { manager.stopRecording(item.id) }
+            }
         case .running, .queued:
             iconButton("pause.circle.fill", label: "Pause") { manager.pause(item.id) }
         case .paused:
@@ -432,6 +435,9 @@ private struct DownloadRow: View {
         }
         switch item.state {
         case .running where item.kind == .live:
+            Button { manager.saveAndKeepRecording(item.id) } label: {
+                Label { Text("Save so far") } icon: { Image(systemName: "square.and.arrow.down") }
+            }
             Button { manager.stopRecording(item.id) } label: {
                 Label { Text("Stop and save") } icon: { Image(systemName: "stop.circle") }
             }

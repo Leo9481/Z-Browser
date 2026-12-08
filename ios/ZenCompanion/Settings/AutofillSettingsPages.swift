@@ -473,6 +473,7 @@ private struct AddLoginPage: View {
     @State private var website = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var note = ""
     @State private var problem: String?
 
     private var canSave: Bool {
@@ -495,6 +496,11 @@ private struct AddLoginPage: View {
                 SecureField("Password", text: $password)
                     .textContentType(.password)
                     .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                TextField("Note", text: $note, axis: .vertical)
+                    .lineLimit(1...6)
+                    .modifier(AddLoginField(scheme: scheme))
+                    .padding(.vertical, 6)
             }
             .liftCard(scheme)
 
@@ -529,10 +535,96 @@ private struct AddLoginPage: View {
             return
         }
         if store.save(host: host, username: name, password: password) {
+            if !note.isEmpty { store.setNote(note, for: SavedLogin(host: host, username: name, createdAt: nil)) }
             dismiss()
         } else {
             problem = String(localized: "The password couldn\u{2019}t be saved. Try again.")
         }
+    }
+}
+
+/// Changes a saved login's password and note.
+private struct EditLoginPage: View {
+    let login: SavedLogin
+    let scheme: ColorScheme
+    let onSave: (_ password: String, _ note: String) -> Void
+    let store: LoginStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var password: String
+    @State private var note: String
+    @State private var revealed = false
+    @State private var problem: String?
+
+    init(login: SavedLogin, store: LoginStore, password: String, note: String, scheme: ColorScheme, onSave: @escaping (String, String) -> Void) {
+        self.login = login
+        self.store = store
+        self.scheme = scheme
+        self.onSave = onSave
+        // Starts from the values the detail page read; edited here only.
+        _password = State(initialValue: password)
+        _note = State(initialValue: note)
+    }
+
+    var body: some View {
+        SettingsSubpage(title: "Edit password", scheme: scheme) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Group {
+                        if revealed {
+                            TextField("Password", text: $password)
+                        } else {
+                            SecureField("Password", text: $password)
+                        }
+                    }
+                    .textContentType(.password)
+                    .modifier(AddLoginField(scheme: scheme))
+                    Button { revealed.toggle() } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                            .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                    .padding(.trailing, 6)
+                    .accessibilityLabel(revealed ? "Hide password" : "Show password")
+                }
+                SettingsHairline(scheme: scheme)
+                TextField("Note", text: $note, axis: .vertical)
+                    .lineLimit(1...8)
+                    .modifier(AddLoginField(scheme: scheme))
+                    .padding(.vertical, 6)
+            }
+            .liftCard(scheme)
+
+            Text("Leave the password empty to have it saved at your next sign-in.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let problem {
+                Text(verbatim: problem)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                save()
+            } label: {
+                SettingsRow(title: "Save", systemImage: "checkmark", scheme: scheme) { EmptyView() }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .liftCard(scheme)
+        }
+    }
+
+    private func save() {
+        guard store.save(host: login.host, username: login.username, password: password),
+              store.setNote(note, for: login) else {
+            problem = String(localized: "The password couldn\u{2019}t be saved. Try again.")
+            return
+        }
+        onSave(password, note.trimmingCharacters(in: .whitespacesAndNewlines))
+        dismiss()
     }
 }
 
@@ -557,9 +649,11 @@ private struct LoginDetailPage: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var password: String?
+    @State private var note: String?
     @State private var revealed = false
     @State private var confirmingDelete = false
     @State private var copied: String?
+    @State private var editing = false
 
     var body: some View {
         SettingsSubpage(title: "Password", scheme: scheme) {
@@ -577,6 +671,10 @@ private struct LoginDetailPage: View {
                         copy: password,
                         reveal: true
                     )
+                }
+                if let note, !note.isEmpty {
+                    SettingsHairline(scheme: scheme)
+                    field("Note", value: note, lines: nil)
                 }
             }
             .liftCard(scheme)
@@ -597,7 +695,22 @@ private struct LoginDetailPage: View {
             .liftCard(scheme)
         }
         // The list page already asked; the password is read only here.
-        .task { password = await store.password(for: login) }
+        .task {
+            password = await store.password(for: login)
+            note = await store.note(for: login)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") { editing = true }
+                    .disabled(password == nil)
+            }
+        }
+        .navigationDestination(isPresented: $editing) {
+            EditLoginPage(login: login, store: store, password: password ?? "", note: note ?? "", scheme: scheme) { newPassword, newNote in
+                password = newPassword
+                note = newNote
+            }
+        }
         .confirmationDialog("Delete this password?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete password", role: .destructive) {
                 store.delete(login)
@@ -607,7 +720,7 @@ private struct LoginDetailPage: View {
         }
     }
 
-    private func field(_ title: LocalizedStringKey, value: String, copy: String? = nil, reveal: Bool = false) -> some View {
+    private func field(_ title: LocalizedStringKey, value: String, copy: String? = nil, reveal: Bool = false, lines: Int? = 2) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -617,7 +730,7 @@ private struct LoginDetailPage: View {
                     .zenFont(16, weight: .medium, design: reveal ? .monospaced : .rounded)
                     .foregroundStyle(Palette.ink(scheme))
                     .textSelection(.enabled)
-                    .lineLimit(2)
+                    .lineLimit(lines)
             }
             Spacer(minLength: 8)
             if reveal {
