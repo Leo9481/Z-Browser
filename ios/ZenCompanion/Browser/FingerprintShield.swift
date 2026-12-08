@@ -14,6 +14,10 @@ import WebKit
 /// - With the browser VPN on, WebRTC can't open network connections: calls
 ///   go out over UDP, outside the VPN's proxy, and would show the real IP
 ///   (`BrowserVPN.blocksWebRTC`).
+/// - With the browser VPN on, pages' clocks (`Date`, `Intl`, `Temporal.Now`)
+///   run in the server's time zone, so the time a page sees matches the
+///   address it sees (`BrowserVPN.followsServerTimeZone`). Workers keep the
+///   phone's zone.
 ///
 /// Changed functions still look built in (`toString`, `name`, `length`). A
 /// same-site `about:blank` frame gets the same treatment when the page first
@@ -24,19 +28,35 @@ enum FingerprintShield {
     private static let launchKey = UInt32.random(in: .min ... .max)
     private static let privateKey = UInt32.random(in: .min ... .max)
 
-    static func addScript(to controller: WKUserContentController, isPrivate: Bool, blocksWebRTC: Bool) {
+    /// What the shield does beyond fingerprints, which follows the VPN.
+    struct Settings: Equatable {
+        var blocksWebRTC = false
+        /// The VPN server's time zone for pages' clocks; nil: the phone's.
+        var timeZone: String?
+
+        @MainActor static var current: Settings {
+            let vpn = BrowserVPN.shared
+            return Settings(blocksWebRTC: vpn.blocksWebRTCNow, timeZone: vpn.pageTimeZone)
+        }
+    }
+
+    static func addScript(to controller: WKUserContentController, isPrivate: Bool, settings: Settings) {
         controller.addUserScript(WKUserScript(
-            source: source(key: isPrivate ? privateKey : launchKey, blocksWebRTC: blocksWebRTC),
+            source: source(key: isPrivate ? privateKey : launchKey, settings: settings),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false,
             in: .page
         ))
     }
 
-    static func source(key: UInt32, blocksWebRTC: Bool) -> String {
-        script
+    static func source(key: UInt32, settings: Settings) -> String {
+        let zone = settings.timeZone
+            .flatMap { try? JSONEncoder().encode($0) }
+            .flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+        return script
             .replacingOccurrences(of: "__ZB_KEY__", with: String(key))
-            .replacingOccurrences(of: "__ZB_RTC__", with: blocksWebRTC ? "true" : "false")
+            .replacingOccurrences(of: "__ZB_RTC__", with: settings.blocksWebRTC ? "true" : "false")
+            .replacingOccurrences(of: "__ZB_TZ__", with: zone)
     }
 
     static let script = #"""
@@ -44,6 +64,7 @@ enum FingerprintShield {
       'use strict';
       var KEY = __ZB_KEY__;
       var BLOCK_RTC = __ZB_RTC__;
+      var TIME_ZONE = __ZB_TZ__;
       // Taken before any page script runs: a page can't swap them later.
       var apply = Reflect.apply;
       var construct = Reflect.construct;
@@ -314,6 +335,243 @@ enum FingerprintShield {
               return apply(original, self, [quiet(args[0])]);
             };
           });
+        }
+
+        // MARK: Clock, in the VPN server's time zone
+
+        if (TIME_ZONE) shiftClock();
+
+        function shiftClock() {
+          var NativeDate = w.Date;
+          var NativeFormat = w.Intl && w.Intl.DateTimeFormat;
+          if (typeof NativeDate !== 'function' || typeof NativeFormat !== 'function') return;
+          var dateProto = NativeDate.prototype;
+          var getTime = dateProto.getTime;
+          var setTime = dateProto.setTime;
+          var phoneOffset = dateProto.getTimezoneOffset;
+          var nativeUTC = NativeDate.UTC;
+          var nativeParse = NativeDate.parse;
+          var setUTCFullYear = dateProto.setUTCFullYear;
+          var formatToParts = NativeFormat.prototype.formatToParts;
+          var utcGetters = {
+            year: dateProto.getUTCFullYear, month: dateProto.getUTCMonth, date: dateProto.getUTCDate,
+            day: dateProto.getUTCDay, hours: dateProto.getUTCHours, minutes: dateProto.getUTCMinutes,
+            seconds: dateProto.getUTCSeconds, ms: dateProto.getUTCMilliseconds
+          };
+          var parts, names;
+          try {
+            parts = new NativeFormat('en-US', {
+              timeZone: TIME_ZONE, hourCycle: 'h23', era: 'short', year: 'numeric', month: 'numeric',
+              day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
+            });
+            // In the browser's language, as WebKit names the phone's zone.
+            names = new NativeFormat(undefined, { timeZone: TIME_ZONE, timeZoneName: 'long' });
+          } catch (e) { return; } // a zone this WebKit doesn't know: leave the clock alone
+          var offsets = new Map();
+          var zoneNames = new Map();
+
+          // Minutes east of UTC at an instant. Zones change on quarter hours,
+          // so one answer serves a whole quarter hour.
+          function offsetAt(t) {
+            if (t !== t) return 0;
+            var key = Math.floor(t / 900000);
+            var known = offsets.get(key);
+            if (known !== undefined) return known;
+            var list = apply(formatToParts, parts, [t]);
+            var f = {};
+            for (var i = 0; i < list.length; i++) f[list[i].type] = list[i].value;
+            var year = +f.year;
+            if (/^B/.test(f.era)) year = 1 - year;
+            var wall = apply(nativeUTC, NativeDate, [2000, f.month - 1, +f.day, +f.hour % 24, +f.minute, +f.second]);
+            // Date.UTC reads years 0-99 as 1900s: set the year afterwards.
+            var stamp = new NativeDate(wall);
+            apply(setUTCFullYear, stamp, [year, f.month - 1, +f.day]);
+            wall = apply(getTime, stamp, []);
+            var second = t - (((t % 1000) + 1000) % 1000);
+            var offset = Math.round((wall - second) / 60000);
+            if (offsets.size > 4000) offsets.clear();
+            offsets.set(key, offset);
+            return offset;
+          }
+
+          // A wall-clock time in the zone (as if it were UTC) to an instant.
+          // A time the clocks skip is read with the offset from before the
+          // change, and a time they repeat as its first instant, as in the
+          // standard.
+          function toInstant(wall) {
+            if (wall !== wall) return NaN;
+            var before = offsetAt(wall - 86400000), after = offsetAt(wall + 86400000);
+            var early = wall - before * 60000;
+            if (before === after) return early;
+            var late = wall - after * 60000;
+            var earlyFits = offsetAt(early) === before, lateFits = offsetAt(late) === after;
+            if (earlyFits && lateFits) return Math.min(early, late);
+            if (lateFits && !earlyFits) return late;
+            return early;
+          }
+
+          function wallClock(date) {
+            var t = apply(getTime, date, []);
+            return t !== t ? null : new NativeDate(t + offsetAt(t) * 60000);
+          }
+
+          function field(name) {
+            return function (self) {
+              var wall = wallClock(self);
+              return wall ? apply(utcGetters[name], wall, []) : NaN;
+            };
+          }
+
+          [['getFullYear', 'year'], ['getMonth', 'month'], ['getDate', 'date'], ['getDay', 'day'],
+           ['getHours', 'hours'], ['getMinutes', 'minutes'], ['getSeconds', 'seconds']].forEach(function (pair) {
+            var read = field(pair[1]);
+            patch(dateProto, pair[0], function () { return function (self) { return read(self); }; });
+          });
+          patch(dateProto, 'getYear', function () {
+            return function (self) { var wall = wallClock(self); return wall ? apply(utcGetters.year, wall, []) - 1900 : NaN; };
+          });
+          patch(dateProto, 'getTimezoneOffset', function () {
+            return function (self) {
+              var t = apply(getTime, self, []);
+              return t !== t ? NaN : -offsetAt(t);
+            };
+          });
+
+          [['setFullYear', 'setUTCFullYear'], ['setMonth', 'setUTCMonth'], ['setDate', 'setUTCDate'],
+           ['setHours', 'setUTCHours'], ['setMinutes', 'setUTCMinutes'], ['setSeconds', 'setUTCSeconds'],
+           ['setMilliseconds', 'setUTCMilliseconds']].forEach(function (pair) {
+            var setUTC = dateProto[pair[1]];
+            patch(dateProto, pair[0], function () {
+              return function (self, args) {
+                var t = apply(getTime, self, []);
+                if (t !== t && pair[0] !== 'setFullYear') return NaN;
+                var wall = new NativeDate(t !== t ? 0 : t + offsetAt(t) * 60000);
+                apply(setUTC, wall, args);
+                return apply(setTime, self, [toInstant(apply(getTime, wall, []))]);
+              };
+            });
+          });
+
+          // Text that names no zone is read in the server's zone; dates
+          // alone (2026-12-08) are UTC, as everywhere.
+          var ZONED = /(\dz\b|\d\s*z$|[+-]\d\d:?\d\d\b|\bgmt\b|\butc?\b|\b[ecmp][sd]t\b)/i;
+          var DATE_ONLY = /^([+-]\d{6}|\d{4})(-\d\d){0,2}$/;
+          function parseText(text) {
+            var t = apply(nativeParse, NativeDate, [text]);
+            if (t !== t) return t;
+            var s = String(text).trim();
+            if (DATE_ONLY.test(s) || ZONED.test(s)) return t;
+            var asWall = t - apply(phoneOffset, new NativeDate(t), []) * 60000;
+            return toInstant(asWall);
+          }
+
+          var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+          var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          function two(n) { return (n < 10 ? '0' : '') + n; }
+          function zoneName(t) {
+            var key = Math.floor(t / 900000);
+            var known = zoneNames.get(key);
+            if (known) return known;
+            var list = apply(formatToParts, names, [t]), name = '';
+            for (var i = 0; i < list.length; i++) if (list[i].type === 'timeZoneName') name = list[i].value;
+            if (zoneNames.size > 4000) zoneNames.clear();
+            zoneNames.set(key, name);
+            return name;
+          }
+          function datePart(wall) {
+            var year = apply(utcGetters.year, wall, []);
+            var shown = year < 0 ? '-' + ('00000' + -year).slice(-6) : ('000' + year).slice(-4);
+            return DAYS[apply(utcGetters.day, wall, [])] + ' ' + MONTHS[apply(utcGetters.month, wall, [])] + ' ' +
+              two(apply(utcGetters.date, wall, [])) + ' ' + shown;
+          }
+          function timePart(t, wall) {
+            var offset = offsetAt(t), sign = offset < 0 ? '-' : '+', size = Math.abs(offset);
+            return two(apply(utcGetters.hours, wall, [])) + ':' + two(apply(utcGetters.minutes, wall, [])) + ':' +
+              two(apply(utcGetters.seconds, wall, [])) + ' GMT' + sign + two(Math.floor(size / 60)) + two(size % 60) +
+              ' (' + zoneName(t) + ')';
+          }
+          function text(self, which) {
+            var t = apply(getTime, self, []);
+            if (t !== t) return 'Invalid Date';
+            var wall = new NativeDate(t + offsetAt(t) * 60000);
+            if (which === 'date') return datePart(wall);
+            if (which === 'time') return timePart(t, wall);
+            return datePart(wall) + ' ' + timePart(t, wall);
+          }
+          patch(dateProto, 'toString', function () { return function (self) { return text(self, 'all'); }; });
+          patch(dateProto, 'toDateString', function () { return function (self) { return text(self, 'date'); }; });
+          patch(dateProto, 'toTimeString', function () { return function (self) { return text(self, 'time'); }; });
+
+          function withZone(options) {
+            if (options === undefined || options === null) return { timeZone: TIME_ZONE };
+            if (options.timeZone !== undefined) return options;
+            var copy = Object.create(options);
+            copy.timeZone = TIME_ZONE;
+            return copy;
+          }
+          ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'].forEach(function (name) {
+            patch(dateProto, name, function (original) {
+              return function (self, args) { return apply(original, self, [args[0], withZone(args[1])]); };
+            });
+          });
+
+          var Format = function DateTimeFormat(locales, options) {
+            return construct(NativeFormat, [locales, withZone(options)], new.target || NativeFormat);
+          };
+          Format.prototype = NativeFormat.prototype;
+          if (typeof NativeFormat.supportedLocalesOf === 'function') {
+            var supported = NativeFormat.supportedLocalesOf;
+            defineProperty(Format, 'supportedLocalesOf', {
+              value: disguise(({ supportedLocalesOf() { return apply(supported, NativeFormat, arguments); } }).supportedLocalesOf, supported),
+              writable: true, configurable: true
+            });
+          }
+          disguise(Format, NativeFormat);
+          try { defineProperty(NativeFormat.prototype, 'constructor', { value: Format, writable: true, configurable: true }); } catch (e) {}
+          defineProperty(w.Intl, 'DateTimeFormat', { value: Format, writable: true, configurable: true, enumerable: false });
+
+          var Clock = function Date(year, month) {
+            if (!new.target) return text(new NativeDate(), 'all');
+            var count = arguments.length;
+            if (count === 0) return construct(NativeDate, [], new.target);
+            if (count === 1) {
+              var value = year;
+              if (value instanceof NativeDate) value = apply(getTime, value, []);
+              else if (value !== null && typeof value === 'object') {
+                var primitive = value[Symbol.toPrimitive] ? value[Symbol.toPrimitive]('default') : value.valueOf();
+                value = primitive !== null && typeof primitive === 'object' ? String(value) : primitive;
+              }
+              return construct(NativeDate, [typeof value === 'string' ? parseText(value) : value], new.target);
+            }
+            var fields = [2000, 0, 1, 0, 0, 0, 0];
+            for (var i = 0; i < count && i < 7; i++) fields[i] = +arguments[i];
+            if (fields[0] === Math.trunc(fields[0]) && fields[0] >= 0 && fields[0] <= 99) fields[0] += 1900;
+            var wall = new NativeDate(apply(nativeUTC, NativeDate, [2000].concat(fields.slice(1))));
+            apply(setUTCFullYear, wall, [fields[0], fields[1], fields[2]]);
+            return construct(NativeDate, [toInstant(apply(getTime, wall, []))], new.target);
+          };
+          Clock.prototype = dateProto;
+          ['UTC', 'now'].forEach(function (name) {
+            defineProperty(Clock, name, getDescriptor(NativeDate, name));
+          });
+          defineProperty(Clock, 'parse', {
+            value: disguise(({ parse() { return parseText(arguments[0]); } }).parse, nativeParse),
+            writable: true, configurable: true
+          });
+          disguise(Clock, NativeDate);
+          try { defineProperty(dateProto, 'constructor', { value: Clock, writable: true, configurable: true }); } catch (e) {}
+          defineProperty(w, 'Date', { value: Clock, writable: true, configurable: true, enumerable: false });
+
+          // Temporal, where WebKit has it: "now" in the server's zone.
+          var now = w.Temporal && w.Temporal.Now;
+          if (now) {
+            patch(now, 'timeZoneId', function () { return function () { return TIME_ZONE; }; });
+            ['zonedDateTimeISO', 'plainDateTimeISO', 'plainDateISO', 'plainTimeISO'].forEach(function (name) {
+              patch(now, name, function (original) {
+                return function (self, args) { return apply(original, self, [args[0] === undefined ? TIME_ZONE : args[0]]); };
+              });
+            });
+          }
         }
 
         // MARK: Frames

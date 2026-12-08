@@ -1477,6 +1477,14 @@ private struct BrowserVPNSettingsPage: View {
                     subtitle: "Keeps your real IP from pages. Calls in pages won\u{2019}t connect while the VPN is on.",
                     isOn: $vpn.blocksWebRTC
                 )
+                SettingsHairline(scheme: scheme)
+                SettingsToggleRow(
+                    title: "Use the server\u{2019}s time zone",
+                    systemImage: "clock",
+                    scheme: scheme,
+                    subtitle: "Pages see the clock of the VPN server\u{2019}s country, so the time matches the address.",
+                    isOn: $vpn.followsServerTimeZone
+                )
             }
             .liftCard(scheme)
 

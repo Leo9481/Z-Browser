@@ -23,14 +23,17 @@ final class FingerprintShieldTests: XCTestCase {
     RTCPeerConnection.prototype.setConfiguration = function setConfiguration(config) { lastConfig = config; };
     """
 
-    private func context(host: String = "a.example", key: UInt32 = 7, blocksWebRTC: Bool = false) -> JSContext {
+    private func context(
+        host: String = "a.example", key: UInt32 = 7, blocksWebRTC: Bool = false, timeZone: String? = nil
+    ) -> JSContext {
         let context = JSContext()!
         context.exceptionHandler = { _, exception in
             XCTFail("JavaScript error: \(exception?.toString() ?? "?")")
         }
         context.setObject(host, forKeyedSubscript: "HOST" as NSString)
         context.evaluateScript(Self.stubs)
-        context.evaluateScript(FingerprintShield.source(key: key, blocksWebRTC: blocksWebRTC))
+        let settings = FingerprintShield.Settings(blocksWebRTC: blocksWebRTC, timeZone: timeZone)
+        context.evaluateScript(FingerprintShield.source(key: key, settings: settings))
         return context
     }
 
@@ -40,11 +43,14 @@ final class FingerprintShieldTests: XCTestCase {
     }
 
     func testSourceFillsInItsSettings() {
-        let source = FingerprintShield.source(key: 42, blocksWebRTC: true)
+        let source = FingerprintShield.source(key: 42, settings: .init(blocksWebRTC: true, timeZone: "Europe/Vienna"))
         XCTAssertFalse(source.contains("__ZB_"))
         XCTAssertTrue(source.contains("var KEY = 42;"))
         XCTAssertTrue(source.contains("var BLOCK_RTC = true;"))
-        XCTAssertTrue(FingerprintShield.source(key: 1, blocksWebRTC: false).contains("var BLOCK_RTC = false;"))
+        XCTAssertTrue(source.contains(#"var TIME_ZONE = "Europe\/Vienna";"#) || source.contains(#"var TIME_ZONE = "Europe/Vienna";"#))
+        let plain = FingerprintShield.source(key: 1, settings: .init())
+        XCTAssertTrue(plain.contains("var BLOCK_RTC = false;"))
+        XCTAssertTrue(plain.contains("var TIME_ZONE = null;"))
     }
 
     func testHidesTheGraphicsChipName() {
@@ -102,5 +108,40 @@ final class FingerprintShieldTests: XCTestCase {
         let context = context(blocksWebRTC: false)
         context.evaluateScript("new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.example:3478' }] })")
         XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 1)
+    }
+
+    // MARK: - Clock
+
+    /// Tokyo has no daylight saving time: +9 hours all year.
+    func testClockRunsInTheServersZone() {
+        let context = context(timeZone: "Asia/Tokyo")
+        XCTAssertEqual(context.evaluateScript("new Date(0).getHours()").toInt32(), 9)
+        XCTAssertEqual(context.evaluateScript("new Date(0).getTimezoneOffset()").toInt32(), -540)
+        XCTAssertEqual(context.evaluateScript("new Date(2026, 0, 1).toISOString()").toString(), "2025-12-31T15:00:00.000Z")
+        XCTAssertEqual(context.evaluateScript("Date.parse('2026-01-01T09:00:00')").toDouble(), 1_767_225_600_000)
+        XCTAssertEqual(context.evaluateScript("Date.parse('2026-01-01')").toDouble(), 1_767_225_600_000, "a date alone is UTC")
+        XCTAssertEqual(context.evaluateScript("Intl.DateTimeFormat().resolvedOptions().timeZone").toString(), "Asia/Tokyo")
+        XCTAssertTrue(context.evaluateScript("new Date(0).toString().indexOf('GMT+0900') > 0").toBool())
+        XCTAssertTrue(context.evaluateScript("new Date(5) instanceof Date && Date.length === 7").toBool())
+    }
+
+    func testSettersKeepTheServersZone() {
+        let context = context(timeZone: "Asia/Tokyo")
+        XCTAssertEqual(context.evaluateScript("var d = new Date(0); d.setHours(12); d.toISOString()").toString(), "1970-01-01T03:00:00.000Z")
+    }
+
+    /// New York jumps from 2:00 to 3:00 on 8 March 2026: 2:30 doesn't exist
+    /// and is read with the offset from before the change.
+    func testClockChangesFollowTheStandard() {
+        let context = context(timeZone: "America/New_York")
+        XCTAssertEqual(context.evaluateScript("new Date(2026, 2, 8, 2, 30).toISOString()").toString(), "2026-03-08T07:30:00.000Z")
+        XCTAssertEqual(context.evaluateScript("new Date(2026, 10, 1, 1, 30).toISOString()").toString(), "2026-11-01T05:30:00.000Z")
+        XCTAssertEqual(context.evaluateScript("new Date(Date.UTC(2026, 6, 1)).getTimezoneOffset()").toInt32(), 240)
+    }
+
+    func testClockUntouchedWithoutAZone() {
+        let context = context()
+        let phone = TimeZone.current.secondsFromGMT(for: Date(timeIntervalSince1970: 0)) / 60
+        XCTAssertEqual(context.evaluateScript("new Date(0).getTimezoneOffset()").toInt32(), Int32(-phone))
     }
 }

@@ -23358,6 +23358,52 @@
         }
       }
     },
+    "Pages see the clock of the VPN server’s country, so the time matches the address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seiten sehen die Uhrzeit des Landes, in dem der VPN-Server steht, passend zur Adresse."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas ven la hora del país del servidor VPN, así coincide con la dirección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages voient l’heure du pays du serveur VPN, en accord avec l’adresse."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pagine vedono l’ora del Paese del server VPN, così l’orario corrisponde all’indirizzo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As páginas veem o horário do país do servidor VPN, de acordo com o endereço."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страницы видят время страны VPN-сервера, и оно совпадает с адресом."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页看到的是 VPN 服务器所在国家的时间，与地址相符。"
+          }
+        }
+      }
+    },
     "Pages you visited": {
       "localizations": {
         "de": {
@@ -38957,6 +39003,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "与密码一起使用面容 ID"
+          }
+        }
+      }
+    },
+    "Use the server’s time zone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitzone des Servers verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar la zona horaria del servidor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser le fuseau horaire du serveur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa il fuso orario del server"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar o fuso horário do servidor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часовой пояс сервера"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用服务器的时区"
           }
         }
       }
