@@ -111,7 +111,8 @@ final class BlockListTests: XCTestCase {
         let json = list.contentRuleListJSON()
         let rules = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]])
         let actions = rules.compactMap { ($0["action"] as? [String: Any])?["type"] as? String }
-        XCTAssertEqual(actions.filter { $0 == "block" }.count, 5)
+        // Each domain twice: once for what pages load, once for their frames.
+        XCTAssertEqual(actions.filter { $0 == "block" }.count, 10)
         // Every exception comes after the last block.
         let lastBlock = try XCTUnwrap(actions.lastIndex(of: "block"))
         let firstException = try XCTUnwrap(actions.firstIndex(of: "ignore-previous-rules"))
@@ -131,6 +132,21 @@ final class BlockListTests: XCTestCase {
         let trackerFilter = #"^[^:]+://+([^:/]+\.)?tracker\.example[:/]"#
         let thirdParty = try XCTUnwrap(rules.first { ($0["trigger"] as? [String: Any])?["url-filter"] as? String == trackerFilter })
         XCTAssertEqual((thirdParty["trigger"] as? [String: Any])?["load-type"] as? [String], ["third-party"])
+    }
+
+    func testBlockedDomainsCantLoadInFrames() throws {
+        let rules = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(list.contentRuleListJSON().utf8)) as? [[String: Any]])
+        let triggers = rules.compactMap { $0["trigger"] as? [String: Any] }
+        let frameRules = triggers.filter { ($0["resource-type"] as? [String]) == ["document"] }
+        XCTAssertFalse(frameRules.isEmpty)
+        // Only frames inside a page: a tapped link's page always opens.
+        XCTAssertTrue(frameRules.allSatisfy { ($0["load-context"] as? [String]) == ["child-frame"] })
+        let trackerFilter = #"^[^:]+://+([^:/]+\.)?tracker\.example[:/]"#
+        let trackerFrames = try XCTUnwrap(frameRules.first { $0["url-filter"] as? String == trackerFilter })
+        XCTAssertEqual(trackerFrames["load-type"] as? [String], ["third-party"])
+        // The fallback leaves them out.
+        XCTAssertFalse(list.blockRules(frames: false).contains { $0.contains("child-frame") })
+        XCTAssertEqual(list.blockRules(frames: false).count * 2, list.blockRules().count)
     }
 
     func testBundledListsParseAndFitWebKit() throws {

@@ -30,7 +30,7 @@ enum NetworkFilters {
     }
 
     /// Bump when the conversion changes, so compiled lists are made again.
-    static let version = 3
+    static let version = 4
 
     /// Rules of our own, on top of the lists, for the Ads switch.
     ///
