@@ -26924,6 +26924,52 @@
         }
       }
     },
+    "Pages download videos themselves, through the VPN, instead of handing them to iOS’s player, which can go around it. AirPlay doesn’t work for these videos while the VPN is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seiten laden Videos selbst über das VPN, statt sie dem Player von iOS zu übergeben, der es umgehen kann. AirPlay funktioniert bei diesen Videos nicht, solange das VPN an ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas descargan los vídeos ellas mismas, a través de la VPN, en lugar de pasarlos al reproductor de iOS, que puede saltársela. AirPlay no funciona con estos vídeos mientras la VPN está activada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages téléchargent elles-mêmes les vidéos, via le VPN, au lieu de les confier au lecteur d’iOS, qui peut le contourner. AirPlay ne fonctionne pas pour ces vidéos tant que le VPN est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pagine scaricano i video da sole, tramite la VPN, invece di passarli al lettore di iOS, che può aggirarla. AirPlay non funziona per questi video mentre la VPN è attiva."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As páginas baixam os vídeos sozinhas, pela VPN, em vez de entregá-los ao player do iOS, que pode contorná-la. O AirPlay não funciona nesses vídeos enquanto a VPN está ativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страницы сами загружают видео через VPN, а не передают их плееру iOS, который может обходить VPN. AirPlay не работает для этих видео, пока VPN включён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页会自行通过 VPN 下载视频，而不是交给可能绕过 VPN 的 iOS 播放器。VPN 开启时，这些视频无法使用 AirPlay。"
+          }
+        }
+      }
+    },
     "Pages in other languages translate as they open": {
       "localizations": {
         "de": {
@@ -28406,6 +28452,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "固定到空间…"
+          }
+        }
+      }
+    },
+    "Play videos through the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos über das VPN abspielen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir vídeos a través de la VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les vidéos via le VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci i video tramite la VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduzir vídeos pela VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизводить видео через VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 VPN 播放视频"
           }
         }
       }

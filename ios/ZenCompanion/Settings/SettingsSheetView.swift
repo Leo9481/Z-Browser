@@ -1572,6 +1572,14 @@ private struct BrowserVPNSettingsPage: View {
                     subtitle: "Pages see the clock of the VPN server\u{2019}s country, so the time matches the address.",
                     isOn: $vpn.followsServerTimeZone
                 )
+                SettingsHairline(scheme: scheme)
+                SettingsToggleRow(
+                    title: "Play videos through the VPN",
+                    systemImage: "play.rectangle",
+                    scheme: scheme,
+                    subtitle: "Pages download videos themselves, through the VPN, instead of handing them to iOS\u{2019}s player, which can go around it. AirPlay doesn\u{2019}t work for these videos while the VPN is on.",
+                    isOn: $vpn.playsVideoThroughPage
+                )
             }
             .liftCard(scheme)
 

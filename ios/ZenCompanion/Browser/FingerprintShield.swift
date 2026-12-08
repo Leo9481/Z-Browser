@@ -27,7 +27,8 @@ import WebKit
 ///   phone's zone.
 /// - With the browser VPN on, pages are told native HLS is missing, so
 ///   players fetch video streams themselves (Media Source) through the
-///   VPN's proxy, not through the system's player, which may go around it.
+///   VPN's proxy, not through the system's player, which may go around it
+///   (`BrowserVPN.playsVideoThroughPage`).
 ///
 /// Changed functions still look built in (`toString`, `name`, `length`). A
 /// same-site `about:blank` frame gets the same treatment when the page first
@@ -65,7 +66,7 @@ enum FingerprintShield {
                 sendsSignals: UserDefaults.standard.bool(forKey: FingerprintShield.privacySignalsKey),
                 blocksWebRTC: vpn.blocksWebRTCNow,
                 timeZone: vpn.pageTimeZone,
-                streamsInPage: vpn.isEnabled
+                streamsInPage: vpn.playsVideoThroughPageNow
             )
         }
     }

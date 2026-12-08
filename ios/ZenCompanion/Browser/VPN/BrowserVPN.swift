@@ -75,6 +75,18 @@ final class BrowserVPN {
     /// Whether pages loading now get WebRTC turned off.
     var blocksWebRTCNow: Bool { isEnabled && blocksWebRTC }
 
+    /// Video streams are fetched by the page while the VPN is on: pages are
+    /// told native HLS is missing, so players use Media Source through the
+    /// VPN's proxy, not iOS's own player, which may go around it. On unless
+    /// the reader wants iOS's player (and AirPlay) back. Pages pick it up
+    /// from their next load (`FingerprintShield`).
+    var playsVideoThroughPage = UserDefaults.standard.object(forKey: BrowserVPN.videoKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(playsVideoThroughPage, forKey: Self.videoKey) }
+    }
+
+    /// Whether pages loading now fetch video streams themselves.
+    var playsVideoThroughPageNow: Bool { isEnabled && playsVideoThroughPage }
+
     /// Pages' clocks run in the server's time zone while the VPN is on, so
     /// the time a page sees matches the address it sees. On unless the
     /// reader wants the phone's own time in pages.
@@ -108,6 +120,7 @@ final class BrowserVPN {
     private static let profileKey = "browserVPN.profile"
     private static let webRTCKey = "browserVPN.blocksWebRTC"
     private static let timeZoneKey = "browserVPN.followsServerTimeZone"
+    private static let videoKey = "browserVPN.videoThroughPage"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
     private var port: Int?
