@@ -217,6 +217,10 @@ Without them, Z-Browser still works, but those features don't. Saving downloads 
 
 **Why Live Activities.** On iOS 26 and later, downloads keep going after you leave Z-Browser, and iOS shows their progress as a Live Activity on the Lock Screen and in the Dynamic Island, where you can also stop them. Allow Live Activities when you sign so iOS can show it. Without it, downloads still work; they pause a short while after you leave the app and resume when you come back.
 
+**Background downloads and Fix Files import.** iOS only runs downloads in the background for an app signed with its own App ID. **Fix Files import (App ID)** changes that ID, so with it on, iOS refuses background downloads: downloads pause a short while after you leave the app and resume when you come back, and the bottom of the Downloads list says why. You choose which matters more to you:
+- **Fix Files import on** (recommended): picking files and folders in the Files app works; downloads stop in the background.
+- **Fix Files import off**: downloads keep going in the background with their Live Activity; picking files and folders from the Files app doesn't work (saving to Z-Browser's own folder still does).
+
 ### Step 7: Install
 
 1. When signing finishes, tap **Install**.
