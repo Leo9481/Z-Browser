@@ -19,9 +19,11 @@ final class DownloadBackgroundTask {
 
     /// Listed in Info.plist (`BGTaskSchedulerPermittedIdentifiers`) with a
     /// wildcard, as iOS wants for continued tasks: each request gets its
-    /// own name under it.
+    /// own name under it, with its handler registered under that exact
+    /// name just before it's asked for. (A handler registered under the
+    /// wildcard itself matches no request: iOS ends the app when the task
+    /// starts with no handler.)
     nonisolated static let identifierBase = "io.github.leo9481.zenbrowser.downloads"
-    nonisolated static var wildcard: String { identifierBase + ".*" }
 
     /// Called when iOS or the reader ends the task while downloads still
     /// run.
@@ -35,15 +37,27 @@ final class DownloadBackgroundTask {
     @ObservationIgnored private var task: BGContinuedProcessingTask?
     /// The name of the request iOS hasn't started yet.
     @ObservationIgnored private var requested: String?
+    /// Set while a request waits for iOS; still set at the next launch, the
+    /// app ended before iOS answered (it crashed). That launch asks for no
+    /// task, so a crash can't repeat at every launch.
+    nonisolated static let pendingKey = "downloads.backgroundTaskPending"
+    @ObservationIgnored private var skipsThisLaunch = false
 
-    private init() {}
+    private init() {
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: Self.pendingKey) {
+            skipsThisLaunch = true
+            defaults.removeObject(forKey: Self.pendingKey)
+        }
+    }
 
     /// Whether iOS is keeping the downloads going.
     var isRunning: Bool { task != nil }
 
-    /// The handler, at launch: iOS only takes it then.
-    nonisolated static func register() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: wildcard, using: .main) { task in
+    /// The handler for one request, under its exact name. Continued tasks
+    /// may be registered at any time, unlike other background tasks.
+    private static func register(_ name: String) -> Bool {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: name, using: .main) { task in
             MainActor.assumeIsolated {
                 guard let continued = task as? BGContinuedProcessingTask else {
                     task.setTaskCompleted(success: false)
@@ -58,8 +72,10 @@ final class DownloadBackgroundTask {
     /// takes it for work the reader began there). If iOS says no, the
     /// downloads still have the usual short while, and `problem` says why.
     func begin(subtitle: String) {
-        guard task == nil, requested == nil, UIApplication.shared.applicationState == .active else { return }
+        guard task == nil, requested == nil, !skipsThisLaunch,
+              UIApplication.shared.applicationState == .active else { return }
         let name = Self.identifierBase + "." + UUID().uuidString
+        guard Self.register(name) else { return }
         let request = BGContinuedProcessingTaskRequest(
             identifier: name,
             title: String(localized: "Downloads"),
@@ -69,6 +85,7 @@ final class DownloadBackgroundTask {
         // ended is closed at once (`started`).
         request.strategy = .queue
         requested = name
+        UserDefaults.standard.set(true, forKey: Self.pendingKey)
         problem = nil
         if #available(iOS 27.0, *) {
             // iOS 27 reports every refusal here, which `submit` couldn't.
@@ -91,6 +108,7 @@ final class DownloadBackgroundTask {
     private func refused(_ name: String, _ error: Error) {
         guard requested == name else { return }
         requested = nil
+        UserDefaults.standard.removeObject(forKey: Self.pendingKey)
         let code = (error as NSError).code
         var text = "\(error.localizedDescription) (\(code))"
         // iOS only takes names under the app's own ID: a signer that
@@ -102,6 +120,7 @@ final class DownloadBackgroundTask {
 
     private func started(_ task: BGContinuedProcessingTask) {
         requested = nil
+        UserDefaults.standard.removeObject(forKey: Self.pendingKey)
         guard hasWork?() ?? true else {
             task.setTaskCompleted(success: true)
             return
@@ -132,6 +151,7 @@ final class DownloadBackgroundTask {
         if let requested {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: requested)
             self.requested = nil
+            UserDefaults.standard.removeObject(forKey: Self.pendingKey)
         }
     }
 

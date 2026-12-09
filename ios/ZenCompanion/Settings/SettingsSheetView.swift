@@ -28,6 +28,7 @@ struct SettingsSheet: View {
     @State private var model = SettingsModel()
     @State private var isShowingSignOutConfirm: Bool = false
     @State private var isShowingWhatsNew: Bool = false
+    @State private var isShowingAutofill = false
     /// Remembered by `LoginStore`, so opening Settings reads no Keychain.
     @AppStorage(LoginStore.toMoveCountKey) private var loginsToMove = 0
 
@@ -86,6 +87,9 @@ struct SettingsSheet: View {
                     model.signOut()
                 }
                 Button("common.cancel", role: .cancel) {}
+            }
+            .navigationDestination(isPresented: $isShowingAutofill) {
+                AutofillSettingsPage(scheme: scheme)
             }
             .sheet(isPresented: $isShowingWhatsNew) {
                 WhatsNewSheet(release: WhatsNewRelease.latest, scheme: scheme)
@@ -342,8 +346,12 @@ struct SettingsSheet: View {
 
                 SettingsHairline(scheme: scheme)
 
-                NavigationLink {
-                    AutofillSettingsPage(scheme: scheme)
+                Button {
+                    // Both lists are read before the page opens: if iOS asks
+                    // for Face ID, the page opens after, instead of the tap
+                    // being lost to the prompt.
+                    LoginStore.loadBoth()
+                    isShowingAutofill = true
                 } label: {
                     SettingsRow(
                         title: "Autofill",

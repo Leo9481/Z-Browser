@@ -48,6 +48,13 @@ final class LoginStore {
     /// "To move": logins kept for an export, never filled.
     static let toMove = LoginStore(label: toMoveLabel)
 
+    /// Reads both lists now (each is read once, when first used), so a
+    /// Face ID prompt comes before a page that shows them, not during it.
+    static func loadBoth() {
+        _ = shared
+        _ = toMove
+    }
+
     private(set) var logins: [SavedLogin] = [] {
         didSet {
             if label == Self.toMoveLabel {
@@ -85,9 +92,11 @@ final class LoginStore {
         var query = match()
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitAll
-        // Names only, which never ask for Face ID. No authentication context
-        // here: with one that may not ask, iOS refuses to list locked
-        // passwords at all, and the list came back empty.
+        // Names only. A context that may not ask makes iOS list no locked
+        // passwords at all (the list came back empty), and listing them may
+        // ask for Face ID: one shared context means it asks once, not once
+        // for each list and each read.
+        query[kSecUseAuthenticationContext as String] = Self.listContext
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound {
@@ -135,6 +144,9 @@ final class LoginStore {
     private static func lock() -> SecAccessControl? {
         SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .userPresence, nil)
     }
+
+    /// For listing names only (`reload`), never for reading a password.
+    private static let listContext = LAContext()
 
     /// For reads that must never ask: a lock that would ask fails instead.
     private static func silentContext() -> LAContext {
