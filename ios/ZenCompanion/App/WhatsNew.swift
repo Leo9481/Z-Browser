@@ -25,17 +25,17 @@ struct WhatsNewRelease: Equatable {
     let items: [WhatsNewItem]
 
     static let latest = WhatsNewRelease(
-        version: "2.4.0",
-        title: "Z-Browser 2.4.0",
-        subtitle: String(localized: "Run userscripts, and lock Z-Browser with its own code."),
+        version: "2.5.0",
+        title: "Z-Browser 2.5.0",
+        subtitle: String(localized: "Faster downloads, saved videos and stronger privacy."),
         heroImage: "WhatsNewHero",
         heroAccessibilityLabel: String(localized: "Phones showing the browser: the open pages as cards, a page with the bottom bar, and search suggestions"),
         featuresHeading: String(localized: "NEW IN THIS VERSION"),
         items: [
-            WhatsNewItem(id: "userscripts", title: String(localized: "Userscripts")),
-            WhatsNewItem(id: "greasy-fork", title: String(localized: "Install from Greasy Fork")),
-            WhatsNewItem(id: "z-browser-code", title: String(localized: "Z-Browser code")),
-            WhatsNewItem(id: "face-id-code", title: String(localized: "Face ID with the code"))
+            WhatsNewItem(id: "download-manager", title: String(localized: "Download manager")),
+            WhatsNewItem(id: "save-videos", title: String(localized: "Save videos and live streams")),
+            WhatsNewItem(id: "fingerprint-protection", title: String(localized: "Fingerprint protection")),
+            WhatsNewItem(id: "skip-vpn-site", title: String(localized: "Skip the VPN on a site"))
         ]
     )
 }
