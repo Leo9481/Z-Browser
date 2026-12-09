@@ -148,8 +148,14 @@ enum BackupSecrets {
     /// general sweep.
     static func isSweptAlong(_ service: String) -> Bool {
         // Private sign-ins stay on this iPhone, like the private tabs.
+        // The Z-Browser code and the passwords' fingerprint key belong to
+        // this iPhone: a backup that brought them back could set someone
+        // else's code, or make every saved password look changed.
         service != passwordService && !service.hasPrefix(PasskeyStore.recordService)
             && service != PrivateSignIns.service
+            && service != ZBrowserCode.Keychain.service
+            && service != LoginStore.fingerprintService
+            && service != LoginStore.notesService
     }
 
     /// Every password item the app keeps, but the backup password and the

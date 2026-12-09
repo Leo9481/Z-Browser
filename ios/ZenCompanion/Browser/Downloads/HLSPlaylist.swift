@@ -107,7 +107,7 @@ enum HLSPlaylist {
                 pending = attributes(String(line.dropFirst("#EXT-X-STREAM-INF:".count)))
             } else if let attributes = pending, !line.isEmpty, !line.hasPrefix("#") {
                 pending = nil
-                guard let url = URL(string: line, relativeTo: base)?.absoluteURL else { continue }
+                guard let url = address(line, base: base) else { continue }
                 let bandwidth = Int(attributes["AVERAGE-BANDWIDTH"] ?? attributes["BANDWIDTH"] ?? "") ?? 0
                 var resolution: (Int, Int)?
                 if let value = attributes["RESOLUTION"] {
@@ -139,7 +139,7 @@ enum HLSPlaylist {
                 group: group,
                 name: values["NAME"] ?? group,
                 language: values["LANGUAGE"],
-                url: values["URI"].flatMap { URL(string: $0, relativeTo: base)?.absoluteURL },
+                url: values["URI"].flatMap { address($0, base: base) },
                 isDefault: values["DEFAULT"] == "YES"
             )
         }
@@ -166,7 +166,9 @@ enum HLSPlaylist {
             if line.hasPrefix("#EXT-X-TARGETDURATION:") {
                 media.targetDuration = Double(line.dropFirst("#EXT-X-TARGETDURATION:".count)) ?? 6
             } else if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
-                sequence = Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0
+                // Never below 0 (it becomes an unsigned number later), and
+                // far from the top, so counting on from it can't overflow.
+                sequence = min(max(0, Int(line.dropFirst("#EXT-X-MEDIA-SEQUENCE:".count)) ?? 0), Int(Int32.max))
             } else if line.hasPrefix("#EXT-X-ENDLIST") {
                 media.isLive = false
             } else if line.hasPrefix("#EXT-X-PLAYLIST-TYPE:VOD") {
@@ -175,7 +177,7 @@ enum HLSPlaylist {
                 key = parseKey(String(line.dropFirst("#EXT-X-KEY:".count)), base: base)
             } else if line.hasPrefix("#EXT-X-MAP:") {
                 let values = attributes(String(line.dropFirst("#EXT-X-MAP:".count)))
-                map = values["URI"].flatMap { URL(string: $0, relativeTo: base)?.absoluteURL }
+                map = values["URI"].flatMap { address($0, base: base) }
             } else if line.hasPrefix("#EXTINF:") {
                 let value = line.dropFirst("#EXTINF:".count).split(separator: ",", maxSplits: 1).first ?? ""
                 duration = Double(value.trimmingCharacters(in: .whitespaces)) ?? 0
@@ -186,7 +188,7 @@ enum HLSPlaylist {
                 byteRange = (length, offset)
                 nextRangeStart = offset + length
             } else if !line.isEmpty, !line.hasPrefix("#"), let length = duration {
-                if let url = URL(string: line, relativeTo: base)?.absoluteURL {
+                if let url = address(line, base: base) {
                     media.segments.append(Segment(
                         url: url,
                         duration: length,
@@ -211,11 +213,19 @@ enum HLSPlaylist {
         switch method {
         case "NONE":
             return Key(method: .none, url: nil, iv: nil)
-        case "AES-128" where url?.scheme?.hasPrefix("http") == true || url?.scheme == "data":
+        case "AES-128" where url?.scheme?.lowercased() == "https" || url?.scheme?.lowercased() == "data":
             return Key(method: .aes128, url: url, iv: values["IV"].flatMap(hexData))
         default:
             return Key(method: .protected, url: url, iv: nil)
         }
+    }
+
+    /// An address the playlist lists, HTTPS only: a playlist can't send the
+    /// download to plain HTTP, the local network or the phone's own files.
+    static func address(_ text: String, base: URL) -> URL? {
+        guard let url = URL(string: text, relativeTo: base)?.absoluteURL,
+              url.scheme?.lowercased() == "https" else { return nil }
+        return url
     }
 
     /// `0x00ff…` → bytes.

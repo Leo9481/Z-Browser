@@ -196,7 +196,6 @@ private struct PageMediaRow: View {
         guard media.kind == .hls, info == nil else { return }
         let cookies = model.webView?.configuration.websiteDataStore.httpCookieStore
         let headers = await DownloadManager.requestHeaders(
-            for: media.url,
             page: media.pageURL,
             cookies: cookies,
             userAgent: DownloadManager.shared.userAgent
@@ -205,6 +204,8 @@ private struct PageMediaRow: View {
             info = try await StreamInfo.load(media.url, headers: headers)
         } catch {
             loadFailed = true
+            // Only a guess, and not a playlist after all: not a video.
+            if media.isGuess { model.pageMedia.removeAll { $0.url == media.url } }
         }
     }
 
@@ -237,7 +238,23 @@ private struct PageLinkList: View {
     let done: () -> Void
 
     @State private var links: [PageMedia.Link]?
+    /// The links by kind, worked out once when they're read rather than at
+    /// every tick of a box (a page can have thousands).
+    @State private var groups: [LinkGroup] = []
     @State private var selected: Set<URL> = []
+
+    struct LinkGroup: Identifiable {
+        let category: PageMedia.Link.Category
+        let links: [PageMedia.Link]
+        var id: PageMedia.Link.Category { category }
+    }
+
+    static func grouped(_ links: [PageMedia.Link]) -> [LinkGroup] {
+        let byCategory = Dictionary(grouping: links, by: \.category)
+        return PageMedia.Link.Category.allCases.compactMap { category in
+            byCategory[category].map { LinkGroup(category: category, links: $0) }
+        }
+    }
 
     var body: some View {
         Group {
@@ -261,15 +278,18 @@ private struct PageLinkList: View {
                 if links == nil { links = [] }
                 return
             }
-            links = await PageMedia.links(in: webView)
+            let found = await PageMedia.links(in: webView)
+            groups = Self.grouped(found)
+            links = found
         }
     }
 
     private func list(_ links: [PageMedia.Link]) -> some View {
         List {
             // Only the categories that have links, so each one is one section.
-            ForEach(PageMedia.Link.Category.allCases.filter { category in links.contains { $0.category == category } }, id: \.self) { category in
-                let group = links.filter { $0.category == category }
+            ForEach(groups) { entry in
+                let category = entry.category
+                let group = entry.links
                 Section {
                     ForEach(group) { link in
                         row(link)
@@ -424,7 +444,7 @@ struct AddLinksSheet: View {
         Task { @MainActor in
             for url in list {
                 if PageMedia.kind(of: url) == .hls {
-                    let info = try? await StreamInfo.load(url, headers: [:])
+                    let info = try? await StreamInfo.load(url, headers: RequestHeaders(userAgent: DownloadManager.shared.userAgent))
                     let best = info?.qualities.first
                     DownloadManager.shared.addStream(
                         url: best?.url ?? url,

@@ -28,6 +28,9 @@ struct SettingsSheet: View {
     @State private var model = SettingsModel()
     @State private var isShowingSignOutConfirm: Bool = false
     @State private var isShowingWhatsNew: Bool = false
+    @State private var isShowingAutofill = false
+    /// Remembered by `LoginStore`, so opening Settings reads no Keychain.
+    @AppStorage(LoginStore.toMoveCountKey) private var loginsToMove = 0
 
     private var access: SettingsAccess {
         SettingsAccess(isSignedIn: account != nil)
@@ -84,6 +87,9 @@ struct SettingsSheet: View {
                     model.signOut()
                 }
                 Button("common.cancel", role: .cancel) {}
+            }
+            .navigationDestination(isPresented: $isShowingAutofill) {
+                AutofillSettingsPage(scheme: scheme)
             }
             .sheet(isPresented: $isShowingWhatsNew) {
                 WhatsNewSheet(release: WhatsNewRelease.latest, scheme: scheme)
@@ -340,16 +346,20 @@ struct SettingsSheet: View {
 
                 SettingsHairline(scheme: scheme)
 
-                NavigationLink {
-                    AutofillSettingsPage(scheme: scheme)
+                Button {
+                    // Both lists are read before the page opens: if iOS asks
+                    // for Face ID, the page opens after, instead of the tap
+                    // being lost to the prompt.
+                    LoginStore.loadBoth()
+                    isShowingAutofill = true
                 } label: {
                     SettingsRow(
                         title: "Autofill",
                         systemImage: "person.badge.key",
                         scheme: scheme,
-                        subtitle: LoginStore.toMove.logins.isEmpty
+                        subtitle: loginsToMove == 0
                             ? nil
-                            : "\(LoginStore.toMove.logins.count) logins to move"
+                            : "\(loginsToMove) logins to move"
                     ) {
                         SettingsChevron(scheme: scheme)
                     }
@@ -362,10 +372,10 @@ struct SettingsSheet: View {
                     ZBrowserCodeSettingsPage(scheme: scheme)
                 } label: {
                     SettingsRow(
-                        title: "Z-Browser code",
+                        title: "Security",
                         systemImage: "lock.rectangle",
                         scheme: scheme,
-                        subtitle: ZBrowserCode.shared.isSet ? "On" : nil
+                        subtitle: ZBrowserCode.shared.isSet ? "Z-Browser code on" : nil
                     ) {
                         SettingsChevron(scheme: scheme)
                     }
@@ -775,27 +785,14 @@ private struct PagesSettingsPage: View {
             }
 
             SettingsSection(title: "Private tabs", scheme: scheme) {
-                VStack(spacing: 0) {
-                    SettingsToggleRow(
-                        title: "Lock private tabs",
-                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                        scheme: scheme,
-                        subtitle: ZBrowserCode.shared.isSet
-                            ? "Z-Browser code every time you open them"
-                            : "Face ID or passcode every time you open them",
-                        isOn: $privateTabs.lockEnabled
-                    )
-
-                    SettingsHairline(scheme: scheme)
-
-                    SettingsToggleRow(
-                        title: "Keep private tabs",
-                        systemImage: "eye.slash",
-                        scheme: scheme,
-                        subtitle: "Their data is still wiped: they reload signed out",
-                        isOn: $privateTabs.keepTabs
-                    )
-                }
+                // Their lock is under Security, with the Z-Browser code.
+                SettingsToggleRow(
+                    title: "Keep private tabs",
+                    systemImage: "eye.slash",
+                    scheme: scheme,
+                    subtitle: "Their data is still wiped: they reload signed out",
+                    isOn: $privateTabs.keepTabs
+                )
                 .liftCard(scheme)
             }
         }
@@ -1585,8 +1582,39 @@ private struct BrowserVPNSettingsPage: View {
                     subtitle: "Pages see the clock of the VPN server\u{2019}s country, so the time matches the address.",
                     isOn: $vpn.followsServerTimeZone
                 )
+                SettingsHairline(scheme: scheme)
+                SettingsToggleRow(
+                    title: "Play videos through the VPN",
+                    systemImage: "play.rectangle",
+                    scheme: scheme,
+                    subtitle: "Pages download videos themselves, through the VPN, instead of handing them to iOS\u{2019}s player, which can go around it. AirPlay doesn\u{2019}t work for these videos while the VPN is on.",
+                    isOn: $vpn.playsVideoThroughPage
+                )
             }
             .liftCard(scheme)
+
+            SettingsSection(title: "Sites that skip the VPN", scheme: scheme) {
+                VStack(spacing: 0) {
+                    let sites = vpn.skippedSites.keys.sorted()
+                    if sites.isEmpty {
+                        Text("None yet. Turn on \u{201C}Skip the VPN on this site\u{201D} in the browser\u{2019}s menu while you\u{2019}re on one.")
+                            .zenFont(15, design: .rounded)
+                            .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                    }
+                    ForEach(sites, id: \.self) { site in
+                        if site != sites.first { SettingsHairline(scheme: scheme) }
+                        skippedSiteRow(site)
+                    }
+                }
+                .liftCard(scheme)
+            }
+
+            Text("Some sites refuse visitors coming from a VPN, or their videos won\u{2019}t play through one. The sites here go out directly, without the VPN, and see your real address. While a video plays, Z-Browser finds the servers its player loads from and asks before they skip the VPN too; the ones you allow are listed under each site.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
 
             SettingsSection(title: "Profiles", scheme: scheme) {
                 VStack(spacing: 0) {
@@ -1628,6 +1656,45 @@ private struct BrowserVPNSettingsPage: View {
         case .connecting(let name): return String(localized: "\(profile.name): connecting to \(name)\u{2026}")
         case .connected(let name): return String(localized: "\(profile.name): connected via \(name)")
         }
+    }
+
+    /// A site that skips the VPN, the sites its player took along, and a
+    /// button to put it back on the VPN.
+    private func skippedSiteRow(_ site: String) -> some View {
+        let companions = vpn.skippedSites[site] ?? []
+        return HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: site)
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme))
+                    .lineLimit(1)
+                if !companions.isEmpty {
+                    Text("Also: \(companions.joined(separator: ", "))")
+                        .zenFont(13, design: .rounded)
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                }
+            }
+            Spacer(minLength: 8)
+            Button {
+                withAnimation { vpn.removeSkippedSite(site) }
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color.red)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Put \(site) back on the VPN"))
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .frame(minHeight: 52)
     }
 
     private func profileRow(_ profile: BrowserVPN.Profile) -> some View {

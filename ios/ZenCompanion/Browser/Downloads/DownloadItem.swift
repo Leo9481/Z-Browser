@@ -58,6 +58,9 @@ struct DownloadItem: Identifiable, Codable, Equatable {
     var resumesByItself = false
     /// Tries left before a network error counts as a failure.
     var retriesUsed = 0
+    /// Fewer connections than set in Settings, for a server that turned the
+    /// extra ones away (503, 429, or dropped them).
+    var connectionLimit: Int?
 
     var isActive: Bool {
         switch state {
@@ -77,7 +80,7 @@ struct DownloadItem: Identifiable, Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case id, kind, state, url, audioURL, pageURL, fileName, quality, createdAt, finishedAt
         case bytesReceived, totalBytes, segmentsDone, segmentsTotal, failure
-        case savedURL, scopeBookmark, folderName, note, resumesByItself, retriesUsed
+        case savedURL, scopeBookmark, folderName, note, resumesByItself, retriesUsed, connectionLimit
     }
 }
 

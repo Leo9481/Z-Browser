@@ -272,6 +272,12 @@ final class BrowserBackup {
             "content_blocking_lists_updated_at", "downloads.foldername", "downloads.lastsavefolder",
             "backup.", "whatsnew", "firstlaunchversion", "didrequestreview", "didarmreviewprompt", "earlier",
             "spaces",
+            // The locks and the Z-Browser code stay as set on this iPhone:
+            // a restored backup (its open part can be edited by anyone who
+            // has the file) must not take a lock off.
+            "zbrowsercode.", "privatetabs.lock", "contactinfo.locked", "logins.hybridauth",
+            // About this iPhone's Keychain and tasks, not settings.
+            "logins.tomovecount", "downloads.backgroundtaskpending",
         ]
         if prefixes.contains(where: lower.hasPrefix) { return false }
         if let data = value as? Data, data.count > 256 * 1024 { return false }
@@ -311,7 +317,7 @@ final class BrowserBackup {
     /// changed.
     func setPassword(_ password: String?) async -> Bool {
         if let password, password.count < Self.minimumPasswordLength { return false }
-        if hasPassword, DeviceOwner.hasPasscode {
+        if hasPassword, DeviceOwner.canLock {
             let reason = password == nil
                 ? String(localized: "Remove the backup password")
                 : String(localized: "Change the backup password")
@@ -370,8 +376,8 @@ final class BrowserBackup {
         guard !passkeys.isEmpty || !logins.isEmpty || !toMove.isEmpty else { return }
         guard await DeviceOwner.confirm(String(localized: "Add your passkeys and passwords to the backup")) else { return }
         if !passkeys.isEmpty { vault.passkeys = PasskeyStore.shared.backupItems() }
-        if !logins.isEmpty { vault.logins = LoginStore.shared.backupItems() }
-        if !toMove.isEmpty { vault.toMove = LoginStore.toMove.backupItems() }
+        if !logins.isEmpty { vault.logins = await LoginStore.shared.backupItems() }
+        if !toMove.isEmpty { vault.toMove = await LoginStore.toMove.backupItems() }
     }
 
     nonisolated static func encode(_ backup: BackupFile) throws -> Data {

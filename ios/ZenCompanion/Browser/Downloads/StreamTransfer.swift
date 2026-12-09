@@ -29,6 +29,7 @@ final class StreamTransfer: @unchecked Sendable {
         case protected
         case nothingDownloaded
         case unsupportedPieces
+        case pieceTooLarge
 
         var errorDescription: String? {
             switch self {
@@ -36,13 +37,14 @@ final class StreamTransfer: @unchecked Sendable {
             case .protected: String(localized: "This video is protected with DRM, so it can\u{2019}t be downloaded.")
             case .nothingDownloaded: String(localized: "No part of the video arrived.")
             case .unsupportedPieces: String(localized: "This stream\u{2019}s format isn\u{2019}t supported yet.")
+            case .pieceTooLarge: String(localized: "Part of this stream was far too large to be a piece of video, so the download stopped.")
             }
         }
     }
 
     private let url: URL
     private let audioURL: URL?
-    private let headers: [String: String]
+    private let headers: RequestHeaders
     private let folder: URL
     private let connections: Int
     private let session: URLSession
@@ -51,12 +53,15 @@ final class StreamTransfer: @unchecked Sendable {
     private let lock = NSLock()
     private var report = Report()
     private var stopRequested = false
+    /// Told the last pieces taken once a stopped recording ends, so a new
+    /// one can carry on from the next.
+    private var handOff: ((_ lastVideo: Int, _ lastAudio: Int) -> Void)?
     private var keys: [URL: Data] = [:]
 
     init(
         url: URL,
         audioURL: URL?,
-        headers: [String: String],
+        headers: RequestHeaders,
         folder: URL,
         connections: Int,
         configuration: URLSessionConfiguration,
@@ -68,7 +73,8 @@ final class StreamTransfer: @unchecked Sendable {
         self.folder = folder
         self.connections = max(1, min(8, connections))
         configuration.httpMaximumConnectionsPerHost = max(configuration.httpMaximumConnectionsPerHost, self.connections)
-        self.session = URLSession(configuration: configuration)
+        // Redirects get their own address's headers, and stay on HTTPS.
+        self.session = URLSession(configuration: configuration, delegate: RedirectGuard(headers: headers), delegateQueue: nil)
         self.onReport = onReport
     }
 
@@ -79,6 +85,22 @@ final class StreamTransfer: @unchecked Sendable {
         lock.lock()
         stopRequested = true
         lock.unlock()
+    }
+
+    /// Ends the recording like `stopRecording`, then tells `then` the last
+    /// pieces it took, for a recording that carries on from the next.
+    func stopRecording(then: @escaping (_ lastVideo: Int, _ lastAudio: Int) -> Void) {
+        lock.lock()
+        stopRequested = true
+        handOff = then
+        lock.unlock()
+    }
+
+    /// Makes a new recording's folder start after these pieces.
+    static func continueRecording(in folder: URL, afterVideo video: Int, audio: Int) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try String(video).write(to: folder.appendingPathComponent("video.last"), atomically: true, encoding: .utf8)
+        try String(audio).write(to: folder.appendingPathComponent("audio.last"), atomically: true, encoding: .utf8)
     }
 
     private var shouldStop: Bool {
@@ -142,8 +164,9 @@ final class StreamTransfer: @unchecked Sendable {
     }
 
     private func request(_ address: URL, range: (length: Int64, offset: Int64)? = nil) -> URLRequest {
-        var request = URLRequest(url: address)
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        // Each address its own headers: a piece on another server doesn't
+        // get the page's cookies.
+        var request = headers.request(address)
         if let range {
             request.setValue("bytes=\(range.offset)-\(range.offset + range.length - 1)", forHTTPHeaderField: "Range")
         }
@@ -187,10 +210,9 @@ final class StreamTransfer: @unchecked Sendable {
                 let (index, segment) = waiting[next]
                 next += 1
                 group.addTask { [self] in
-                    let data = try await piece(segment)
                     let file = directory.appendingPathComponent(Self.name(index))
-                    try data.write(to: file, options: .atomic)
-                    add(segments: 1, bytes: Int64(data.count), seconds: segment.duration)
+                    let bytes = try await piece(segment, to: file)
+                    add(segments: 1, bytes: bytes, seconds: segment.duration)
                 }
             }
             for _ in 0..<connections { launch() }
@@ -201,22 +223,39 @@ final class StreamTransfer: @unchecked Sendable {
         }
     }
 
-    /// One piece, unlocked when it's AES-128 encrypted. A piece that fails
+    /// The most one piece may be. Real ones are a few megabytes; far more
+    /// means a broken or hostile server.
+    static let pieceLimit: Int64 = 256 * 1024 * 1024
+
+    /// Fetches one piece into `file` (unlocked first when it's AES-128
+    /// encrypted) and returns its size. It arrives as a file, not in memory,
+    /// so a few at once can't use up the app's memory. A piece that fails
     /// is asked for twice more before the download stops.
-    private func piece(_ segment: HLSPlaylist.Segment) async throws -> Data {
+    private func piece(_ segment: HLSPlaylist.Segment, to file: URL) async throws -> Int64 {
         var lastError: Error?
         for attempt in 0..<3 {
             try Task.checkCancellation()
             do {
-                let (data, response) = try await session.data(for: request(segment.url, range: segment.byteRange))
+                let (download, response) = try await session.download(for: request(segment.url, range: segment.byteRange))
+                defer { try? FileManager.default.removeItem(at: download) }
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     let error = HTTPError(status: http.statusCode)
                     if !error.isTemporary { throw error }
                     lastError = error
                 } else {
-                    guard segment.key.method == .aes128 else { return data }
-                    return try await decrypt(data, segment: segment)
+                    let size = (try? FileManager.default.attributesOfItem(atPath: download.path))?[.size] as? Int64 ?? 0
+                    guard size <= Self.pieceLimit else { throw Failure.pieceTooLarge }
+                    try? FileManager.default.removeItem(at: file)
+                    guard segment.key.method == .aes128 else {
+                        try FileManager.default.moveItem(at: download, to: file)
+                        return size
+                    }
+                    let data = try await decrypt(Data(contentsOf: download), segment: segment)
+                    try data.write(to: file, options: .atomic)
+                    return Int64(data.count)
                 }
+            } catch let error as Failure {
+                throw error
             } catch let error as HTTPError where !error.isTemporary {
                 throw error
             } catch is CancellationError {
@@ -249,7 +288,7 @@ final class StreamTransfer: @unchecked Sendable {
         var iv = segment.key.iv ?? Data(count: 16)
         if segment.key.iv == nil {
             // No IV given: the piece's sequence number, big-endian.
-            var sequence = UInt64(segment.sequence).bigEndian
+            var sequence = UInt64(clamping: segment.sequence).bigEndian
             iv.replaceSubrange(8..<16, with: Data(bytes: &sequence, count: 8))
         }
         guard iv.count == 16 else { throw Failure.protected }
@@ -283,8 +322,11 @@ final class StreamTransfer: @unchecked Sendable {
     /// Looks at the playlist again every few seconds and takes each new
     /// piece, until the reader stops or the stream ends.
     private func record(videoURL: URL, audioURL: URL?) async throws {
-        var lastVideo = -1
-        var lastAudio = -1
+        // Picks up after the last piece already in hand: started again (the
+        // VPN changed, a pause, a relaunch), it doesn't take the pieces the
+        // playlist still lists a second time.
+        var lastVideo = lastRecorded("video")
+        var lastAudio = lastRecorded("audio")
         var videoCount = existingCount("video")
         var audioCount = existingCount("audio")
         var failures = 0
@@ -300,6 +342,7 @@ final class StreamTransfer: @unchecked Sendable {
                 if !fresh.isEmpty {
                     try await fetch(fresh, into: "video", numberFrom: videoCount)
                     videoCount += fresh.count
+                    setLastRecorded(lastVideo, "video")
                 }
                 if let audioURL {
                     let text = try await self.text(audioURL)
@@ -309,6 +352,7 @@ final class StreamTransfer: @unchecked Sendable {
                         if !freshAudio.isEmpty {
                             try await fetch(freshAudio, into: "audio", numberFrom: audioCount)
                             audioCount += freshAudio.count
+                            setLastRecorded(lastAudio, "audio")
                         }
                     }
                 }
@@ -326,6 +370,24 @@ final class StreamTransfer: @unchecked Sendable {
             }
             try await Task.sleep(for: .seconds(wait))
         }
+        lock.lock()
+        let then = stopRequested ? handOff : nil
+        handOff = nil
+        lock.unlock()
+        then?(lastVideo, lastAudio)
+    }
+
+    /// The sequence number of the last piece of a live track recorded, kept
+    /// in the download's folder; -1 before the first.
+    private func lastRecorded(_ track: String) -> Int {
+        let file = folder.appendingPathComponent("\(track).last")
+        guard let text = try? String(contentsOf: file, encoding: .utf8),
+              let value = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return -1 }
+        return value
+    }
+
+    private func setLastRecorded(_ sequence: Int, _ track: String) {
+        try? String(sequence).write(to: folder.appendingPathComponent("\(track).last"), atomically: true, encoding: .utf8)
     }
 
     private func existingCount(_ track: String) -> Int {
@@ -336,12 +398,23 @@ final class StreamTransfer: @unchecked Sendable {
 
     // MARK: - Putting it together
 
+    /// Joining pieces and turning .ts into MP4 read and write the whole
+    /// video, for minutes with a long recording: they run on a queue of
+    /// their own, not on the few threads all async work shares.
+    private static let fileQueue = DispatchQueue(label: "downloads.assemble", qos: .utility)
+
+    private static func onFileQueue<T>(_ work: @escaping () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            fileQueue.async { continuation.resume(with: Swift.Result { try work() }) }
+        }
+    }
+
     private func assemble(hasAudio: Bool) async throws -> Result {
-        guard let video = try joined("video") else { throw Failure.nothingDownloaded }
+        guard let video = try await Self.onFileQueue({ try self.joined("video") }) else { throw Failure.nothingDownloaded }
         var note: String?
         var videoFile = try await playable(video, name: "video")
         if videoFile.converted == false { note = videoFile.note }
-        if hasAudio, let audio = try joined("audio") {
+        if hasAudio, let audio = try await Self.onFileQueue({ try self.joined("audio") }) {
             let audioFile = try await playable(audio, name: "audio")
             let merged = folder.appendingPathComponent("merged.mp4")
             do {
@@ -397,9 +470,7 @@ final class StreamTransfer: @unchecked Sendable {
         guard joined.isTS else { return (joined.url, true, nil) }
         let output = folder.appendingPathComponent("\(name).mp4")
         do {
-            try await Task.detached(priority: .utility) {
-                try TSRemuxer.remux(joined.url, to: output)
-            }.value
+            try await Self.onFileQueue { try TSRemuxer.remux(joined.url, to: output) }
             try? FileManager.default.removeItem(at: joined.url)
             return (output, true, nil)
         } catch {

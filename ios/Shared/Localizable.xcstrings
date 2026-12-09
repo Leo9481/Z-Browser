@@ -988,6 +988,76 @@
         }
       }
     },
+    "%lld saved accounts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld gesicherte Accounts"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cuentas guardadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld comptes enregistrés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld account salvati"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld contas salvas"
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld сохранённые учётные записи"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld сохранённых учётных записей"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld сохранённая учётная запись"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld сохранённой учётной записи"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个已存储的账户"
+          }
+        }
+      }
+    },
     "%lld saved passwords": {
       "localizations": {
         "de": {
@@ -1918,6 +1988,52 @@
         }
       }
     },
+    "A password for this account is already saved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für dieses Konto ist bereits ein Passwort gesichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay una contraseña guardada para esta cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un mot de passe est déjà enregistré pour ce compte."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per questo account c’è già una password salvata."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já há uma senha salva para esta conta."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для этой учётной записи пароль уже сохранён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账户已存储密码。"
+          }
+        }
+      }
+    },
     "A profile is a set of servers for one purpose, like “Fast” with nearby servers for low latency, or one for each country you want to browse from. The servers in the profile in use are tried in order: if one stops answering, the next takes over. If none answers, the VPN turns off and tells you. Switch profiles here or from the browser’s menu.\n\nOnly Z-Browser’s pages go through the VPN; the rest of the phone doesn’t. The configs stay on this phone, in the Keychain.": {
       "localizations": {
         "de": {
@@ -2830,6 +2946,52 @@
         }
       }
     },
+    "Add password": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir contraseña"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un mot de passe"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi password"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar senha"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить пароль"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加密码"
+          }
+        }
+      }
+    },
     "Add Search Engine": {
       "localizations": {
         "de": {
@@ -3474,6 +3636,52 @@
         }
       }
     },
+    "Added: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzugefügt: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadidas: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutés : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiunte: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionadas: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлено: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加：%lld"
+          }
+        }
+      }
+    },
     "Address": {
       "localizations": {
         "de": {
@@ -3704,6 +3912,52 @@
         }
       }
     },
+    "Already saved: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon gesichert: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya guardadas: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà enregistrés : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già salvate: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já salvas: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже сохранено: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存储：%lld"
+          }
+        }
+      }
+    },
     "Already the latest version.": {
       "localizations": {
         "de": {
@@ -3792,6 +4046,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看用户名时也需要"
+          }
+        }
+      }
+    },
+    "Also: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Außerdem: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aussi : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anche: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "А также: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另外：%@"
           }
         }
       }
@@ -4212,6 +4512,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "代替 iPhone 密码使用"
+          }
+        }
+      }
+    },
+    "Asked to open it and before every fill": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Öffnen und vor jedem Ausfüllen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al abrirlos y antes de cada relleno"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À l’ouverture et avant chaque remplissage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All’apertura e prima di ogni compilazione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao abrir e antes de cada preenchimento"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При открытии и перед каждым заполнением"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开时及每次填充前都会询问"
           }
         }
       }
@@ -13164,6 +13510,52 @@
         }
       }
     },
+    "Couldn’t copy to saved passwords. Try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieren in gesicherte Passwörter fehlgeschlagen. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo copiar a las contraseñas guardadas. Inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de copier dans les mots de passe enregistrés. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile copiare nelle password salvate. Riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível copiar para as senhas salvas. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось скопировать в сохранённые пароли. Попробуйте ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法拷贝到已存储的密码。请重试。"
+          }
+        }
+      }
+    },
     "Couldn’t download %@.": {
       "localizations": {
         "de": {
@@ -13666,6 +14058,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法读取该文件。"
+          }
+        }
+      }
+    },
+    "Couldn’t read that file. Export your passwords as a CSV file and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht gelesen werden. Exportiere deine Passwörter als CSV-Datei und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el archivo. Exporta tus contraseñas como archivo CSV e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire ce fichier. Exportez vos mots de passe en fichier CSV et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere il file. Esporta le password come file CSV e riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o arquivo. Exporte suas senhas como arquivo CSV e tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать файл. Экспортируйте пароли в файл CSV и попробуйте ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取该文件。请将密码导出为 CSV 文件后重试。"
           }
         }
       }
@@ -15174,6 +15612,98 @@
         }
       }
     },
+    "Edit": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
+    "Edit password": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort bearbeiten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar contraseña"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier le mot de passe"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica password"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar senha"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить пароль"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑密码"
+          }
+        }
+      }
+    },
     "Enter a name for the search engine.": {
       "localizations": {
         "de": {
@@ -15262,6 +15792,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入有效的 http:// 或 https:// URL。"
+          }
+        }
+      }
+    },
+    "Enter a website, like example.com.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine Website ein, z. B. example.com."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un sitio web, como example.com."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez un site web, comme example.com."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci un sito web, ad esempio example.com."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite um site, como example.com."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите сайт, например example.com."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入网站，例如 example.com。"
           }
         }
       }
@@ -18513,6 +19089,52 @@
         }
       }
     },
+    "From Chrome, Safari, Firefox, Bitwarden, 1Password and others": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Chrome, Safari, Firefox, Bitwarden, 1Password und anderen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Chrome, Safari, Firefox, Bitwarden, 1Password y otros"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depuis Chrome, Safari, Firefox, Bitwarden, 1Password et d’autres"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da Chrome, Safari, Firefox, Bitwarden, 1Password e altri"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do Chrome, Safari, Firefox, Bitwarden, 1Password e outros"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Из Chrome, Safari, Firefox, Bitwarden, 1Password и других"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 Chrome、Safari、Firefox、Bitwarden、1Password 等"
+          }
+        }
+      }
+    },
     "Full": {
       "localizations": {
         "de": {
@@ -19691,6 +20313,52 @@
         }
       }
     },
+    "Import from a CSV file": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus CSV-Datei importieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar desde un archivo CSV"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer depuis un fichier CSV"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa da un file CSV"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar de um arquivo CSV"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортировать из файла CSV"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 CSV 文件导入"
+          }
+        }
+      }
+    },
     "in %@": {
       "localizations": {
         "de": {
@@ -19779,6 +20447,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "进行中"
+          }
+        }
+      }
+    },
+    "In saved passwords": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In gesicherten Passwörtern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En contraseñas guardadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans les mots de passe enregistrés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nelle password salvate"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nas senhas salvas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В сохранённых паролях"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在存储的密码中"
           }
         }
       }
@@ -20193,6 +20907,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安装"
+          }
+        }
+      }
+    },
+    "iOS didn’t allow downloads to keep going in the background: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS hat nicht erlaubt, dass Downloads im Hintergrund weiterlaufen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS no permitió que las descargas siguieran en segundo plano: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS n’a pas autorisé les téléchargements à continuer en arrière-plan : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS non ha permesso ai download di continuare in background: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O iOS não permitiu que os downloads continuassem em segundo plano: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS не разрешила продолжать загрузки в фоне: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS 未允许下载在后台继续：%@"
           }
         }
       }
@@ -21741,6 +22501,52 @@
         }
       }
     },
+    "Leave the password empty to have it saved at your next sign-in.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lass das Passwort leer, damit es bei deiner nächsten Anmeldung gesichert wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja la contraseña vacía para que se guarde en tu próximo inicio de sesión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laissez le mot de passe vide pour qu’il soit enregistré à votre prochaine connexion."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia vuota la password per salvarla al prossimo accesso."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixe a senha em branco para que ela seja salva no seu próximo login."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставьте пароль пустым, чтобы он сохранился при следующем входе."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将密码留空，以便在你下次登录时存储。"
+          }
+        }
+      }
+    },
     "legal.feedback": {
       "localizations": {
         "de": {
@@ -22268,6 +23074,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "从以下位置加载代码"
+          }
+        }
+      }
+    },
+    "Lock contact info": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontaktdaten sperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear datos de contacto"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrouiller les coordonnées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocca dati di contatto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear dados de contato"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать контактные данные"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定联系信息"
           }
         }
       }
@@ -23914,6 +24766,52 @@
         }
       }
     },
+    "No passwords found in that file.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Datei wurden keine Passwörter gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron contraseñas en el archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot de passe trouvé dans ce fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna password trovata nel file."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma senha encontrada no arquivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В файле не найдено паролей."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该文件中未找到密码。"
+          }
+        }
+      }
+    },
     "No picture or sound this app can save was found in the stream.": {
       "localizations": {
         "de": {
@@ -24420,6 +25318,52 @@
         }
       }
     },
+    "None yet. Turn on “Skip the VPN on this site” in the browser’s menu while you’re on one.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine. Schalte im Menü des Browsers „VPN auf dieser Website umgehen“ ein, während du auf einer bist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno todavía. Activa «Omitir la VPN en este sitio» en el menú del navegador mientras estés en uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun pour l’instant. Activez « Ne pas utiliser le VPN sur ce site » dans le menu du navigateur lorsque vous êtes sur un site."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuno. Attiva «Salta la VPN su questo sito» nel menu del browser mentre sei su un sito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum ainda. Ative “Ignorar a VPN neste site” no menu do navegador enquanto estiver em um."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет. Включите «Не использовать VPN на этом сайте» в меню браузера, находясь на нужном сайте."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无。在某个网站上时，在浏览器菜单中打开“在此网站上绕过 VPN”。"
+          }
+        }
+      }
+    },
     "None: it runs as part of the page": {
       "localizations": {
         "de": {
@@ -24462,6 +25406,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "无：作为页面的一部分运行"
+          }
+        }
+      }
+    },
+    "Not now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ora"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
           }
         }
       }
@@ -24512,6 +25502,52 @@
         }
       }
     },
+    "Not saved: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht gesichert: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No guardadas: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non enregistrés : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non salvate: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não salvas: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сохранено: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未存储：%lld"
+          }
+        }
+      }
+    },
     "Not secure (http): can’t be added": {
       "localizations": {
         "de": {
@@ -24558,6 +25594,52 @@
         }
       }
     },
+    "Note": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notiz"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注"
+          }
+        }
+      }
+    },
     "Nothing to move. When Z-Browser offers to save a username, “Keep for export” keeps the whole login here until you move it to Apple Passwords.": {
       "localizations": {
         "de": {
@@ -24600,6 +25682,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有要移动的内容。当 Z-Browser 提供存储用户名时，“保留以导出”会将完整的登录信息保存在这里，直到你将其移到“密码”App。"
+          }
+        }
+      }
+    },
+    "Now delete the CSV file: it holds your passwords unprotected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lösche jetzt die CSV-Datei: Sie enthält deine Passwörter ungeschützt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora elimina el archivo CSV: contiene tus contraseñas sin protección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimez maintenant le fichier CSV : il contient vos mots de passe sans protection."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora elimina il file CSV: contiene le tue password senza protezione."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora apague o arquivo CSV: ele contém suas senhas sem proteção."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь удалите файл CSV: в нём ваши пароли хранятся без защиты."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在请删除该 CSV 文件：其中的密码未受保护。"
           }
         }
       }
@@ -25934,6 +27062,52 @@
         }
       }
     },
+    "Pages download videos themselves, through the VPN, instead of handing them to iOS’s player, which can go around it. AirPlay doesn’t work for these videos while the VPN is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seiten laden Videos selbst über das VPN, statt sie dem Player von iOS zu übergeben, der es umgehen kann. AirPlay funktioniert bei diesen Videos nicht, solange das VPN an ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas descargan los vídeos ellas mismas, a través de la VPN, en lugar de pasarlos al reproductor de iOS, que puede saltársela. AirPlay no funciona con estos vídeos mientras la VPN está activada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pages téléchargent elles-mêmes les vidéos, via le VPN, au lieu de les confier au lecteur d’iOS, qui peut le contourner. AirPlay ne fonctionne pas pour ces vidéos tant que le VPN est activé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pagine scaricano i video da sole, tramite la VPN, invece di passarli al lettore di iOS, che può aggirarla. AirPlay non funziona per questi video mentre la VPN è attiva."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As páginas baixam os vídeos sozinhas, pela VPN, em vez de entregá-los ao player do iOS, que pode contorná-la. O AirPlay não funciona nesses vídeos enquanto a VPN está ativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страницы сами загружают видео через VPN, а не передают их плееру iOS, который может обходить VPN. AirPlay не работает для этих видео, пока VPN включён."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页会自行通过 VPN 下载视频，而不是交给可能绕过 VPN 的 iOS 播放器。VPN 开启时，这些视频无法使用 AirPlay。"
+          }
+        }
+      }
+    },
     "Pages in other languages translate as they open": {
       "localizations": {
         "de": {
@@ -26068,6 +27242,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "你访问过的页面"
+          }
+        }
+      }
+    },
+    "Part of this stream was far too large to be a piece of video, so the download stopped.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Teil dieses Streams war viel zu groß für ein Videostück, daher wurde der Download beendet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte de esta transmisión era demasiado grande para ser un fragmento de vídeo, así que la descarga se detuvo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une partie de ce flux était bien trop grande pour être un morceau de vidéo, le téléchargement s’est donc arrêté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una parte di questo stream era troppo grande per essere un pezzo di video, quindi il download si è fermato."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma parte desta transmissão era grande demais para ser um trecho de vídeo, então o download parou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Часть этого потока оказалась слишком большой для фрагмента видео, поэтому загрузка остановлена."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此视频流的某一部分大得不像视频片段，因此下载已停止。"
           }
         }
       }
@@ -27374,6 +28594,52 @@
         }
       }
     },
+    "Play videos through the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos über das VPN abspielen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir vídeos a través de la VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire les vidéos via le VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci i video tramite la VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproduzir vídeos pela VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воспроизводить видео через VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 VPN 播放视频"
+          }
+        }
+      }
+    },
     "PREFERENCES": {
       "localizations": {
         "de": {
@@ -27784,6 +29050,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "受 DRM 保护：无法下载。菜单中的“录制屏幕”仍可录下来。"
+          }
+        }
+      }
+    },
+    "Put %@ back on the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wieder über das VPN laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a usar la VPN en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réutiliser le VPN sur %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riporta %@ sulla VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltar a usar a VPN em %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снова использовать VPN для %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 %@ 重新使用 VPN"
           }
         }
       }
@@ -28888,6 +30200,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除备份密码"
+          }
+        }
+      }
+    },
+    "Remove the lock before filling": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperre vor dem Ausfüllen aufheben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar el bloqueo antes de rellenar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer le verrou avant le remplissage"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi il blocco prima di compilare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o bloqueio antes de preencher"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять блокировку перед заполнением"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除填充前的锁定"
+          }
+        }
+      }
+    },
+    "Remove the lock on private tabs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sperre der privaten Tabs aufheben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar el bloqueo de las pestañas privadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer le verrou des onglets privés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi il blocco dalle schede private"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover o bloqueio das abas privadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снять блокировку с частных вкладок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除无痕标签页的锁定"
           }
         }
       }
@@ -30640,6 +32044,52 @@
         }
       }
     },
+    "Save so far": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bisheriges sichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar lo grabado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer jusqu’ici"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva fin qui"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar até agora"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить записанное"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存已录制部分"
+          }
+        }
+      }
+    },
     "Save the username for %@?": {
       "localizations": {
         "de": {
@@ -31050,6 +32500,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存储的密码中已包含全部。"
+          }
+        }
+      }
+    },
+    "Saved passwords always ask for Face ID, the passcode or the Z-Browser code before filling.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesicherte Passwörter fragen vor dem Ausfüllen immer nach Face ID, dem iPhone-Code oder dem Z-Browser-Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las contraseñas guardadas siempre piden Face ID, el código del iPhone o el código de Z-Browser antes de rellenar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots de passe enregistrés demandent toujours Face ID, le code de l’iPhone ou le code Z-Browser avant le remplissage."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le password salvate chiedono sempre Face ID, il codice dell’iPhone o il codice Z-Browser prima di compilare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As senhas salvas sempre pedem o Face ID, o código do iPhone ou o código do Z-Browser antes de preencher."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранённые пароли всегда запрашивают Face ID, код-пароль или код Z-Browser перед заполнением."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存储的密码在填充前始终要求面容 ID、iPhone 密码或 Z-Browser 密码。"
           }
         }
       }
@@ -31878,6 +33374,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "安全隔区"
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherheit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguridad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sécurité"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicurezza"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segurança"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безопасность"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全性"
           }
         }
       }
@@ -37411,6 +38953,52 @@
         }
       }
     },
+    "Sites that skip the VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites ohne VPN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios que omiten la VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites sans VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siti che saltano la VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites que ignoram a VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайты без VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过 VPN 的网站"
+          }
+        }
+      }
+    },
     "Sites where you turned on Stay signed in, from a private tab's menu. Their sign-ins stay on this iPhone only, never in a backup.": {
       "localizations": {
         "de": {
@@ -37453,6 +39041,190 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在无痕标签页菜单中打开了“保持登录”的网站。它们的登录信息只保留在这台 iPhone 上，从不进入备份。"
+          }
+        }
+      }
+    },
+    "Skip the VPN on this site": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN auf dieser Website umgehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir la VPN en este sitio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas utiliser le VPN sur ce site"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salta la VPN su questo sito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar a VPN neste site"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не использовать VPN на этом сайте"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此网站上绕过 VPN"
+          }
+        }
+      }
+    },
+    "Skip VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN umgehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salta VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过 VPN"
+          }
+        }
+      }
+    },
+    "Skipped: %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersprungen: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitidas: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorés : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saltate: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignoradas: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пропущено: %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：%lld"
+          }
+        }
+      }
+    },
+    "Some sites refuse visitors coming from a VPN, or their videos won’t play through one. The sites here go out directly, without the VPN, and see your real address. While a video plays, Z-Browser finds the servers its player loads from and asks before they skip the VPN too; the ones you allow are listed under each site.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manche Websites lassen keine Besucher über ein VPN zu, oder ihre Videos laufen nicht darüber. Die Websites hier werden direkt aufgerufen, ohne VPN, und sehen deine echte Adresse. Während ein Video läuft, findet Z-Browser die Server, von denen sein Player lädt, und fragt, bevor auch diese das VPN umgehen; die erlaubten stehen unter der jeweiligen Website."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos sitios rechazan a quienes llegan desde una VPN, o sus vídeos no se reproducen a través de una. Los sitios de aquí se abren directamente, sin la VPN, y ven tu dirección real. Mientras se reproduce un vídeo, Z-Browser encuentra los servidores de los que carga su reproductor y pregunta antes de que también omitan la VPN; los que permitas aparecen bajo cada sitio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains sites refusent les visiteurs venant d’un VPN, ou leurs vidéos ne passent pas par un VPN. Les sites listés ici sont ouverts directement, sans le VPN, et voient votre véritable adresse. Pendant la lecture d’une vidéo, Z-Browser trouve les serveurs d’où son lecteur charge et demande avant qu’eux aussi se passent du VPN ; ceux que vous autorisez sont listés sous chaque site."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcuni siti rifiutano chi arriva da una VPN, oppure i loro video non si riproducono attraverso una VPN. I siti qui vengono aperti direttamente, senza la VPN, e vedono il tuo indirizzo reale. Mentre un video è in riproduzione, Z-Browser trova i server da cui carica il suo player e chiede prima che saltino anche loro la VPN; quelli che consenti sono elencati sotto ogni sito."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguns sites recusam visitantes vindos de uma VPN, ou os vídeos deles não reproduzem por uma. Os sites aqui são abertos diretamente, sem a VPN, e veem seu endereço real. Enquanto um vídeo é reproduzido, o Z-Browser encontra os servidores de onde o player carrega e pergunta antes de eles também ignorarem a VPN; os que você permitir aparecem sob cada site."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Некоторые сайты не пускают посетителей через VPN, или их видео не воспроизводится через него. Сайты из этого списка открываются напрямую, без VPN, и видят ваш настоящий адрес. Во время воспроизведения видео Z-Browser находит серверы, с которых загружает его плеер, и спрашивает, прежде чем они тоже будут работать без VPN; разрешённые перечислены под каждым сайтом."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有些网站拒绝通过 VPN 访问的用户，或者其视频无法通过 VPN 播放。此处的网站直接连接，不经过 VPN，会看到你的真实地址。播放视频时，Z-Browser 会找到其播放器加载内容的服务器，并在它们也绕过 VPN 之前询问你；你允许的服务器会列在各网站下方。"
           }
         }
       }
@@ -40417,6 +42189,52 @@
         }
       }
     },
+    "The password couldn’t be saved. Try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Passwort konnte nicht gesichert werden. Versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar la contraseña. Inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le mot de passe n’a pas pu être enregistré. Réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare la password. Riprova."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível salvar a senha. Tente novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить пароль. Попробуйте ещё раз."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法存储密码。请重试。"
+          }
+        }
+      }
+    },
     "The password needs at least 8 characters. Nothing was changed.": {
       "localizations": {
         "de": {
@@ -41107,6 +42925,52 @@
         }
       }
     },
+    "The Z-Browser code is off. Without a passcode on this iPhone, saved passwords can’t be used until you set a code again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Z-Browser-Code ist ausgeschaltet. Ohne iPhone-Code können gesicherte Passwörter erst wieder verwendet werden, wenn du einen Code festlegst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de Z-Browser está desactivado. Sin código en este iPhone, las contraseñas guardadas no se pueden usar hasta que vuelvas a configurar uno."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le code Z-Browser est désactivé. Sans code sur cet iPhone, les mots de passe enregistrés ne peuvent pas être utilisés tant que vous n’en définissez pas un nouveau."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice Z-Browser è disattivato. Senza un codice su questo iPhone, le password salvate non si possono usare finché non ne imposti uno di nuovo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código do Z-Browser está desativado. Sem código neste iPhone, as senhas salvas não podem ser usadas até você definir um código novamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser выключен. Без код-пароля на этом iPhone сохранённые пароли нельзя использовать, пока вы снова не зададите код."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码已关闭。由于这台 iPhone 未设置密码，在重新设置 Z-Browser 密码之前无法使用已存储的密码。"
+          }
+        }
+      }
+    },
     "The Z-Browser code is on.": {
       "localizations": {
         "de": {
@@ -41425,6 +43289,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "此设备没有安全隔区。请改为将通行密钥存储在钥匙串中。"
+          }
+        }
+      }
+    },
+    "This iPhone has no passcode. Set a Z-Browser code to keep saved passwords; passkeys need a passcode.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses iPhone hat keinen Code. Lege einen Z-Browser-Code fest, um Passwörter zu sichern; Passkeys brauchen einen iPhone-Code."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no tiene código. Configura un código de Z-Browser para guardar contraseñas; las llaves de acceso necesitan un código en el iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone n’a pas de code. Définissez un code Z-Browser pour enregistrer des mots de passe ; les clés d’identification nécessitent un code sur l’iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo iPhone non ha un codice. Imposta un codice Z-Browser per salvare le password; le passkey richiedono un codice sull’iPhone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone não tem código. Defina um código do Z-Browser para salvar senhas; as chaves-senha precisam de um código no iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом iPhone нет код-пароля. Задайте код Z-Browser, чтобы сохранять пароли; для ключей входа нужен код-пароль iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 未设置密码。请设置 Z-Browser 密码以存储密码；通行密钥需要 iPhone 密码。"
+          }
+        }
+      }
+    },
+    "This iPhone has no passcode: saved passwords are locked by the Z-Browser code alone, and passkeys are off. Set a passcode for both.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses iPhone hat keinen Code: Gesicherte Passwörter sind nur durch den Z-Browser-Code geschützt, und Passkeys sind aus. Lege einen iPhone-Code fest, um beides zu schützen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no tiene código: las contraseñas guardadas solo están protegidas por el código de Z-Browser y las llaves de acceso están desactivadas. Configura un código en el iPhone para ambas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet iPhone n’a pas de code : les mots de passe enregistrés ne sont protégés que par le code Z-Browser, et les clés d’identification sont désactivées. Définissez un code sur l’iPhone pour les deux."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo iPhone non ha un codice: le password salvate sono protette solo dal codice Z-Browser e le passkey sono disattivate. Imposta un codice sull’iPhone per entrambe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone não tem código: as senhas salvas são protegidas apenas pelo código do Z-Browser, e as chaves-senha estão desativadas. Defina um código no iPhone para ambos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом iPhone нет код-пароля: сохранённые пароли защищены только кодом Z-Browser, а ключи входа выключены. Установите код-пароль iPhone, чтобы защитить и то и другое."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 未设置密码：已存储的密码仅受 Z-Browser 密码保护，通行密钥已关闭。请设置 iPhone 密码以同时使用两者。"
           }
         }
       }
@@ -42257,6 +44213,52 @@
         }
       }
     },
+    "Unfinished downloads pick up where they left off, even after Z-Browser quits. They keep going after you leave the app, with their progress on the Lock Screen; if iOS stops them, they resume when you come back. Removing a finished download from the list keeps the file.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unfertige Downloads machen dort weiter, wo sie aufgehört haben, auch nachdem Z-Browser beendet wurde. Sie laufen weiter, wenn du die App verlässt, mit ihrem Fortschritt auf dem Sperrbildschirm; stoppt iOS sie, geht es weiter, sobald du zurückkommst. Wenn du einen fertigen Download aus der Liste entfernst, bleibt die Datei erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las descargas sin terminar continúan donde se quedaron, incluso después de cerrar Z-Browser. Siguen avanzando cuando sales de la app, con su progreso en la pantalla de bloqueo; si iOS las detiene, se reanudan cuando vuelves. Quitar una descarga terminada de la lista conserva el archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les téléchargements inachevés reprennent là où ils s’étaient arrêtés, même après la fermeture de Z-Browser. Ils continuent quand vous quittez l’app, avec leur progression sur l’écran verrouillé ; si iOS les arrête, ils reprennent à votre retour. Retirer un téléchargement terminé de la liste conserve le fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I download non finiti riprendono da dove si erano fermati, anche dopo la chiusura di Z-Browser. Continuano quando esci dall’app, con l’avanzamento sulla schermata di blocco; se iOS li ferma, riprendono quando torni. Rimuovere un download finito dall’elenco non elimina il file."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads incompletos continuam de onde pararam, mesmo depois de fechar o Z-Browser. Eles continuam quando você sai do app, com o progresso na Tela Bloqueada; se o iOS os interromper, eles retomam quando você voltar. Remover um download concluído da lista mantém o arquivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Незавершённые загрузки продолжаются с того места, где остановились, даже после закрытия Z-Browser. Они продолжаются, когда вы выходите из приложения, а их ход виден на экране блокировки; если iOS их остановит, они возобновятся, когда вы вернётесь. Если убрать завершённую загрузку из списка, файл останется."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成的下载会从中断处继续，即使 Z-Browser 已退出。离开 App 后它们仍会继续，进度显示在锁定屏幕上；如果 iOS 停止了它们，回到 App 后会继续。从列表中移除已完成的下载会保留文件。"
+          }
+        }
+      }
+    },
     "Unlock": {
       "localizations": {
         "de": {
@@ -42345,6 +44347,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "解锁无痕标签页"
+          }
+        }
+      }
+    },
+    "Unlock your saved passwords": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gespeicherte Passwörter entsperren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear tus contraseñas guardadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déverrouiller vos mots de passe enregistrés"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sblocca le password salvate"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear suas senhas salvas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать сохранённые пароли"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁已存储的密码"
           }
         }
       }
@@ -43515,6 +45563,52 @@
         }
       }
     },
+    "Usernames in Hybrid mode, and to see them": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzernamen im Modus „Hybrid“ und um sie anzusehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombres de usuario en el modo Híbrido, y para verlos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noms d’utilisateur en mode Hybride, et pour les afficher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomi utente in modalità Ibrida, e per vederli"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nomes de usuário no modo Híbrido, e para vê-los"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имена пользователей в гибридном режиме и для их просмотра"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "混合模式下的用户名，以及查看用户名时"
+          }
+        }
+      }
+    },
     "Userscript": {
       "localizations": {
         "de": {
@@ -43787,6 +45881,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "视频文件"
+          }
+        }
+      }
+    },
+    "Video here also comes from %@. Let it skip the VPN too?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Video kommt hier auch von %@. Soll das auch das VPN umgehen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo de aquí también viene de %@. ¿Omitir también la VPN para ello?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vidéo vient aussi de %@. Ne pas utiliser le VPN pour ce site non plus ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il video qui arriva anche da %@. Saltare la VPN anche per questo?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo aqui também vem de %@. Ignorar a VPN para ele também?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видео здесь также загружается с %@. Не использовать VPN и для него?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处的视频还来自 %@。也让它绕过 VPN 吗？"
           }
         }
       }
@@ -44109,6 +46249,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "网站"
+          }
+        }
+      }
+    },
+    "Website, like example.com": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website, z. B. example.com"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitio web, como example.com"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site web, comme example.com"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sito web, ad esempio example.com"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site, como example.com"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайт, например example.com"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站，例如 example.com"
           }
         }
       }
@@ -45151,6 +47337,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "每次打开时都需要 Z-Browser 密码"
+          }
+        }
+      }
+    },
+    "Z-Browser code on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser-Code an"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de Z-Browser activado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code Z-Browser activé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codice Z-Browser attivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código do Z-Browser ativado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код Z-Browser включён"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Z-Browser 密码已开启"
           }
         }
       }

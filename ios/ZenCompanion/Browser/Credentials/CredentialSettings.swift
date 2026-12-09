@@ -107,41 +107,97 @@ final class CredentialSettings {
 /// Face ID, if that's on), otherwise Face ID, Touch ID or the iPhone's
 /// passcode, asked by iOS itself.
 enum DeviceOwner {
-    /// Whether the iPhone has a passcode: without one nothing can be locked,
-    /// so passkeys and saved passwords stay off.
+    /// Whether the iPhone has a passcode: without one iOS locks nothing, so
+    /// passkeys stay off and saved passwords need the Z-Browser code.
     static var hasPasscode: Bool {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+    }
+
+    /// Whether there's a way to ask the owner, so saved passwords can be
+    /// kept: the iPhone's passcode, or else a Z-Browser code.
+    @MainActor
+    static var canLock: Bool {
+        hasPasscode || ZBrowserCode.shared.isSet
     }
 
     /// Asks with [reason]; false when refused or cancelled.
     @MainActor
     static func confirm(_ reason: String) async -> Bool {
         if ZBrowserCode.shared.isSet {
-            return await ZBrowserCode.shared.confirm(reason)
+            let answer = await ZBrowserCode.shared.confirmWithContext(reason)
+            if answer.confirmed, let context = answer.faceID { recent = (context, Date()) }
+            if answer.confirmed { codeGiven = Date() }
+            return answer.confirmed
         }
         let context = LAContext()
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return false }
         do {
-            return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let confirmed = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            if confirmed { recent = (context, Date()) }
+            return confirmed
         } catch {
             return false
         }
+    }
+
+    /// The last unlock by Face ID, Touch ID or the passcode, and when.
+    @MainActor private static var recent: (context: LAContext, at: Date)?
+
+    /// When the Z-Browser code was last given.
+    @MainActor private static var codeGiven: Date?
+
+    /// An unlock the Keychain takes for saved passwords, which it only hands
+    /// over to the owner: the one just given (for a minute, so reading
+    /// several asks once), or else a new one. A new one is asked for only
+    /// when the last answer was the Z-Browser code alone, which iOS can't
+    /// check; nil when refused.
+    @MainActor
+    static func keychainContext() async -> LAContext? {
+        if !hasPasscode {
+            // Passwords kept with the Z-Browser code alone: iOS doesn't lock
+            // them, so the code is the lock.
+            guard ZBrowserCode.shared.isSet else { return nil }
+            if let codeGiven, Date().timeIntervalSince(codeGiven) < 60 { return LAContext() }
+            guard await confirm(String(localized: "Unlock your saved passwords")) else { return nil }
+            return LAContext()
+        }
+        if let recent, Date().timeIntervalSince(recent.at) < 60 { return recent.context }
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil),
+              (try? await context.evaluatePolicy(
+                  .deviceOwnerAuthentication,
+                  localizedReason: String(localized: "Unlock your saved passwords")
+              )) == true else { return nil }
+        recent = (context, Date())
+        return context
     }
 }
 
 /// Small Keychain helpers for the generic-password items of this feature.
 enum CredentialKeychain {
+    /// Adds the item, or updates it in place: never removed first, so a
+    /// failed write leaves the old value rather than nothing.
     static func set(_ data: Data, service: String, account: String, accessible: CFString) -> Bool {
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(base as CFDictionary)
         var entry = base
         entry[kSecValueData as String] = data
         entry[kSecAttrAccessible as String] = accessible
-        return SecItemAdd(entry as CFDictionary, nil) == errSecSuccess
+        switch SecItemAdd(entry as CFDictionary, nil) {
+        case errSecSuccess:
+            return true
+        case errSecDuplicateItem:
+            let changes: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: accessible,
+            ]
+            return SecItemUpdate(base as CFDictionary, changes as CFDictionary) == errSecSuccess
+        default:
+            return false
+        }
     }
 
     static func get(service: String, account: String) -> Data? {

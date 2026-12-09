@@ -75,6 +75,118 @@ final class BrowserVPN {
     /// Whether pages loading now get WebRTC turned off.
     var blocksWebRTCNow: Bool { isEnabled && blocksWebRTC }
 
+    /// Video streams are fetched by the page while the VPN is on: pages are
+    /// told native HLS is missing, so players use Media Source through the
+    /// VPN's proxy, not iOS's own player, which may go around it. Off unless
+    /// the reader turns it on in Settings (iOS's player keeps AirPlay).
+    /// Pages pick it up from their next load (`FingerprintShield`).
+    var playsVideoThroughPage = UserDefaults.standard.object(forKey: BrowserVPN.videoKey) as? Bool ?? false {
+        didSet { UserDefaults.standard.set(playsVideoThroughPage, forKey: Self.videoKey) }
+    }
+
+    /// Whether pages loading now fetch video streams themselves.
+    var playsVideoThroughPageNow: Bool { isEnabled && playsVideoThroughPage }
+
+    // MARK: Sites that skip the VPN
+
+    /// Sites that go out directly, not through the VPN, for the ones that
+    /// refuse VPN addresses. Each keeps the other sites its video player
+    /// was seen loading from (`VPNSkipHosts`), which skip it too, or the
+    /// video still wouldn't play. Kept by registrable domain.
+    private(set) var skippedSites: [String: [String]] =
+        UserDefaults.standard.dictionary(forKey: BrowserVPN.skippedKey) as? [String: [String]] ?? [:] {
+        didSet {
+            UserDefaults.standard.set(skippedSites, forKey: Self.skippedKey)
+            // Open pages move on the notification this posts.
+            if isEnabled { applyProxy(port: port) }
+        }
+    }
+
+    /// The most other sites one skipped site takes along.
+    nonisolated static let companionLimit = 30
+
+    /// The key a host is kept under: its registrable domain.
+    nonisolated static func siteKey(of host: String) -> String {
+        let host = blockingSiteKey(host)
+        return WebAuthn.registrableDomain(of: host) ?? host
+    }
+
+    /// Whether pages of [host]'s site skip the VPN (set, whether it's on or not).
+    func skips(host: String?) -> Bool {
+        guard let host, !host.isEmpty, !skippedSites.isEmpty else { return false }
+        return skippedSites[Self.siteKey(of: host)] != nil
+    }
+
+    /// Whether a page of [host] loading now goes around the VPN.
+    func skipsNow(host: String?) -> Bool { isEnabled && skips(host: host) }
+
+    func setSkips(_ skip: Bool, host: String) {
+        let site = Self.siteKey(of: host)
+        guard !site.isEmpty, skip != (skippedSites[site] != nil) else { return }
+        skippedSites[site] = skip ? [] : nil
+    }
+
+    /// Stops skipping [site] and the sites it took along.
+    func removeSkippedSite(_ site: String) {
+        skippedSites[site] = nil
+    }
+
+    /// The sites among [hosts] a skipped site's player loads from that
+    /// aren't taken along yet, nor turned down this session: the ones to
+    /// ask about. A page reports them, so nothing is added without asking.
+    func newCompanions(_ hosts: [String], toSiteOf host: String) -> [String] {
+        let site = Self.siteKey(of: host)
+        guard let list = skippedSites[site] else { return [] }
+        var found: [String] = []
+        for other in hosts {
+            let key = blockingSiteKey(other)
+            // A whole shared host (github.io) never; only one owner's part.
+            guard let owner = WebAuthn.registrableDomain(of: key), owner != site,
+                  !list.contains(owner), !found.contains(owner), skippedSites[owner] == nil,
+                  !declinedCompanions.contains(site + " " + owner) else { continue }
+            found.append(owner)
+        }
+        return Array(found.prefix(max(0, Self.companionLimit - list.count)))
+    }
+
+    /// Takes [owners] along with [host]'s skipped site, after the reader
+    /// said yes; whether any was new.
+    @discardableResult
+    func addCompanions(_ owners: [String], toSiteOf host: String) -> Bool {
+        let site = Self.siteKey(of: host)
+        guard var list = skippedSites[site] else { return false }
+        var changed = false
+        for owner in owners where !list.contains(owner) && owner != site && list.count < Self.companionLimit {
+            list.append(owner)
+            changed = true
+        }
+        if changed { skippedSites[site] = list.sorted() }
+        return changed
+    }
+
+    /// Sites the reader kept on the VPN when asked, by "site owner": not
+    /// asked about again until the app restarts.
+    private var declinedCompanions: Set<String> = []
+
+    func declineCompanions(_ owners: [String], toSiteOf host: String) {
+        let site = Self.siteKey(of: host)
+        for owner in owners { declinedCompanions.insert(site + " " + owner) }
+    }
+
+    /// Whether requests to [host] skip the VPN now: a skipped site, or one
+    /// a skipped site's player loads from.
+    func goesDirect(host: String?) -> Bool {
+        guard isEnabled, let host, !host.isEmpty, !skippedSites.isEmpty else { return false }
+        let key = Self.siteKey(of: host)
+        return skippedSites[key] != nil || skippedSites.values.contains { $0.contains(key) }
+    }
+
+    /// Every domain the proxy leaves alone, with its subdomains.
+    var excludedDomains: [String] {
+        let all = Set(skippedSites.keys).union(skippedSites.values.joined())
+        return all.sorted().flatMap { [$0, "*." + $0] }
+    }
+
     /// Pages' clocks run in the server's time zone while the VPN is on, so
     /// the time a page sees matches the address it sees. On unless the
     /// reader wants the phone's own time in pages.
@@ -108,6 +220,9 @@ final class BrowserVPN {
     private static let profileKey = "browserVPN.profile"
     private static let webRTCKey = "browserVPN.blocksWebRTC"
     private static let timeZoneKey = "browserVPN.followsServerTimeZone"
+    /// A new name when it became off by default, so it starts off for all.
+    private static let videoKey = "browserVPN.videoThroughPage.v2"
+    private static let skippedKey = "browserVPN.skippedSites"
     private let proxyUser = UUID().uuidString
     private let proxyPass = UUID().uuidString
     private var port: Int?
@@ -116,11 +231,28 @@ final class BrowserVPN {
     /// The session `iconSession()` hands out, for the port it was made for
     /// (nil: no tunnel, straight out). One is kept, not one per request.
     private var iconSessionCache: (port: Int?, session: URLSession)?
+    /// The same for `suggestionSession()`.
+    private var suggestionSessionCache: (port: Int?, session: URLSession)?
     /// The server in use, so a failover starts with the one after it.
     private var currentIndex = 0
 
+    /// The saved profiles couldn't be read (the iPhone not unlocked yet
+    /// since it started): nothing is saved over them until they can be.
+    private var profilesUnread = false
+
     private init() {
-        profiles = Self.loadProfiles()
+        let loaded = Self.loadProfiles()
+        profiles = loaded.profiles
+        profilesUnread = !loaded.readable
+        if profilesUnread {
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.protectedDataDidBecomeAvailableNotification,
+                object: nil,
+                queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { BrowserVPN.shared.readProfilesAgain() }
+            }
+        }
         activeProfileID = UserDefaults.standard.string(forKey: Self.profileKey).flatMap(UUID.init(uuidString:))
         if activeProfile?.id != activeProfileID { activeProfileID = activeProfile?.id }
     }
@@ -443,12 +575,49 @@ final class BrowserVPN {
         return session
     }
 
+    /// A session for search suggestions, which carry what's typed in the
+    /// address bar: through the tunnel while the VPN is on, nil while it is
+    /// on but not connected (no suggestions then, rather than the typing
+    /// going out without the VPN). No cookies, no cache, a short wait.
+    func suggestionSession() -> URLSession? {
+        if isEnabled, port == nil { return nil }
+        let wanted = isEnabled ? port : nil
+        if let cached = suggestionSessionCache, cached.port == wanted { return cached.session }
+        suggestionSessionCache?.session.finishTasksAndInvalidate()
+        suggestionSessionCache = nil
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 4
+        configuration.timeoutIntervalForResource = 4
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        if isEnabled, let port {
+            configuration.connectionProxyDictionary = [
+                kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
+                kCFStreamPropertySOCKSProxyPort as String: port,
+                kCFStreamPropertySOCKSVersion as String: kCFStreamSocketSOCKSVersion5 as String,
+                kCFStreamPropertySOCKSUser as String: proxyUser,
+                kCFStreamPropertySOCKSPassword as String: proxyPass,
+            ]
+        }
+        let session = URLSession(configuration: configuration)
+        suggestionSessionCache = (wanted, session)
+        return session
+    }
+
     /// Settings for requests made for userscripts (downloads and
     /// `GM_xmlhttpRequest`): through the tunnel while the VPN is on, nil
     /// while it is on but not connected. No cookies and no cache, so
     /// nothing is shared with pages, site icons or other scripts.
-    func userScriptConfiguration() -> URLSessionConfiguration? {
-        if isEnabled, port == nil { return nil }
+    ///
+    /// Requests for [addresses] (a download's own address) go out directly
+    /// when one belongs to a site that skips the VPN, or to a site its
+    /// player loads from: those servers refuse the VPN.
+    func userScriptConfiguration(for addresses: [URL?] = []) -> URLSessionConfiguration? {
+        let direct = addresses.contains { goesDirect(host: $0?.host) }
+        if isEnabled, port == nil, !direct { return nil }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
@@ -456,7 +625,7 @@ final class BrowserVPN {
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 30
-        if isEnabled, let port {
+        if isEnabled, let port, !direct {
             configuration.connectionProxyDictionary = [
                 kCFStreamPropertySOCKSProxyHost as String: "127.0.0.1",
                 kCFStreamPropertySOCKSProxyPort as String: port,
@@ -472,13 +641,23 @@ final class BrowserVPN {
         [WKWebsiteDataStore.default()] + PrivateBrowsing.liveStores
     }
 
+    /// Posted when the way out changes: the VPN coming on (and, while it
+    /// connects, nothing leaving), connected, moved to another server, or
+    /// off. Downloads and open pages move to the new route.
+    static let routeDidChange = Notification.Name("BrowserVPN.routeDidChange")
+
+    /// Connected, or off: not in between, while nothing may leave.
+    var isRouteSettled: Bool { !isEnabled || port != nil }
+
     private func applyProxy(port: Int?) {
         let configuration = proxyConfiguration(port: port)
         for store in stores { store.proxyConfigurations = [configuration] }
+        NotificationCenter.default.post(name: Self.routeDidChange, object: self)
     }
 
     private func removeProxy() {
         for store in stores { store.proxyConfigurations = [] }
+        NotificationCenter.default.post(name: Self.routeDidChange, object: self)
     }
 
     /// The tunnel's proxy; port 9 (discard, nothing listens) while there's no tunnel.
@@ -486,6 +665,8 @@ final class BrowserVPN {
         let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(port ?? 9)) ?? 9)
         var configuration = ProxyConfiguration(socksv5Proxy: endpoint)
         configuration.applyCredential(username: proxyUser, password: proxyPass)
+        // Sites that skip the VPN go out directly, even while it connects.
+        configuration.excludedDomains = excludedDomains
         return configuration
     }
 
@@ -499,31 +680,67 @@ final class BrowserVPN {
         ]
     }
 
-    private static func readKeychain(_ account: String) -> Data? {
+    private enum Read {
+        case found(Data)
+        case missing
+        /// Locked, or another Keychain error: there may be something.
+        case failed
+    }
+
+    private static func readKeychain(_ account: String) -> Read {
         var query = keychain(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
-        return item as? Data
+        switch SecItemCopyMatching(query as CFDictionary, &item) {
+        case errSecSuccess: return (item as? Data).map(Read.found) ?? .failed
+        case errSecItemNotFound: return .missing
+        default: return .failed
+        }
     }
 
-    private static func loadProfiles() -> [Profile] {
-        if let data = readKeychain("profiles") {
-            return (try? JSONDecoder().decode([Profile].self, from: data)) ?? []
+    private static func loadProfiles() -> (profiles: [Profile], readable: Bool) {
+        switch readKeychain("profiles") {
+        case .found(let data):
+            return ((try? JSONDecoder().decode([Profile].self, from: data)) ?? [], true)
+        case .failed:
+            return ([], false)
+        case .missing:
+            break
         }
         // A plain server list, from before profiles: one profile holding it.
-        guard let data = readKeychain("servers"),
-              let servers = try? JSONDecoder().decode([Server].self, from: data),
-              !servers.isEmpty else { return [] }
-        let profiles = [Profile(name: "My servers", servers: servers)]
-        if writeKeychain("profiles", profiles) {
-            SecItemDelete(keychain("servers") as CFDictionary)
+        switch readKeychain("servers") {
+        case .failed:
+            return ([], false)
+        case .missing:
+            return ([], true)
+        case .found(let data):
+            guard let servers = try? JSONDecoder().decode([Server].self, from: data), !servers.isEmpty else { return ([], true) }
+            let profiles = [Profile(name: "My servers", servers: servers)]
+            if writeKeychain("profiles", profiles) {
+                // If this fails the old list stays behind, unused: "profiles"
+                // is read first from now on.
+                SecItemDelete(keychain("servers") as CFDictionary)
+            }
+            return (profiles, true)
         }
-        return profiles
+    }
+
+    /// Now that the iPhone is unlocked: the profiles, and the tunnel if it
+    /// was left on.
+    private func readProfilesAgain() {
+        guard profilesUnread else { return }
+        let loaded = Self.loadProfiles()
+        guard loaded.readable else { return }
+        profilesUnread = false
+        profiles = loaded.profiles
+        if activeProfile?.id != activeProfileID { activeProfileID = activeProfile?.id }
+        if isEnabled { enabledChanged() }
     }
 
     private func saveProfiles() {
+        // Never over profiles that couldn't be read: that would erase them.
+        guard !profilesUnread else { return }
         Self.writeKeychain("profiles", profiles)
     }
 

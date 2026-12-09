@@ -339,20 +339,37 @@ final class PageAutofill {
             return hybridSuggestion(field: login, host: host)
         }
         if login != nil, settings.loginMode == .full {
-            let logins = LoginStore.shared.logins(forHost: host)
-            guard !logins.isEmpty else { return nil }
-            let title = logins.count == 1
-                ? logins[0].displayName
-                : String(localized: "\(logins.count) saved passwords")
-            return FillSuggestion(
-                title: title,
-                systemImage: "key.fill",
-                options: logins.map { saved in
-                    FillSuggestion.Option(title: saved.displayName) { [weak self] in
-                        Task { await self?.fill(saved, host: host) }
-                    }
+            // On a password field only logins with a password: a username
+            // alone has nothing to put there.
+            let onPassword = login == "password"
+            let allLogins = LoginStore.shared.logins(forHost: host)
+            let logins = allLogins.filter { !onPassword || LoginStore.shared.hasPassword($0) }
+            // Usernames kept without a password (from Hybrid mode) too, on a
+            // username field: filled alone, then the password typed is
+            // offered for saving.
+            let names = onPassword ? [] : UsernameStore.shared.usernames(forHost: host)
+                .filter { name in !allLogins.contains { $0.username == name.username } }
+            let count = logins.count + names.count
+            guard count > 0 else { return nil }
+            let title: String
+            if count == 1 {
+                title = logins.first?.displayName ?? names[0].username
+            } else if names.isEmpty {
+                title = String(localized: "\(logins.count) saved passwords")
+            } else {
+                title = String(localized: "\(count) saved accounts")
+            }
+            let passwords = logins.map { saved in
+                FillSuggestion.Option(title: saved.displayName) { [weak self] in
+                    Task { await self?.fill(saved, host: host) }
                 }
-            )
+            }
+            let usernames = names.map { saved in
+                FillSuggestion.Option(title: saved.username) { [weak self] in
+                    Task { await self?.fillUsername(saved, host: host) }
+                }
+            }
+            return FillSuggestion(title: title, systemImage: "key.fill", options: passwords + usernames)
         }
         if contact != nil {
             let info = ContactInfoStore.shared.info
@@ -404,9 +421,19 @@ final class PageAutofill {
         guard let page = securePage,
               WebAuthn.offers(savedHost: page.host, onHost: host),
               WebAuthn.offers(savedHost: login.host, onHost: page.host) else { return }
+        guard LoginStore.shared.hasPassword(login) else {
+            // A username saved without a password yet: filled alone, and the
+            // password typed is offered for saving.
+            if CredentialSettings.shared.usernameAuth {
+                guard await DeviceOwner.confirm(String(localized: "Fill your username for \(login.site)")),
+                      securePage?.origin == page.origin else { return }
+            }
+            await run(["login": ["username": login.username]], origin: page.origin)
+            return
+        }
         guard await DeviceOwner.confirm(String(localized: "Fill your password for \(login.site)")),
               securePage?.origin == page.origin,
-              let password = LoginStore.shared.password(for: login) else { return }
+              let password = await LoginStore.shared.password(for: login) else { return }
         await run(["login": ["username": login.username, "password": password]], origin: page.origin)
     }
 
@@ -419,7 +446,7 @@ final class PageAutofill {
                   securePage?.origin == page.origin else { return }
         }
         await run(["login": ["username": saved.username]], origin: page.origin)
-        if CredentialSettings.shared.copySiteName {
+        if CredentialSettings.shared.loginMode == .hybrid, CredentialSettings.shared.copySiteName {
             copySearchTerm(UsernameStore.searchTerm(forHost: page.host))
         }
     }
@@ -459,14 +486,14 @@ final class PageAutofill {
         guard mode != .off,
               let model, !model.isPrivate,
               scheme.lowercased() == "https", !password.isEmpty,
-              DeviceOwner.hasPasscode else { return }
+              DeviceOwner.canLock else { return }
         let host = host.lowercased()
         if mode == .hybrid {
             usernameSent(username, password: password, host: host)
             return
         }
         let store = LoginStore.shared
-        let known = store.knownPasswords(host: host)
+        let known = store.knownPasswords(host: host, sent: password)
         let offer = LoginStore.offer(username: username, password: password, known: known)
         let site = BrowsingData.site(of: host) ?? host
         switch offer {
@@ -480,8 +507,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Save")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         case .save:
             model.showNotice(
@@ -489,8 +519,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Save")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password saved"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         case .update:
             let name = username.isEmpty ? site : username
@@ -499,8 +532,11 @@ final class PageAutofill {
                 symbol: "key.fill",
                 actionTitle: String(localized: "Update")
             ) { [weak model] in
-                store.save(host: host, username: username, password: password)
-                model?.showNotice(String(localized: "Password updated"), symbol: "checkmark")
+                if store.save(host: host, username: username, password: password) {
+                    model?.showNotice(String(localized: "Password updated"), symbol: "checkmark")
+                } else {
+                    model?.showNotice(String(localized: "The password couldn\u{2019}t be saved. Try again."), symbol: "exclamationmark.triangle")
+                }
             }
         }
     }

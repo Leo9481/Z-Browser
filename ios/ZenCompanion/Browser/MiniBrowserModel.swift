@@ -585,6 +585,8 @@ final class MiniBrowserModel {
     @ObservationIgnored private var appliedScriptlets: String?
     /// What the fingerprint shield on the web view does for the VPN.
     @ObservationIgnored private var appliedShield: FingerprintShield.Settings?
+    /// Whether the page's scripts were set up for a site that skips the VPN.
+    @ObservationIgnored private var appliedVPNSkip: Bool?
     /// The userscripts on the web view: which ones, and the store's
     /// revision they were made from (their saved values go in with them).
     @ObservationIgnored private var appliedUserScripts: UserScriptKey?
@@ -783,7 +785,12 @@ final class MiniBrowserModel {
         let controller = webView.configuration.userContentController
         controller.removeAllScriptMessageHandlers()
         // The handlers in Z-Browser's own worlds too, so none keeps the page.
-        controller.removeAllScriptMessageHandlers(from: PageSound.world)
+        for world in [
+            PageSound.world, PageTranslationScript.world, BlockedResourceReport.world,
+            AutofillBridge.world, WKContentWorld.defaultClient,
+        ] {
+            controller.removeAllScriptMessageHandlers(from: world)
+        }
         for id in userScriptBridges.ids {
             controller.removeAllScriptMessageHandlers(from: UserScriptInjection.world(for: id))
         }
@@ -796,6 +803,7 @@ final class MiniBrowserModel {
         appliedDarkMode = nil
         appliedScriptlets = nil
         appliedShield = nil
+        appliedVPNSkip = nil
         appliedUserScripts = nil
         zoomedWebView = nil
         appliedPageZoom = nil
@@ -1435,10 +1443,77 @@ final class MiniBrowserModel {
         reloadForBlocking()
     }
 
-    private func reloadForBlocking() {
+    /// The browser VPN connected or went off, or its video switch changed in
+    /// the menu. A page whose privacy script no longer matches (the WebRTC
+    /// block, the time zone, the video streams) reloads with the
+    /// new one, so it doesn't carry on with the old route's. Pages asleep
+    /// pick it up when they wake.
+    func vpnRouteChanged() {
+        guard webView != nil, let appliedShield,
+              appliedShield != FingerprintShield.Settings.current(host: currentURL?.host)
+                || appliedVPNSkip != BrowserVPN.shared.skipsNow(host: currentURL?.host) else { return }
+        reloadForBlocking(newRoute: true)
+    }
+
+    /// "Skip the VPN on this site" changed in the menu: the page reloads
+    /// on its new route (the others of the site with the notification).
+    func vpnSkipChanged() {
+        guard webView != nil else { return }
+        reloadForBlocking(newRoute: true)
+    }
+
+    /// Sites a skipped site's player loads from, gathered on this site for
+    /// one question. Kept by site, not address: a page's address may change
+    /// while its player starts (animeunity's does), which dropped the
+    /// question before it was asked.
+    @ObservationIgnored private var vpnCompanions = (site: String?.none, owners: [String]())
+    @ObservationIgnored private var vpnCompanionTask: Task<Void, Never>?
+
+    /// The player of a site that skips the VPN loads from sites that don't
+    /// yet: once they're all in, the reader is asked whether they skip it
+    /// too, and the page reloads on a yes so the video comes through them.
+    func vpnCompanionsFound(_ owners: [String]) {
+        guard let site = currentURL?.host.map(BrowserVPN.siteKey) else { return }
+        if vpnCompanions.site != site { vpnCompanions = (site, []) }
+        for owner in owners where !vpnCompanions.owners.contains(owner) { vpnCompanions.owners.append(owner) }
+        // One question for what comes in over a moment and a half: the wait
+        // isn't started again by each new report, so a player that keeps
+        // finding servers can't put the question off for ever.
+        guard vpnCompanionTask == nil else { return }
+        vpnCompanionTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self else { return }
+            self.vpnCompanionTask = nil
+            guard self.currentURL?.host.map(BrowserVPN.siteKey) == site else { return }
+            let host = site
+            let owners = self.vpnCompanions.owners
+            self.vpnCompanions.owners = []
+            guard !owners.isEmpty else { return }
+            // The first two by name: usually all there are.
+            let names = owners.prefix(2).joined(separator: ", ") + (owners.count > 2 ? "\u{2026}" : "")
+            self.showNotice(
+                String(localized: "Video here also comes from \(names). Let it skip the VPN too?"),
+                symbol: "arrow.triangle.branch",
+                actionTitle: String(localized: "Skip VPN"),
+                action: { [weak self] in
+                    guard BrowserVPN.shared.addCompanions(owners, toSiteOf: host) else { return }
+                    self?.reloadForBlocking(newRoute: true)
+                },
+                secondTitle: String(localized: "Not now"),
+                secondAction: { BrowserVPN.shared.declineCompanions(owners, toSiteOf: host) }
+            )
+        }
+    }
+
+    /// Reloads with the page's current scripts. On a new route (through the
+    /// VPN or around it), everything is fetched again rather than taken
+    /// from the cache: what came the old way can be tied to its address
+    /// (a video player's token), and fails on the new one until the app
+    /// restarts.
+    private func reloadForBlocking(newRoute: Bool = false) {
         userScriptPageURL = currentURL
         applyBlocking(host: currentURL?.host)
-        webView?.reload()
+        if newRoute { webView?.reloadFromOrigin() } else { webView?.reload() }
     }
 
     private func applyBlocking(host: String?) {
@@ -1456,8 +1531,10 @@ final class MiniBrowserModel {
         let userScripts = (userScriptPageURL ?? currentURL)
             .map { userScriptStore.scripts(forPageAt: $0, isPrivate: isPrivate) } ?? []
         let userScriptKey = UserScriptKey(ids: userScripts.map(\.id), revision: userScriptStore.revision)
-        let shield = FingerprintShield.Settings.current
+        let shield = FingerprintShield.Settings.current(host: host)
+        let vpnSkip = BrowserVPN.shared.skipsNow(host: host)
         guard configuration != appliedBlocking
+            || vpnSkip != appliedVPNSkip
             || usesDesktopViewport != appliedDesktopViewport
             || darkMode != appliedDarkMode
             || scriptlets != appliedScriptlets
@@ -1468,6 +1545,7 @@ final class MiniBrowserModel {
         appliedDarkMode = darkMode
         appliedScriptlets = scriptlets
         appliedShield = shield
+        appliedVPNSkip = vpnSkip
         appliedUserScripts = userScriptKey
         blocker.apply(configuration, to: controller)
         // `apply` clears every user script, this one included.
@@ -1479,6 +1557,7 @@ final class MiniBrowserModel {
         BackFlash.addScript(to: controller)
         BackgroundPlayback.addScript(to: controller)
         PageMedia.addScript(to: controller)
+        if vpnSkip { VPNSkipHosts.addScript(to: controller) }
         Self.addCredentialScripts(to: controller)
         controller.addUserScript(WKUserScript(
             source: BlockedResourceReport.script,
@@ -2001,7 +2080,8 @@ protocol SearchSuggestionFetching: Sendable {
     func fetch(_ url: URL) async throws -> Data
 }
 
-/// Ephemeral session: suggest requests do not send or store browser cookies.
+/// Ephemeral session: suggest requests do not send or store browser cookies,
+/// and go through the browser VPN while it's on (`suggestionSession`).
 struct LiveSearchSuggestionClient: SearchSuggestionFetching {
     /// A suggest answer is a short list; anything far bigger is not one.
     static let maxBodySize = 64 * 1024
@@ -2010,7 +2090,10 @@ struct LiveSearchSuggestionClient: SearchSuggestionFetching {
         var request = URLRequest(url: url)
         request.timeoutInterval = 4
         request.setValue("application/json, text/javascript, */*", forHTTPHeaderField: "Accept")
-        let (bytes, response) = try await SearchSuggestionSession.shared.bytes(for: request)
+        guard let session = await BrowserVPN.shared.suggestionSession() else {
+            throw URLError(.notConnectedToInternet)
+        }
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
@@ -2030,14 +2113,3 @@ struct LiveSearchSuggestionClient: SearchSuggestionFetching {
     }
 }
 
-private enum SearchSuggestionSession {
-    static let shared: URLSession = {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 4
-        config.timeoutIntervalForResource = 4
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.httpShouldSetCookies = false
-        config.httpCookieAcceptPolicy = .never
-        return URLSession(configuration: config)
-    }()
-}

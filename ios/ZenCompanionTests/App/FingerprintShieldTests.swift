@@ -137,19 +137,101 @@ final class FingerprintShieldTests: XCTestCase {
     func testWebRTCGathersNoAddressesWhenBlocked() {
         let context = context(blocksWebRTC: true)
         context.evaluateScript("new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.example:3478' }], bundlePolicy: 'max-bundle' })")
-        XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 0)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
         XCTAssertEqual(context.evaluateScript("lastConfig.iceTransportPolicy").toString(), "relay")
         XCTAssertEqual(context.evaluateScript("lastConfig.bundlePolicy").toString(), "max-bundle")
         XCTAssertTrue(context.evaluateScript("new RTCPeerConnection() instanceof RTCPeerConnection").toBool())
 
         context.evaluateScript("new RTCPeerConnection().setConfiguration({ iceServers: [{ urls: 'turn:t.example' }] })")
-        XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 0)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
+    }
+
+    /// A page that changes built-ins after the shield went on can't reach
+    /// the real RTCPeerConnection nor slip servers into its settings.
+    func testWebRTCBlockHoldsAgainstChangedBuiltIns() {
+        let context = context(blocksWebRTC: true)
+        XCTAssertTrue(context.evaluateScript("""
+            var seen = null, get = WeakMap.prototype.get;
+            WeakMap.prototype.get = function (key) { seen = this; return get.call(this, key); };
+            String(RTCPeerConnection);
+            WeakMap.prototype.get = get;
+            seen === null
+            """).toBool(), "the shield's own map stays out of reach")
+
+        context.evaluateScript("""
+            Object.defineProperty(Object.prototype, 'iceTransportPolicy', {
+              set: function () {}, get: function () { return 'all'; }, configurable: true
+            });
+            Object.defineProperty(Object.prototype, 'iceServers', {
+              set: function () {}, get: function () { return [{ urls: 'stun:x.example' }]; }, configurable: true
+            });
+            new RTCPeerConnection({});
+            delete Object.prototype.iceTransportPolicy;
+            delete Object.prototype.iceServers;
+            """)
+        XCTAssertEqual(context.evaluateScript("Object.getOwnPropertyDescriptor(lastConfig, 'iceTransportPolicy').value").toString(), "relay")
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
+
+        context.evaluateScript("""
+            Object.defineProperty(Array.prototype, '0', {
+              set: function () {}, get: function () { return { iceServers: [{ urls: 'stun:y.example' }] }; }, configurable: true
+            });
+            new RTCPeerConnection({ iceServers: [{ urls: 'stun:z.example' }] });
+            delete Array.prototype[0];
+            """)
+        XCTAssertTrue(context.evaluateScript("lastConfig.iceServers === undefined").toBool())
     }
 
     func testWebRTCUntouchedWhenNotBlocked() {
         let context = context(blocksWebRTC: false)
         context.evaluateScript("new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.example:3478' }] })")
         XCTAssertEqual(context.evaluateScript("lastConfig.iceServers.length").toInt32(), 1)
+    }
+
+    // MARK: - Streams
+
+    private static let mediaStubs = """
+    function HTMLMediaElement() { this.disableRemotePlayback = false; this.given = null; }
+    HTMLMediaElement.prototype.canPlayType = function canPlayType(type) { return 'maybe'; };
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', {
+      get: function src() { return this.given; }, set: function src(v) { this.given = v; }, configurable: true
+    });
+    function ManagedMediaSource() {}
+    var URL = { createObjectURL: function createObjectURL(o) { return 'blob:x/' + Math.random(); } };
+    """
+
+    private func mediaContext(streamsInPage: Bool) -> JSContext {
+        let context = JSContext()!
+        context.exceptionHandler = { _, exception in
+            XCTFail("JavaScript error: \(exception?.toString() ?? "?")")
+        }
+        context.setObject("a.example", forKeyedSubscript: "HOST" as NSString)
+        context.evaluateScript(Self.stubs)
+        context.evaluateScript(Self.mediaStubs)
+        let settings = FingerprintShield.Settings(streamsInPage: streamsInPage)
+        context.evaluateScript(FingerprintShield.source(key: 1, settings: settings))
+        return context
+    }
+
+    func testStreamsGoThroughThePageWithTheVPN() {
+        let context = mediaContext(streamsInPage: true)
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('application/vnd.apple.mpegURL')").toString(), "")
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('audio/x-mpegurl')").toString(), "")
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('video/mp4')").toString(), "maybe")
+        XCTAssertTrue(context.evaluateScript("MediaSource === ManagedMediaSource").toBool())
+        XCTAssertTrue(context.evaluateScript("""
+            var v = new HTMLMediaElement(); v.src = URL.createObjectURL(new ManagedMediaSource());
+            v.disableRemotePlayback && v.src.indexOf('blob:') === 0
+            """).toBool(), "a managed source only opens on an element that can't AirPlay")
+        XCTAssertFalse(context.evaluateScript("""
+            var p = new HTMLMediaElement(); p.src = 'https://a.example/v.mp4'; p.disableRemotePlayback
+            """).toBool())
+    }
+
+    func testNativeStreamsWithoutTheVPN() {
+        let context = mediaContext(streamsInPage: false)
+        XCTAssertEqual(context.evaluateScript("new HTMLMediaElement().canPlayType('application/vnd.apple.mpegurl')").toString(), "maybe")
+        XCTAssertTrue(context.evaluateScript("typeof MediaSource === 'undefined'").toBool())
     }
 
     // MARK: - Clock

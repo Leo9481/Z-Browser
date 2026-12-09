@@ -22,14 +22,15 @@ struct DownloadsPanel: View {
     @State private var opened: [URL] = []
     @State private var resolved: [UUID: URL] = [:]
 
-    private var active: [DownloadItem] { manager.items.filter(\.isActive) }
-    private var ended: [DownloadItem] { manager.items.filter { !$0.isActive } }
     private var webKitTasks: [BrowserDownloadTask] { downloads.tasks.reversed() }
 
+    // The panel itself reads only the manager's summary, which changes with
+    // a download's state. The list reads the items, which change with every
+    // byte, so only the list redraws as files arrive.
     var body: some View {
         NavigationStack {
             Group {
-                if manager.items.isEmpty && webKitTasks.isEmpty {
+                if manager.summary.isEmpty && webKitTasks.isEmpty {
                     empty
                 } else {
                     list
@@ -51,7 +52,7 @@ struct DownloadsPanel: View {
         .quickLookPreview($preview)
         .sheet(isPresented: $addingLinks) { AddLinksSheet() }
         .onAppear(perform: openScopes)
-        .onChange(of: ended.count) { _, _ in openScopes() }
+        .onChange(of: manager.summary.endedCount) { _, _ in openScopes() }
         .onChange(of: downloads.scopedCount) { _, _ in openScopes() }
         .onDisappear(perform: closeScopes)
     }
@@ -72,18 +73,18 @@ struct DownloadsPanel: View {
                 Button { manager.pauseAll() } label: {
                     Label { Text("Pause all") } icon: { Image(systemName: "pause.circle") }
                 }
-                .disabled(!manager.items.contains { $0.state == .running || $0.state == .queued })
+                .disabled(!manager.summary.canPause)
                 Button { manager.resumeAll() } label: {
                     Label { Text("Resume all") } icon: { Image(systemName: "play.circle") }
                 }
-                .disabled(!manager.items.contains { $0.state == .paused })
+                .disabled(!manager.summary.canResume)
                 Button(role: .destructive) {
                     manager.clearFinished()
                     downloads.clearFinished()
                 } label: {
                     Label { Text("Clear finished") } icon: { Image(systemName: "checkmark.circle") }
                 }
-                .disabled(!manager.items.contains { $0.state == .saved } && !webKitTasks.contains { !$0.isActive })
+                .disabled(!manager.summary.hasSaved && !webKitTasks.contains { !$0.isActive })
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -92,6 +93,90 @@ struct DownloadsPanel: View {
     }
 
     private var list: some View {
+        DownloadsPanelList(webKitTasks: webKitTasks, resolved: resolved, preview: $preview, onOpenPage: onOpenPage)
+    }
+
+    // MARK: - Files
+
+    private func openScopes() {
+        for item in manager.items where item.state == .saved && resolved[item.id] == nil {
+            guard let access = manager.savedFile(item) else { continue }
+            resolved[item.id] = access.file
+            if let scope = access.scope { opened.append(scope) }
+        }
+        for url in downloads.tasks.compactMap(\.scopeURL) where !opened.contains(url) {
+            if url.startAccessingSecurityScopedResource() { opened.append(url) }
+        }
+    }
+
+    private var saveToText: String {
+        switch folder.choice {
+        case .appFolder: String(localized: "\(BrowserDownloadFolder.appFolderName)\u{2019}s folder")
+        case .picked: folder.pickedName ?? String(localized: "your folder")
+        case .ask: String(localized: "ask every time")
+        }
+    }
+
+    private var empty: some View {
+        ContentUnavailableView {
+            Label { Text("No downloads yet") } icon: { Image(systemName: "arrow.down.circle") }
+        } description: {
+            Text("Files you download show here. Tap + to add links, or open the menu on a page to find its videos and file links.")
+        } actions: {
+            Button { addingLinks = true } label: { Text("Add links") }
+                .buttonStyle(.bordered)
+        }
+    }
+
+    private func closeScopes() {
+        for url in opened { url.stopAccessingSecurityScopedResource() }
+        opened = []
+        resolved = [:]
+    }
+
+    /// Files, open at the folder that holds the file.
+    static func showInFiles(_ file: URL) {
+        let folder = file.deletingLastPathComponent().path
+        let path = folder.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? folder
+        if let url = URL(string: "shareddocuments://" + path) {
+            UIApplication.shared.open(url)
+        }
+    }
+
+    static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    static func symbol(for name: String) -> String {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "pdf": "doc.richtext"
+        case "jpg", "jpeg", "png", "gif", "heic", "webp": "photo"
+        case "mp4", "mov", "m4v", "webm", "ts", "mkv": "film"
+        case "mp3", "m4a", "wav", "aac", "flac": "music.note"
+        case "zip", "rar", "7z", "gz", "tar": "doc.zipper"
+        case "txt", "md", "rtf": "doc.text"
+        case "conf": "lock.shield"
+        default: "doc"
+        }
+    }
+}
+
+// MARK: - The list
+
+/// The panel's list: the one part that reads every download, so it alone
+/// redraws as bytes arrive.
+private struct DownloadsPanelList: View {
+    let webKitTasks: [BrowserDownloadTask]
+    let resolved: [UUID: URL]
+    @Binding var preview: URL?
+    var onOpenPage: ((URL) -> Void)?
+
+    @State private var manager = DownloadManager.shared
+
+    private var active: [DownloadItem] { manager.items.filter(\.isActive) }
+    private var ended: [DownloadItem] { manager.items.filter { !$0.isActive } }
+
+    var body: some View {
         List {
             if !active.isEmpty || webKitTasks.contains(where: \.isActive) {
                 Section {
@@ -128,73 +213,18 @@ struct DownloadsPanel: View {
                 } header: {
                     Text("Finished")
                 } footer: {
-                    Text("Unfinished downloads pick up where they left off, even after Z-Browser quits. Leaving the app pauses them after a short while; they resume when you come back. Removing a finished download from the list keeps the file.")
+                    if #available(iOS 26.0, *) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Unfinished downloads pick up where they left off, even after Z-Browser quits. They keep going after you leave the app, with their progress on the Lock Screen; if iOS stops them, they resume when you come back. Removing a finished download from the list keeps the file.")
+                            if let problem = DownloadBackgroundTask.shared.problem {
+                                Text("iOS didn\u{2019}t allow downloads to keep going in the background: \(problem)")
+                            }
+                        }
+                    } else {
+                        Text("Unfinished downloads pick up where they left off, even after Z-Browser quits. Leaving the app pauses them after a short while; they resume when you come back. Removing a finished download from the list keeps the file.")
+                    }
                 }
             }
-        }
-    }
-
-    private var saveToText: String {
-        switch folder.choice {
-        case .appFolder: String(localized: "\(BrowserDownloadFolder.appFolderName)\u{2019}s folder")
-        case .picked: folder.pickedName ?? String(localized: "your folder")
-        case .ask: String(localized: "ask every time")
-        }
-    }
-
-    private var empty: some View {
-        ContentUnavailableView {
-            Label { Text("No downloads yet") } icon: { Image(systemName: "arrow.down.circle") }
-        } description: {
-            Text("Files you download show here. Tap + to add links, or open the menu on a page to find its videos and file links.")
-        } actions: {
-            Button { addingLinks = true } label: { Text("Add links") }
-                .buttonStyle(.bordered)
-        }
-    }
-
-    // MARK: - Files
-
-    private func openScopes() {
-        for item in ended where item.state == .saved && resolved[item.id] == nil {
-            guard let access = manager.savedFile(item) else { continue }
-            resolved[item.id] = access.file
-            if let scope = access.scope { opened.append(scope) }
-        }
-        for url in downloads.tasks.compactMap(\.scopeURL) where !opened.contains(url) {
-            if url.startAccessingSecurityScopedResource() { opened.append(url) }
-        }
-    }
-
-    private func closeScopes() {
-        for url in opened { url.stopAccessingSecurityScopedResource() }
-        opened = []
-        resolved = [:]
-    }
-
-    /// Files, open at the folder that holds the file.
-    static func showInFiles(_ file: URL) {
-        let folder = file.deletingLastPathComponent().path
-        let path = folder.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? folder
-        if let url = URL(string: "shareddocuments://" + path) {
-            UIApplication.shared.open(url)
-        }
-    }
-
-    static func size(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-    }
-
-    static func symbol(for name: String) -> String {
-        switch (name as NSString).pathExtension.lowercased() {
-        case "pdf": "doc.richtext"
-        case "jpg", "jpeg", "png", "gif", "heic", "webp": "photo"
-        case "mp4", "mov", "m4v", "webm", "ts", "mkv": "film"
-        case "mp3", "m4a", "wav", "aac", "flac": "music.note"
-        case "zip", "rar", "7z", "gz", "tar": "doc.zipper"
-        case "txt", "md", "rtf": "doc.text"
-        case "conf": "lock.shield"
-        default: "doc"
         }
     }
 }
@@ -365,7 +395,10 @@ private struct DownloadRow: View {
     private var control: some View {
         switch item.state {
         case .running where item.kind == .live:
-            iconButton("stop.circle.fill", label: "Stop and save", tint: .red) { manager.stopRecording(item.id) }
+            HStack(spacing: 0) {
+                iconButton("square.and.arrow.down.fill", label: "Save so far") { manager.saveAndKeepRecording(item.id) }
+                iconButton("stop.circle.fill", label: "Stop and save", tint: .red) { manager.stopRecording(item.id) }
+            }
         case .running, .queued:
             iconButton("pause.circle.fill", label: "Pause") { manager.pause(item.id) }
         case .paused:
@@ -402,6 +435,9 @@ private struct DownloadRow: View {
         }
         switch item.state {
         case .running where item.kind == .live:
+            Button { manager.saveAndKeepRecording(item.id) } label: {
+                Label { Text("Save so far") } icon: { Image(systemName: "square.and.arrow.down") }
+            }
             Button { manager.stopRecording(item.id) } label: {
                 Label { Text("Stop and save") } icon: { Image(systemName: "stop.circle") }
             }

@@ -42,7 +42,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
     static let minimumSplit: Int64 = 4 * 1024 * 1024
 
     private let url: URL
-    private let headers: [String: String]
+    private let headers: RequestHeaders
     private let file: URL
     private let connections: Int
     private let configuration: URLSessionConfiguration
@@ -59,7 +59,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
     init(
         url: URL,
-        headers: [String: String],
+        headers: RequestHeaders,
         file: URL,
         progress: Progress,
         connections: Int,
@@ -101,7 +101,13 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         } else if !progress.acceptsRanges {
             // No ranges: nothing to resume from, start over.
             progress.pieces = [Piece(start: 0, end: nil, done: 0)]
-            handle?.truncateFile(atOffset: 0)
+            // The throwing kind: the old one stops the app on a disk error.
+            do {
+                try handle?.truncate(atOffset: 0)
+            } catch {
+                try? handle?.close()
+                handle = nil
+            }
         }
         let pending = progress.pieces.indices.filter { !progress.pieces[$0].isComplete }
         lock.unlock()
@@ -113,7 +119,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
             end(.finished)
             return
         }
-        for index in pending { request(piece: index) }
+        // No more at once than the connections allowed: a server that
+        // takes only one would turn the others away (503) on every resume.
+        for index in pending.prefix(connections) { request(piece: index) }
     }
 
     /// Pause or cancel: the requests stop, the progress stays.
@@ -132,8 +140,7 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         lock.lock()
         guard let session, !stopping else { lock.unlock(); return }
         let piece = progress.pieces[index]
-        var request = URLRequest(url: url)
-        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        var request = headers.request(url)
         let from = piece.start + piece.done
         if let end = piece.end {
             request.setValue("bytes=\(from)-\(end)", forHTTPHeaderField: "Range")
@@ -147,6 +154,18 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         pieceForTask[task.taskIdentifier] = index
         lock.unlock()
         task.resume()
+    }
+
+    /// A redirect gets its new address's headers (cookies included), and
+    /// isn't followed out of HTTPS.
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(headers.redirected(request))
     }
 
     func urlSession(
@@ -190,7 +209,14 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
                 }
                 pieceForTask = [dataTask.taskIdentifier: 0]
                 progress.pieces = [Piece(start: 0, end: nil, done: 0)]
-                handle?.truncateFile(atOffset: 0)
+                do {
+                    try handle?.truncate(atOffset: 0)
+                } catch {
+                    lock.unlock()
+                    completionHandler(.cancel)
+                    fail(error)
+                    return
+                }
             }
         case 416 where progress.totalBytes > 0 && piece.start + piece.done >= progress.totalBytes:
             // Asked past the end: that piece is complete already.
@@ -234,8 +260,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         lock.lock()
         let running = Set(pieceForTask.values)
         let waiting = progress.pieces.indices.filter { !running.contains($0) && !progress.pieces[$0].isComplete }
+        let free = max(0, connections - running.count)
         lock.unlock()
-        for index in waiting { request(piece: index) }
+        for index in waiting.prefix(free) { request(piece: index) }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
@@ -259,7 +286,8 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
         }
         let offset = progress.pieces[index].start + progress.pieces[index].done
         do {
-            try handle.seek(toOffset: UInt64(offset))
+            guard let at = UInt64(exactly: offset) else { throw CocoaError(.fileWriteUnknown) }
+            try handle.seek(toOffset: at)
             try handle.write(contentsOf: chunk)
             progress.pieces[index].done += Int64(chunk.count)
         } catch {
@@ -295,6 +323,9 @@ final class FileTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable 
 
         if complete, !othersRunning {
             end(.finished)
+        } else if pieceComplete, !complete {
+            // A connection is free: the next waiting piece takes it.
+            requestNewPieces()
         } else if !pieceComplete, let error, (error as? URLError)?.code != .cancelled {
             fail(error)
         } else if !pieceComplete, error == nil {

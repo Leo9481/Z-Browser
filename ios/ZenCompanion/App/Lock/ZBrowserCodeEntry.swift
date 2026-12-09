@@ -10,8 +10,10 @@ enum ZBrowserCodePrompt {
     private static var queue: Task<ZBrowserCodeEntry.Outcome, Never>?
 
     /// Asks for the code with [reason]. True once it's right.
-    static func ask(reason: String) async -> Bool {
-        await enqueue(.check(reason: reason)) == .confirmed
+    /// Without [faceID], only the code itself: for turning the code off,
+    /// changing it or adding Face ID, which Face ID alone mustn't do.
+    static func ask(reason: String, faceID: Bool = true) async -> Bool {
+        await enqueue(.check(reason: reason, faceID: faceID)) == .confirmed
     }
 
     /// Asks for a new code, twice. The code, or nil when cancelled.
@@ -35,6 +37,13 @@ enum ZBrowserCodePrompt {
     }
 
     private static func present(_ mode: ZBrowserCodeEntry.Mode) async -> ZBrowserCodeEntry.Outcome {
+        // Face ID's sheet may still be going away: wait a moment for the app
+        // to be itself again rather than give up.
+        var waited = 0
+        while UIApplication.shared.applicationState != .active, waited < 20 {
+            try? await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
         guard let presenter = BrowserDownloads.topViewController() else { return .cancelled }
         return await withCheckedContinuation { continuation in
             let once = Once()
@@ -64,7 +73,7 @@ enum ZBrowserCodePrompt {
 /// again and a way out for a forgotten code.
 struct ZBrowserCodeEntry: View {
     enum Mode: Equatable {
-        case check(reason: String)
+        case check(reason: String, faceID: Bool)
         case create
     }
 
@@ -187,7 +196,7 @@ struct ZBrowserCodeEntry: View {
 
     private var title: String {
         switch mode {
-        case .check(let reason): reason
+        case .check(let reason, _): reason
         case .create:
             firstEntry == nil
                 ? String(localized: "Choose a 6-digit Z-Browser code")
@@ -196,7 +205,7 @@ struct ZBrowserCodeEntry: View {
     }
 
     private var showsFaceID: Bool {
-        guard case .check = mode else { return false }
+        guard case .check(_, let faceID) = mode, faceID else { return false }
         return code.usesFaceID && biometry != .none
     }
 
@@ -291,7 +300,7 @@ struct ZBrowserCodeEntry: View {
     }
 
     private func retryFaceID() {
-        guard case .check(let reason) = mode else { return }
+        guard case .check(let reason, true) = mode else { return }
         Task {
             let context = LAContext()
             context.localizedFallbackTitle = String(localized: "Use Z-Browser code")

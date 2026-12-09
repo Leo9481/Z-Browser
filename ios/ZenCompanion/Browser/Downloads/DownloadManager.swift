@@ -48,7 +48,41 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     // MARK: State
 
-    private(set) var items: [DownloadItem] = []
+    private(set) var items: [DownloadItem] = [] {
+        didSet {
+            let new = Summary(items)
+            if new != summary { summary = new }
+        }
+    }
+    /// Counts for the menu badge and the panel's buttons. Changes only when
+    /// a download's state does, not with every byte, so what shows it
+    /// doesn't redraw twice a second.
+    private(set) var summary = Summary()
+
+    struct Summary: Equatable {
+        var activeCount = 0
+        var canPause = false
+        var canResume = false
+        var hasSaved = false
+        var isEmpty = true
+        var endedCount = 0
+
+        init() {}
+
+        init(_ items: [DownloadItem]) {
+            for item in items {
+                switch item.state {
+                case .running, .finishing: activeCount += 1; canPause = canPause || item.state == .running
+                case .queued: activeCount += 1; canPause = true
+                case .paused: canResume = true
+                case .saved: hasSaved = true
+                default: break
+                }
+                if !item.isActive { endedCount += 1 }
+            }
+            isEmpty = items.isEmpty
+        }
+    }
     /// Bytes a second for each running download.
     private(set) var speeds: [UUID: Double] = [:]
     /// Results shown on the capsule for a few seconds.
@@ -59,17 +93,20 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     @ObservationIgnored private var streamReports: [UUID: StreamTransfer.Report] = [:]
     @ObservationIgnored private var meters: [UUID: DownloadSpeed] = [:]
     /// Request headers, cookies included: memory only, never on disk.
-    @ObservationIgnored private var headers: [UUID: [String: String]] = [:]
+    @ObservationIgnored private var headers: [UUID: RequestHeaders] = [:]
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private var pickers: [ObjectIdentifier: (picker: UIDocumentPickerViewController, id: UUID, folder: URL)] = [:]
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var retryTasks: [UUID: Task<Void, Never>] = [:]
+    /// Set while the app's time in the background runs out: pausing frees
+    /// room, but nothing new may start just before iOS suspends the app.
+    @ObservationIgnored private var suspending = false
     /// The browser's user agent, as pages report it, so the server sees the
     /// same browser that showed the link.
     @ObservationIgnored var userAgent: String?
 
-    var activeCount: Int { items.filter { $0.state == .running || $0.state == .queued || $0.state == .finishing }.count }
+    var activeCount: Int { summary.activeCount }
 
     /// What the capsule shows: running downloads, then results fading out.
     var capsuleItems: [DownloadItem] {
@@ -83,7 +120,13 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         center.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         center.addObserver(self, selector: #selector(willTerminate), name: UIApplication.willTerminateNotification, object: nil)
-        schedule()
+        center.addObserver(self, selector: #selector(vpnRouteChanged), name: BrowserVPN.routeDidChange, object: nil)
+        // After the first screen: what was running carries on, but not while
+        // the app is still putting its first page up.
+        Task { @MainActor [weak self] in
+            await Task.yield()
+            self?.schedule()
+        }
     }
 
     // MARK: - Adding
@@ -152,29 +195,37 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         save(force: true)
         let id = item.id
         // Taken now: a window opened only for its file closes right after.
-        let cookies = model?.webView?.configuration.websiteDataStore.httpCookieStore
+        let webView = model?.webView
+        let cookies = webView?.configuration.websiteDataStore.httpCookieStore
         Task { @MainActor in
-            self.headers[id] = await Self.requestHeaders(for: item.url, page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
+            if let agent = await Self.browserAgent(of: webView) { self.userAgent = agent }
+            var headers = await Self.requestHeaders(page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
+            headers.isNavigation = item.kind == .file
+            self.headers[id] = headers
             self.schedule()
         }
         return id
     }
 
     /// The headers a browser would send: who's asking, from which page, and
-    /// the page's cookies for that address.
-    static func requestHeaders(for url: URL, page: URL?, cookies store: WKHTTPCookieStore?, userAgent: String?) async -> [String: String] {
-        var result: [String: String] = ["Accept": "*/*"]
-        if let userAgent { result["User-Agent"] = userAgent }
-        if let page, page.scheme == "https" {
-            result["Referer"] = page.absoluteString
-            if let host = page.host { result["Origin"] = "https://\(host)" }
-        }
+    /// the page's cookies, each request taking only those for its own
+    /// address (see `RequestHeaders`).
+    static func requestHeaders(page: URL?, cookies store: WKHTTPCookieStore?, userAgent: String?) async -> RequestHeaders {
+        var result = RequestHeaders(userAgent: userAgent, page: page)
         if let store {
-            let cookies = await store.allCookies().filter { Self.cookie($0, appliesTo: url) }
-            let fields = HTTPCookie.requestHeaderFields(with: cookies)
-            if let value = fields["Cookie"], !value.isEmpty { result["Cookie"] = value }
+            let now = Date()
+            result.cookies = await store.allCookies().filter { ($0.expiresDate ?? .distantFuture) > now }
         }
         return result
+    }
+
+    /// The browser's own user agent, read in a world of the app's own where
+    /// the page's scripts can't change it.
+    static func browserAgent(of webView: WKWebView?) async -> String? {
+        guard let webView,
+              let value = try? await webView.evaluateJavaScript("navigator.userAgent", in: nil, contentWorld: .defaultClient),
+              let agent = value as? String, PageMedia.isPlausibleUserAgent(agent) else { return nil }
+        return agent
     }
 
     nonisolated static func cookie(_ cookie: HTTPCookie, appliesTo url: URL) -> Bool {
@@ -236,6 +287,39 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         streams[id]?.transfer.stopRecording()
     }
 
+    /// Saves what a live recording has so far, and records on in a new
+    /// download from the piece after the last one saved: nothing missed,
+    /// nothing twice.
+    func saveAndKeepRecording(_ id: UUID) {
+        guard let index = index(id), items[index].kind == .live, items[index].state == .running,
+              let stream = streams[id] else { return }
+        let old = items[index]
+        stream.transfer.stopRecording { [weak self] lastVideo, lastAudio in
+            Task { @MainActor in self?.continueRecording(old, afterVideo: lastVideo, audio: lastAudio) }
+        }
+    }
+
+    private func continueRecording(_ old: DownloadItem, afterVideo video: Int, audio: Int) {
+        let stem = (old.fileName as NSString).deletingPathExtension
+        var next = DownloadItem(
+            id: UUID(),
+            kind: .live,
+            state: .queued,
+            url: old.url,
+            audioURL: old.audioURL,
+            pageURL: old.pageURL,
+            fileName: uniqueName(stem + ".mp4"),
+            quality: old.quality,
+            createdAt: Date()
+        )
+        next.isPrivate = old.isPrivate
+        guard (try? StreamTransfer.continueRecording(in: workFolder(next.id), afterVideo: video, audio: audio)) != nil else { return }
+        headers[next.id] = headers[old.id]
+        items.insert(next, at: 0)
+        save(force: true)
+        schedule()
+    }
+
     /// Puts together the pieces of a stream that are in, and saves that.
     func saveDownloadedPart(_ id: UUID) {
         guard let index = index(id), items[index].kind != .file else { return }
@@ -280,10 +364,27 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     private func index(_ id: UUID) -> Int? { items.firstIndex { $0.id == id } }
 
+    /// The browser VPN came on, went off or moved to another server. A
+    /// download's connections keep the route they started with, so each
+    /// running one starts again on the new route, picking up where it was;
+    /// while the tunnel comes up they wait, so none carries on outside it.
+    @objc private func vpnRouteChanged() {
+        for item in items where item.state == .running {
+            stopWork(item.id)
+            speeds[item.id] = nil
+            if let index = index(item.id) { items[index].state = .queued }
+        }
+        schedule()
+    }
+
     // MARK: - Running
 
     /// Starts waiting downloads while there's room.
     func schedule() {
+        guard !suspending else {
+            updateTicker()
+            return
+        }
         let running = items.filter { $0.state == .running || $0.state == .finishing }.count
         var room = max(1, simultaneous) - running
         for index in items.indices.reversed() where room > 0 && items[index].state == .queued {
@@ -296,8 +397,10 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     /// Nil while the browser VPN is on but not connected: nothing may leave
     /// outside it, so downloads wait.
-    private func configuration() -> URLSessionConfiguration? {
-        guard let configuration = BrowserVPN.shared.userScriptConfiguration() else { return nil }
+    /// Direct when the download's own address belongs to a site that skips
+    /// the VPN (`BrowserVPN.goesDirect`), not merely the page it came from.
+    private func configuration(for item: DownloadItem) -> URLSessionConfiguration? {
+        guard let configuration = BrowserVPN.shared.userScriptConfiguration(for: [item.url]) else { return nil }
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 7 * 24 * 3600
         return configuration
@@ -305,12 +408,12 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     @discardableResult
     private func start(_ index: Int, finishNow: Bool = false) -> Bool {
-        guard let configuration = configuration() else { return false }
         let item = items[index]
+        guard let configuration = configuration(for: item) else { return false }
         let id = item.id
         let folder = workFolder(id)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let requestHeaders = headers[id] ?? Self.fallbackHeaders(item, userAgent: userAgent)
+        let requestHeaders = headers[id] ?? RequestHeaders(userAgent: userAgent, page: item.pageURL, isNavigation: item.kind == .file)
         items[index].state = finishNow ? .finishing : .running
         items[index].failure = nil
         meters[id] = DownloadSpeed()
@@ -322,7 +425,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
                 headers: requestHeaders,
                 file: folder.appendingPathComponent("data.part"),
                 progress: loadProgress(id),
-                connections: connections,
+                connections: min(connections, item.connectionLimit ?? connections),
                 configuration: configuration
             ) { [weak self] outcome in
                 Task { @MainActor in self?.fileEnded(id, outcome) }
@@ -335,7 +438,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
                 audioURL: item.audioURL,
                 headers: requestHeaders,
                 folder: folder,
-                connections: connections,
+                connections: min(connections, item.connectionLimit ?? connections),
                 configuration: configuration
             ) { [weak self] report in
                 Task { @MainActor in self?.streamReports[id] = report }
@@ -351,14 +454,48 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
             streams[id] = (transfer, task)
         }
         save(force: true)
+        beginContinuedTask()
         return true
     }
 
-    private static func fallbackHeaders(_ item: DownloadItem, userAgent: String?) -> [String: String] {
-        var result: [String: String] = ["Accept": "*/*"]
-        if let userAgent { result["User-Agent"] = userAgent }
-        if let page = item.pageURL, page.scheme == "https" { result["Referer"] = page.absoluteString }
-        return result
+    // MARK: - Leaving the app (iOS 26)
+
+    /// iOS 26: asks iOS to keep the downloads going after the app is left
+    /// (see `DownloadBackgroundTask`). Earlier versions get the usual short
+    /// while.
+    private func beginContinuedTask() {
+        guard #available(iOS 26.0, *) else { return }
+        let task = DownloadBackgroundTask.shared
+        if task.onExpired == nil {
+            task.onExpired = { [weak self] in
+                // Stopped from the Lock Screen or by iOS: in the background
+                // they pause, to pick up again when the app comes back.
+                guard let self, UIApplication.shared.applicationState != .active else { return }
+                self.suspendForBackground()
+            }
+            task.hasWork = { [weak self] in
+                self?.items.contains { $0.state == .running || $0.state == .finishing } ?? false
+            }
+        }
+        task.begin(subtitle: continuedSubtitle)
+    }
+
+    private func updateContinuedTask() {
+        guard #available(iOS 26.0, *), DownloadBackgroundTask.shared.isRunning else { return }
+        let running = items.filter { ($0.state == .running || $0.state == .finishing) && $0.totalBytes > 0 }
+        let total = running.reduce(Int64(0)) { $0 + $1.totalBytes }
+        let done = running.reduce(Int64(0)) { $0 + min($1.bytesReceived, $1.totalBytes) }
+        DownloadBackgroundTask.shared.update(
+            fraction: total > 0 ? Double(done) / Double(total) : 0,
+            subtitle: continuedSubtitle
+        )
+    }
+
+    /// What's arriving: the first file's name, and how many more.
+    private var continuedSubtitle: String {
+        let running = items.filter { $0.state == .running || $0.state == .finishing }
+        guard let first = running.first else { return "" }
+        return running.count > 1 ? "\(first.fileName) +\(running.count - 1)" : first.fileName
     }
 
     private func fileEnded(_ id: UUID, _ outcome: FileTransfer.Outcome) {
@@ -416,6 +553,14 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         schedule()
     }
 
+    /// A server that refused (503 busy, 429 too many) or dropped a
+    /// connection: often a limit of one connection per download.
+    nonisolated static func refusesExtraConnections(_ error: Error) -> Bool {
+        if let http = error as? HTTPError { return http.status == 503 || http.status == 429 }
+        if let url = error as? URLError { return url.code == .networkConnectionLost }
+        return false
+    }
+
     /// A failure that's only the network gets a few more tries by itself.
     private func failed(_ id: UUID, _ error: Error) {
         guard let index = index(id) else { return }
@@ -429,6 +574,11 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         }
         if temporary, retriesAutomatically, items[index].retriesUsed < 5 {
             items[index].retriesUsed += 1
+            // Some servers take one connection per download: when they turn
+            // the others away, the next tries use just one.
+            if Self.refusesExtraConnections(error), connections > 1 {
+                items[index].connectionLimit = 1
+            }
             items[index].state = .paused
             items[index].resumesByItself = true
             items[index].failure = String(localized: "Connection lost. Trying again\u{2026}")
@@ -549,6 +699,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         } else if !running {
             ticker?.cancel()
             ticker = nil
+            if #available(iOS 26.0, *) { DownloadBackgroundTask.shared.end() }
         }
     }
 
@@ -584,6 +735,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
             for (id, transfer) in transfers { persistProgress(id, transfer.snapshot.progress) }
             save(force: true)
         }
+        updateContinuedTask()
         updateTicker()
     }
 
@@ -593,6 +745,8 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     /// pause and carry on when the app comes back.
     @objc private func enteredBackground() {
         guard !transfers.isEmpty || !streams.isEmpty, backgroundTask == .invalid else { return }
+        // iOS 26: iOS keeps them going for as long as they need.
+        if #available(iOS 26.0, *), DownloadBackgroundTask.shared.isRunning { return }
         backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Downloads") { [weak self] in
             MainActor.assumeIsolated {
                 self?.suspendForBackground()
@@ -601,6 +755,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     }
 
     private func suspendForBackground() {
+        suspending = true
         for item in items where item.state == .running {
             pause(item.id)
             if let index = index(item.id) { items[index].resumesByItself = true }
@@ -613,6 +768,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
     }
 
     @objc private func becameActive() {
+        suspending = false
         if backgroundTask != .invalid {
             UIApplication.shared.endBackgroundTask(backgroundTask)
             backgroundTask = .invalid
@@ -657,12 +813,16 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         return progress
     }
 
+    /// One queue, so the list is written in the order it changed: an older
+    /// list can't land after a newer one.
+    private static let saveQueue = DispatchQueue(label: "downloads.list", qos: .utility)
+
     private func save(force: Bool) {
         lastSave = Date()
         let kept = items.filter { !$0.isPrivate }
         let root = Self.root
         let file = Self.listFile
-        Task.detached(priority: .utility) {
+        Self.saveQueue.async {
             try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             if let data = try? JSONEncoder().encode(kept) { try? data.write(to: file, options: .atomic) }
         }

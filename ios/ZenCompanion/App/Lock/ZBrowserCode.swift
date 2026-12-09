@@ -21,13 +21,29 @@ final class ZBrowserCode {
     /// Digits in a code.
     nonisolated static let length = 6
 
-    private enum Keychain {
+    /// Never in a backup (`BackupSecrets.isSweptAlong`).
+    enum Keychain {
         static let service = "io.github.leo9481.zenbrowser.code"
         static let hash = "hash"
         static let attempts = "attempts"
     }
 
     private static let faceIDKey = "zbrowserCode.faceID"
+    /// Wrong codes, also kept outside the Keychain: not a secret, and there
+    /// in case a Keychain write fails.
+    private static let attemptsCopyKey = "zbrowserCode.attempts"
+
+    /// More failures, and the later wait.
+    nonisolated static func stricter(_ a: Attempts, _ b: Attempts) -> Attempts {
+        var result = a.failures >= b.failures ? a : b
+        switch (a.waitUntil, b.waitUntil) {
+        case let (x?, y?): result.waitUntil = max(x, y)
+        case let (x?, nil): result.waitUntil = x
+        case let (nil, y?): result.waitUntil = y
+        case (nil, nil): result.waitUntil = nil
+        }
+        return result
+    }
     private static let rounds: UInt32 = 200_000
 
     /// Whether a code is set, and so asked by the locks.
@@ -49,8 +65,13 @@ final class ZBrowserCode {
     private init() {
         isSet = CredentialKeychain.get(service: Keychain.service, account: Keychain.hash) != nil
         usesFaceID = UserDefaults.standard.object(forKey: Self.faceIDKey) as? Bool ?? true
-        attempts = CredentialKeychain.get(service: Keychain.service, account: Keychain.attempts)
+        // The stricter of the Keychain's count and the copy kept beside it,
+        // so a write that failed doesn't reset the wait at the next launch.
+        let stored = CredentialKeychain.get(service: Keychain.service, account: Keychain.attempts)
             .flatMap { try? JSONDecoder().decode(Attempts.self, from: $0) } ?? Attempts()
+        let copy = UserDefaults.standard.data(forKey: Self.attemptsCopyKey)
+            .flatMap { try? JSONDecoder().decode(Attempts.self, from: $0) } ?? Attempts()
+        attempts = Self.stricter(stored, copy)
     }
 
     // MARK: Face ID
@@ -171,6 +192,7 @@ final class ZBrowserCode {
     /// passcode.
     func remove() {
         CredentialKeychain.delete(service: Keychain.service)
+        UserDefaults.standard.removeObject(forKey: Self.attemptsCopyKey)
         attempts = Attempts()
         isSet = false
     }
@@ -194,6 +216,7 @@ final class ZBrowserCode {
     private func setAttempts(_ value: Attempts) {
         attempts = value
         if let data = try? JSONEncoder().encode(value) {
+            UserDefaults.standard.set(data, forKey: Self.attemptsCopyKey)
             _ = CredentialKeychain.set(
                 data, service: Keychain.service, account: Keychain.attempts,
                 accessible: kSecAttrAccessibleWhenUnlockedThisDeviceOnly

@@ -232,6 +232,171 @@ final class DownloadManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testHeadersGoOnlyWhereTheyApply() throws {
+        let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: ".example.com", .path: "/"]))
+        let headers = RequestHeaders(
+            userAgent: "Agent/1",
+            page: URL(string: "https://www.example.com/watch?v=1")!,
+            cookies: [session]
+        )
+        let own = headers.fields(for: URL(string: "https://media.example.com/v/index.m3u8")!)
+        XCTAssertEqual(own["Cookie"], "s=1")
+        XCTAssertEqual(own["User-Agent"], "Agent/1")
+        XCTAssertEqual(own["Origin"], "https://www.example.com")
+        XCTAssertEqual(own["Referer"], "https://www.example.com/")
+        let samePage = headers.fields(for: URL(string: "https://www.example.com/v/a.ts")!)
+        XCTAssertEqual(samePage["Referer"], "https://www.example.com/watch?v=1")
+        // A piece on another server: no cookies, and only the site as referrer.
+        let other = headers.fields(for: URL(string: "https://cdn.other.net/seg1.ts")!)
+        XCTAssertNil(other["Cookie"])
+        XCTAssertEqual(other["Referer"], "https://www.example.com/")
+        XCTAssertEqual(other["User-Agent"], "Agent/1")
+    }
+
+    @MainActor
+    func testRefererLeavesOutSignInAndFragment() {
+        let headers = RequestHeaders(page: URL(string: "https://me:secret@www.example.com/watch?v=1#t=30")!)
+        XCTAssertEqual(headers.fields(for: URL(string: "https://www.example.com/a.ts")!)["Referer"], "https://www.example.com/watch?v=1")
+    }
+
+    @MainActor
+    func testStrictCookiesStayOffOtherSites() throws {
+        func cookie(_ name: String, _ policy: HTTPCookieStringPolicy?) throws -> HTTPCookie {
+            var properties: [HTTPCookiePropertyKey: Any] = [.name: name, .value: "1", .domain: ".victim.com", .path: "/"]
+            if let policy { properties[.sameSitePolicy] = policy.rawValue }
+            return try XCTUnwrap(HTTPCookie(properties: properties))
+        }
+        let jar = [try cookie("strict", .sameSiteStrict), try cookie("lax", .sameSiteLax), try cookie("none", nil)]
+        let url = URL(string: "https://www.victim.com/action.m3u8")!
+        // What a page's player asks for: no other site's cookies at all.
+        let fromOther = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar).fields(for: url)["Cookie"]
+        XCTAssertNil(fromOther)
+        // A file link opened: Lax and unmarked ones, never Strict.
+        let linked = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar, isNavigation: true)
+            .fields(for: url)["Cookie"] ?? ""
+        XCTAssertFalse(linked.contains("strict="))
+        XCTAssertTrue(linked.contains("lax="))
+        XCTAssertTrue(linked.contains("none="))
+        let fromOwn = RequestHeaders(page: URL(string: "https://victim.com/")!, cookies: jar).fields(for: url)["Cookie"] ?? ""
+        XCTAssertTrue(fromOwn.contains("strict="))
+    }
+
+    func testOddSequenceNumbersDontStopTheApp() throws {
+        for number in ["-5", "9223372036854775807"] {
+            let text = "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:\(number)\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts\n#EXT-X-ENDLIST"
+            guard case let .media(media) = try XCTUnwrap(HLSPlaylist.parse(text, base: base)) else {
+                return XCTFail("Expected a media playlist")
+            }
+            XCTAssertTrue(media.segments.allSatisfy { $0.sequence >= 0 }, number)
+        }
+    }
+
+    @MainActor
+    func testRedirectsGetTheirOwnHeaders() throws {
+        let session = try XCTUnwrap(HTTPCookie(properties: [.name: "s", .value: "1", .domain: ".example.com", .path: "/"]))
+        let headers = RequestHeaders(page: URL(string: "https://www.example.com/")!, cookies: [session])
+        var first = headers.request(URL(string: "https://www.example.com/file.zip")!)
+        first.setValue("bytes=10-", forHTTPHeaderField: "Range")
+        XCTAssertEqual(first.value(forHTTPHeaderField: "Cookie"), "s=1")
+        // URLSession hands the old headers to the new address.
+        var moved = first
+        moved.url = URL(string: "https://files.other.net/file.zip")
+        let followed = try XCTUnwrap(headers.redirected(moved))
+        XCTAssertNil(followed.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertEqual(followed.value(forHTTPHeaderField: "Range"), "bytes=10-")
+        moved.url = URL(string: "http://files.other.net/file.zip")
+        XCTAssertNil(headers.redirected(moved))
+    }
+
+    func testPlaylistsListOnlySecureAddresses() throws {
+        let text = """
+        #EXTM3U
+        #EXT-X-PLAYLIST-TYPE:VOD
+        #EXTINF:6,
+        http://192.168.1.1/admin.ts
+        #EXTINF:6,
+        file:///var/mobile/a.ts
+        #EXTINF:6,
+        good.ts
+        #EXT-X-ENDLIST
+        """
+        guard case let .media(media) = try XCTUnwrap(HLSPlaylist.parse(text, base: base)) else {
+            return XCTFail("Expected a media playlist")
+        }
+        XCTAssertEqual(media.segments.map(\.url.absoluteString), ["https://cdn.example.com/video/good.ts"])
+
+        let plainKey = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"http://keys.example.com/k\"\n#EXTINF:6,\na.ts\n#EXT-X-ENDLIST"
+        guard case let .media(locked) = try XCTUnwrap(HLSPlaylist.parse(plainKey, base: base)) else {
+            return XCTFail("Expected a media playlist")
+        }
+        XCTAssertNotEqual(locked.segments.first?.key.method, .aes128)
+    }
+
+    /// Players that load their playlist from an address without ".m3u8".
+    func testPlaylistAddressesWithoutTheNameAreGuessed() {
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://vixcloud.example/playlist/803138?token=x&b=1")!))
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/get?type=m3u8")!))
+        XCTAssertTrue(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/v/42/master")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/api/stats")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "https://a.example.com/playlists/42")!))
+        XCTAssertFalse(PageMedia.looksLikePlaylist(URL(string: "http://a.example.com/playlist/1")!), "HTTPS only")
+    }
+
+    /// A server that turns extra connections away gets one next time.
+    /// Kick starts a video packet with the end of the picture before.
+    func testAPictureEndsAtTheNextStartCode() {
+        XCTAssertEqual(TSRemuxer.firstStartCode([0xBE, 0x1A, 0, 0, 0, 1, 9]), 2)
+        XCTAssertEqual(TSRemuxer.firstStartCode([0, 0, 1, 9]), 0)
+        XCTAssertEqual(TSRemuxer.firstStartCode([0, 0, 0, 1, 9]), 0)
+        XCTAssertNil(TSRemuxer.firstStartCode([0xBE, 0, 0, 3, 1]))
+    }
+
+    /// AAC LC, 48 kHz, stereo: a whole ES descriptor, as players expect.
+    func testTheSoundCookieIsAWholeDescriptor() {
+        let cookie = TSRemuxer.audioCookie(objectType: 2, rateIndex: 3, channels: 2)
+        XCTAssertEqual(cookie.count, 27)
+        XCTAssertEqual(Array(cookie.prefix(2)), [0x03, 25])
+        XCTAssertEqual(Array(cookie[5...8]), [0x04, 17, 0x40, 0x15])
+        XCTAssertEqual(Array(cookie[20...23]), [0x05, 0x02, 0x11, 0x90])
+        XCTAssertEqual(Array(cookie.suffix(3)), [0x06, 0x01, 0x02])
+    }
+
+    func testRefusedConnectionsAreToldApart() {
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 503)))
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(HTTPError(status: 429)))
+        XCTAssertTrue(DownloadManager.refusesExtraConnections(URLError(.networkConnectionLost)))
+        XCTAssertFalse(DownloadManager.refusesExtraConnections(HTTPError(status: 500)))
+        XCTAssertFalse(DownloadManager.refusesExtraConnections(URLError(.timedOut)))
+    }
+
+    func testOnlyPlausibleUserAgentsAreTaken() {
+        XCTAssertTrue(PageMedia.isPlausibleUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent(""))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent("Agent\r\nCookie: x=1"))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent(String(repeating: "a", count: 600)))
+        XCTAssertFalse(PageMedia.isPlausibleUserAgent("Agent \u{1F600}"))
+    }
+
+    @MainActor
+    func testTheSummaryChangesOnlyWithStates() {
+        func item(_ state: DownloadItem.State) -> DownloadItem {
+            DownloadItem(id: UUID(), kind: .file, state: state, url: URL(string: "https://a.com/f")!, fileName: "f", createdAt: Date())
+        }
+        var items = [item(.running), item(.queued), item(.paused), item(.saved), item(.failed)]
+        let summary = DownloadManager.Summary(items)
+        XCTAssertEqual(summary.activeCount, 2)
+        XCTAssertTrue(summary.canPause)
+        XCTAssertTrue(summary.canResume)
+        XCTAssertTrue(summary.hasSaved)
+        XCTAssertEqual(summary.endedCount, 2)
+        XCTAssertFalse(summary.isEmpty)
+        // Bytes arriving don't change it, so what shows it doesn't redraw.
+        items[0].bytesReceived = 5_000
+        XCTAssertEqual(DownloadManager.Summary(items), summary)
+        XCTAssertTrue(DownloadManager.Summary([]).isEmpty)
+    }
+
+    @MainActor
     func testFileNamesComeFromTheAddress() {
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/dl/My%20File.zip?x=1")!), "My File.zip")
         XCTAssertEqual(DownloadManager.fileName(from: URL(string: "https://a.com/")!), "a.com")

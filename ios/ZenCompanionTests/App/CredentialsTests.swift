@@ -197,6 +197,79 @@ final class CredentialBackupTests: XCTestCase {
         XCTAssertTrue(BackupSecrets.isSweptAlong(UsernameStore.service), "usernames are no secret")
     }
 
+    func testAWebsiteTypedByHandGivesItsHost() {
+        XCTAssertEqual(LoginStore.host(typed: " Example.com/ "), "example.com")
+        XCTAssertEqual(LoginStore.host(typed: "https://accounts.example.com/login?x=1"), "accounts.example.com")
+        XCTAssertNil(LoginStore.host(typed: "example"))
+        XCTAssertNil(LoginStore.host(typed: "two words.com"))
+        XCTAssertNil(LoginStore.host(typed: ""))
+    }
+
+    func testCSVFromChromeAndSafari() throws {
+        let chrome = "name,url,username,password,note\r\nExample,https://www.example.com/login,ann,secret,\r\n"
+        XCTAssertEqual(try XCTUnwrap(LoginStore.logins(csv: chrome)).logins.map(\.host), ["www.example.com"])
+        let safari = "\u{FEFF}Title,URL,Username,Password,Notes,OTPAuth\nShop,https://shop.example.org/,bo,pw1,,\n"
+        let found = try XCTUnwrap(LoginStore.logins(csv: safari))
+        XCTAssertEqual(found.logins.first?.host, "shop.example.org")
+        XCTAssertEqual(found.logins.first?.username, "bo")
+        XCTAssertEqual(found.logins.first?.password, "pw1")
+    }
+
+    func testCSVFromBitwardenSkipsAppsAndEmptyPasswords() throws {
+        let csv = """
+        folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+        ,,login,Site,,,0,https://example.com,cy,pw,
+        ,,login,App,,,0,androidapp://com.example,cy,pw,
+        ,,note,Note,text,,0,,,,
+        """
+        let found = try XCTUnwrap(LoginStore.logins(csv: csv))
+        XCTAssertEqual(found.logins.map(\.host), ["example.com"])
+        XCTAssertEqual(found.skipped, 2)
+    }
+
+    func testCSVQuotedFieldsKeepCommasQuotesAndLineBreaks() throws {
+        let csv = "url,username,password\r\n\"https://example.com\",\"a,b\",\"say \"\"hi\"\"\r\nthere\"\r\n"
+        let login = try XCTUnwrap(LoginStore.logins(csv: csv)?.logins.first)
+        XCTAssertEqual(login.username, "a,b")
+        XCTAssertEqual(login.password, "say \"hi\"\r\nthere")
+    }
+
+    func testCSVNotesComeAlong() throws {
+        let csv = "name,url,username,password,note\r\nExample,https://example.com/login,ann,pw,\"A note, with a comma\"\r\nOther,https://other.example,bo,pw,\r\n"
+        let found = try XCTUnwrap(LoginStore.logins(csv: csv))
+        XCTAssertEqual(found.logins.map(\.note), ["A note, with a comma", nil])
+    }
+
+    func testCSVWithoutAPasswordColumnIsNoPasswordsFile() {
+        XCTAssertNil(LoginStore.logins(csv: "name,email\nAnn,ann@example.com\n"))
+        XCTAssertNil(LoginStore.logins(csv: ""))
+    }
+
+    func testCSVRepeatsAreImportedOnce() throws {
+        let csv = "url,username,password\nexample.com,ann,a\nhttps://example.com/x,ann,b\n"
+        XCTAssertEqual(try XCTUnwrap(LoginStore.logins(csv: csv)).logins.count, 1)
+    }
+
+    /// A password kept with the code alone is told apart by its comment,
+    /// which no fingerprint (base64) can start with.
+    func testTheCodeOnlyMarkIsNoFingerprint() {
+        XCTAssertNil(Data(base64Encoded: LoginStore.codeOnlyMark))
+    }
+
+    /// A backup can't bring back a Z-Browser code, nor the passwords' key.
+    func testTheCodeAndTheFingerprintKeyStayOnThisIPhone() {
+        XCTAssertFalse(BackupSecrets.isSweptAlong(ZBrowserCode.Keychain.service))
+        XCTAssertFalse(BackupSecrets.isSweptAlong(LoginStore.fingerprintService))
+    }
+
+    /// Nor take a lock off: the locks' settings aren't in a backup.
+    func testTheLocksStayAsSetOnThisIPhone() {
+        for key in ["zbrowserCode.faceID", "zbrowserCode.attempts", "privateTabs.lock", "contactInfo.locked", "logins.hybridAuth"] {
+            XCTAssertFalse(BrowserBackup.belongs(key, true), key)
+        }
+        XCTAssertTrue(BrowserBackup.belongs("privateTabs.keep", true))
+    }
+
     func testAnOlderVaultWithoutCredentialsStillOpens() throws {
         let old = Data(#"{"settings":{},"sharedSettings":{},"keychain":[],"cookies":[],"privateTabs":[]}"#.utf8)
         let vault = try JSONDecoder.backup.decode(BackupVault.self, from: old)
@@ -213,6 +286,28 @@ final class HybridLoginTests: XCTestCase {
         XCTAssertEqual(UsernameStore.searchTerm(forHost: "www.bbc.co.uk"), "bbc")
         XCTAssertEqual(UsernameStore.searchTerm(forHost: "Example.com"), "example")
         XCTAssertEqual(UsernameStore.searchTerm(forHost: "localhost"), "localhost")
+    }
+
+    func testPasswordFingerprintsTellPasswordsApartOnlyWithTheKey() {
+        let key = SymmetricKey(size: .bits256)
+        let other = SymmetricKey(size: .bits256)
+        XCTAssertEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("secret", key: key))
+        XCTAssertNotEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("Secret", key: key))
+        XCTAssertNotEqual(LoginStore.fingerprint("secret", key: key), LoginStore.fingerprint("secret", key: other))
+        XCTAssertEqual(LoginStore.fingerprint("secret", key: key).count, 32)
+    }
+
+    @MainActor
+    func testWrongCodeCountsKeepTheStricterCopy() {
+        let later = Date(timeIntervalSinceNow: 600)
+        let sooner = Date(timeIntervalSinceNow: 60)
+        let merged = ZBrowserCode.stricter(
+            ZBrowserCode.Attempts(failures: 6, waitUntil: sooner),
+            ZBrowserCode.Attempts(failures: 2, waitUntil: later)
+        )
+        XCTAssertEqual(merged.failures, 6)
+        XCTAssertEqual(merged.waitUntil, later)
+        XCTAssertEqual(ZBrowserCode.stricter(ZBrowserCode.Attempts(), ZBrowserCode.Attempts()), ZBrowserCode.Attempts())
     }
 
     func testAUsernameWaitingForItsPasswordIsOfferedAnUpdate() {

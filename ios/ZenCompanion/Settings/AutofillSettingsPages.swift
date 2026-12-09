@@ -1,6 +1,7 @@
 import AuthenticationServices
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 // MARK: - Autofill
 
@@ -18,10 +19,26 @@ struct AutofillSettingsPage: View {
     var body: some View {
         SettingsSubpage(title: "Autofill", scheme: scheme) {
             if !DeviceOwner.hasPasscode {
-                Label("Set a passcode on this iPhone to use passkeys and saved passwords.", systemImage: "exclamationmark.triangle")
-                    .zenFont(14, design: .rounded)
-                    .foregroundStyle(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if ZBrowserCode.shared.isSet {
+                    Label("This iPhone has no passcode: saved passwords are locked by the Z-Browser code alone, and passkeys are off. Set a passcode for both.", systemImage: "exclamationmark.triangle")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Label("This iPhone has no passcode. Set a Z-Browser code to keep saved passwords; passkeys need a passcode.", systemImage: "exclamationmark.triangle")
+                        .zenFont(14, design: .rounded)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    NavigationLink {
+                        ZBrowserCodeSettingsPage(scheme: scheme)
+                    } label: {
+                        SettingsRow(title: "Set a Z-Browser code", systemImage: "lock.rectangle", scheme: scheme) {
+                            SettingsChevron(scheme: scheme)
+                        }
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .liftCard(scheme)
+                }
             }
 
             passkeySection
@@ -131,14 +148,6 @@ struct AutofillSettingsPage: View {
                         scheme: scheme,
                         subtitle: "For the search in Apple Passwords",
                         isOn: $settings.copySiteName
-                    )
-                    SettingsHairline(scheme: scheme)
-                    SettingsToggleRow(
-                        title: ZBrowserCode.shared.isSet ? "Z-Browser code before filling" : "Face ID before filling",
-                        systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                        scheme: scheme,
-                        subtitle: "Also to see the usernames",
-                        isOn: $settings.usernameAuth
                     )
                 }
                 SettingsHairline(scheme: scheme)
@@ -390,6 +399,7 @@ private struct LoginListPage: View {
 
     private var store: LoginStore { .shared }
     @State private var search = ""
+    @State private var adding = false
 
     private var shown: [SavedLogin] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
@@ -405,6 +415,8 @@ private struct LoginListPage: View {
                         .zenFont(14, design: .rounded)
                         .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                         .frame(maxWidth: .infinity, alignment: .leading)
+
+                    ImportLoginsButton(store: store, scheme: scheme)
                 } else {
                     TextField("Search", text: $search)
                         .textInputAutocapitalization(.never)
@@ -434,10 +446,199 @@ private struct LoginListPage: View {
                     }
                     .liftCard(scheme)
 
+                    ImportLoginsButton(store: store, scheme: scheme)
+
                     ExportLoginsButton(store: store, logins: store.logins, scheme: scheme)
                 }
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                ToolbarIconButton(systemName: "plus", accessibilityKey: "Add password") { adding = true }
+            }
+        }
+        .navigationDestination(isPresented: $adding) {
+            AddLoginPage(scheme: scheme)
+        }
+    }
+}
+
+/// One login typed in by hand: a website, a username and its password,
+/// saved like one Z-Browser offered to save.
+private struct AddLoginPage: View {
+    let scheme: ColorScheme
+
+    private var store: LoginStore { .shared }
+    @Environment(\.dismiss) private var dismiss
+    @State private var website = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var note = ""
+    @State private var problem: String?
+
+    private var canSave: Bool {
+        !website.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    }
+
+    var body: some View {
+        SettingsSubpage(title: "Add password", scheme: scheme) {
+            VStack(spacing: 0) {
+                TextField("Website, like example.com", text: $website)
+                    .textContentType(.URL)
+                    .keyboardType(.URL)
+                    .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                TextField("Username", text: $username)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .modifier(AddLoginField(scheme: scheme))
+                SettingsHairline(scheme: scheme)
+                TextField("Note", text: $note, axis: .vertical)
+                    .lineLimit(1...6)
+                    .modifier(AddLoginField(scheme: scheme))
+                    .padding(.vertical, 6)
+            }
+            .liftCard(scheme)
+
+            if let problem {
+                Text(verbatim: problem)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                save()
+            } label: {
+                SettingsRow(title: "Save", systemImage: "checkmark", scheme: scheme) { EmptyView() }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .liftCard(scheme)
+            .disabled(!canSave)
+            .opacity(canSave ? 1 : 0.5)
+        }
+    }
+
+    private func save() {
+        guard let host = LoginStore.host(typed: website) else {
+            problem = String(localized: "Enter a website, like example.com.")
+            return
+        }
+        let name = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Never over a saved one: changing a password is done by signing in.
+        guard !store.contains(host: host, username: name) else {
+            problem = String(localized: "A password for this account is already saved.")
+            return
+        }
+        if store.save(host: host, username: name, password: password) {
+            if !note.isEmpty { store.setNote(note, for: SavedLogin(host: host, username: name, createdAt: nil)) }
+            dismiss()
+        } else {
+            problem = String(localized: "The password couldn\u{2019}t be saved. Try again.")
+        }
+    }
+}
+
+/// Changes a saved login's password and note.
+private struct EditLoginPage: View {
+    let login: SavedLogin
+    let scheme: ColorScheme
+    let onSave: (_ password: String, _ note: String) -> Void
+    let store: LoginStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var password: String
+    @State private var note: String
+    @State private var revealed = false
+    @State private var problem: String?
+
+    init(login: SavedLogin, store: LoginStore, password: String, note: String, scheme: ColorScheme, onSave: @escaping (String, String) -> Void) {
+        self.login = login
+        self.store = store
+        self.scheme = scheme
+        self.onSave = onSave
+        // Starts from the values the detail page read; edited here only.
+        _password = State(initialValue: password)
+        _note = State(initialValue: note)
+    }
+
+    var body: some View {
+        SettingsSubpage(title: "Edit password", scheme: scheme) {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Group {
+                        if revealed {
+                            TextField("Password", text: $password)
+                        } else {
+                            SecureField("Password", text: $password)
+                        }
+                    }
+                    .textContentType(.password)
+                    .modifier(AddLoginField(scheme: scheme))
+                    Button { revealed.toggle() } label: {
+                        Image(systemName: revealed ? "eye.slash" : "eye")
+                            .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(PressedButtonStyle())
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                    .padding(.trailing, 6)
+                    .accessibilityLabel(revealed ? "Hide password" : "Show password")
+                }
+                SettingsHairline(scheme: scheme)
+                TextField("Note", text: $note, axis: .vertical)
+                    .lineLimit(1...8)
+                    .modifier(AddLoginField(scheme: scheme))
+                    .padding(.vertical, 6)
+            }
+            .liftCard(scheme)
+
+            Text("Leave the password empty to have it saved at your next sign-in.")
+                .zenFont(13, design: .rounded)
+                .foregroundStyle(Palette.ink(scheme).opacity(0.55))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if let problem {
+                Text(verbatim: problem)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            Button {
+                save()
+            } label: {
+                SettingsRow(title: "Save", systemImage: "checkmark", scheme: scheme) { EmptyView() }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .liftCard(scheme)
+        }
+    }
+
+    private func save() {
+        guard store.save(host: login.host, username: login.username, password: password),
+              store.setNote(note, for: login) else {
+            problem = String(localized: "The password couldn\u{2019}t be saved. Try again.")
+            return
+        }
+        onSave(password, note.trimmingCharacters(in: .whitespacesAndNewlines))
+        dismiss()
+    }
+}
+
+private struct AddLoginField: ViewModifier {
+    let scheme: ColorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .zenFont(16, design: .rounded)
+            .foregroundStyle(Palette.ink(scheme))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 50)
     }
 }
 
@@ -448,9 +649,11 @@ private struct LoginDetailPage: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var password: String?
+    @State private var note: String?
     @State private var revealed = false
     @State private var confirmingDelete = false
     @State private var copied: String?
+    @State private var editing = false
 
     var body: some View {
         SettingsSubpage(title: "Password", scheme: scheme) {
@@ -468,6 +671,10 @@ private struct LoginDetailPage: View {
                         copy: password,
                         reveal: true
                     )
+                }
+                if let note, !note.isEmpty {
+                    SettingsHairline(scheme: scheme)
+                    field("Note", value: note, lines: nil)
                 }
             }
             .liftCard(scheme)
@@ -488,7 +695,22 @@ private struct LoginDetailPage: View {
             .liftCard(scheme)
         }
         // The list page already asked; the password is read only here.
-        .task { password = store.password(for: login) }
+        .task {
+            password = await store.password(for: login)
+            note = await store.note(for: login)
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Edit") { editing = true }
+                    .disabled(password == nil)
+            }
+        }
+        .navigationDestination(isPresented: $editing) {
+            EditLoginPage(login: login, store: store, password: password ?? "", note: note ?? "", scheme: scheme) { newPassword, newNote in
+                password = newPassword
+                note = newNote
+            }
+        }
         .confirmationDialog("Delete this password?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete password", role: .destructive) {
                 store.delete(login)
@@ -498,7 +720,7 @@ private struct LoginDetailPage: View {
         }
     }
 
-    private func field(_ title: LocalizedStringKey, value: String, copy: String? = nil, reveal: Bool = false) -> some View {
+    private func field(_ title: LocalizedStringKey, value: String, copy: String? = nil, reveal: Bool = false, lines: Int? = 2) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -508,7 +730,7 @@ private struct LoginDetailPage: View {
                     .zenFont(16, weight: .medium, design: reveal ? .monospaced : .rounded)
                     .foregroundStyle(Palette.ink(scheme))
                     .textSelection(.enabled)
-                    .lineLimit(2)
+                    .lineLimit(lines)
             }
             Spacer(minLength: 8)
             if reveal {
@@ -550,7 +772,7 @@ private struct UsernameListPage: View {
     private var store: UsernameStore { .shared }
     private var settings: CredentialSettings { .shared }
     @State private var deleting: SavedUsername?
-    @State private var copiedOver: Int?
+    @State private var copied: LoginStore.CopyResult?
 
     var body: some View {
         SettingsSubpage(title: "Saved usernames", scheme: scheme) {
@@ -570,7 +792,7 @@ private struct UsernameListPage: View {
                     .liftCard(scheme)
 
                     Button {
-                        copiedOver = LoginStore.shared.addUsernames(store.usernames)
+                        copied = LoginStore.shared.addUsernames(store.usernames)
                     } label: {
                         SettingsRow(
                             title: "Copy to saved passwords",
@@ -582,10 +804,8 @@ private struct UsernameListPage: View {
                     .buttonStyle(PressedButtonStyle())
                     .liftCard(scheme)
 
-                    if let copiedOver {
-                        Text(verbatim: copiedOver == 0
-                             ? String(localized: "Saved passwords already have all of them.")
-                             : String(localized: "Copied \(copiedOver) to saved passwords."))
+                    if let copied {
+                        Text(verbatim: Self.message(copied))
                             .zenFont(13, design: .rounded)
                             .foregroundStyle(Palette.ink(scheme).opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -604,6 +824,17 @@ private struct UsernameListPage: View {
         }
     }
 
+    /// What a copy did; a failure is said, never taken for "already there".
+    private static func message(_ result: LoginStore.CopyResult) -> String {
+        if result.failed > 0 {
+            return String(localized: "Couldn\u{2019}t copy to saved passwords. Try again.")
+        }
+        if result.added > 0 {
+            return String(localized: "Copied \(result.added) to saved passwords.")
+        }
+        return String(localized: "Saved passwords already have all of them.")
+    }
+
     private func row(_ entry: SavedUsername) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 1) {
@@ -618,6 +849,25 @@ private struct UsernameListPage: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if LoginStore.shared.contains(host: entry.host, username: entry.username) {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.45))
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel(Text("In saved passwords"))
+            } else {
+                // Just this one, for Full mode.
+                Button {
+                    copied = LoginStore.shared.addUsernames([entry])
+                } label: {
+                    Image(systemName: "arrow.right.doc.on.clipboard")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.ink(scheme).opacity(0.7))
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(PressedButtonStyle())
+                .accessibilityLabel(Text("Copy to saved passwords"))
+            }
             Button {
                 deleting = entry
             } label: {
@@ -697,6 +947,84 @@ private struct ToMovePage: View {
 
 /// Moves logins to another password app with Credential Exchange. Before
 /// iOS 26 it says what's missing instead.
+/// Brings in passwords exported by another browser or password app as a
+/// CSV file. Logins already here keep their password.
+private struct ImportLoginsButton: View {
+    let store: LoginStore
+    let scheme: ColorScheme
+
+    @State private var choosing = false
+    @State private var reading = false
+    @State private var result: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                result = nil
+                choosing = true
+            } label: {
+                SettingsRow(
+                    title: "Import from a CSV file",
+                    systemImage: "square.and.arrow.down",
+                    scheme: scheme,
+                    subtitle: "From Chrome, Safari, Firefox, Bitwarden, 1Password and others"
+                ) {
+                    if reading { ProgressView() }
+                }
+            }
+            .buttonStyle(PressedButtonStyle())
+            .disabled(reading)
+            .liftCard(scheme)
+            if let result {
+                Text(verbatim: result)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Palette.ink(scheme).opacity(0.6))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.commaSeparatedText, .plainText]) { picked in
+            guard case .success(let url) = picked else { return }
+            Task { await importFile(url) }
+        }
+    }
+
+    private func importFile(_ url: URL) async {
+        reading = true
+        defer { reading = false }
+        // Read off the main thread: the file may first come from iCloud.
+        let found = await Task.detached(priority: .userInitiated) { () -> LoginStore.CSVLogins? in
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 10_000_000,
+                  let data = try? Data(contentsOf: url) else { return nil }
+            let text = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+            return LoginStore.logins(csv: text)
+        }.value
+        guard let found else {
+            result = String(localized: "Couldn\u{2019}t read that file. Export your passwords as a CSV file and try again.")
+            return
+        }
+        guard !found.logins.isEmpty else {
+            result = String(localized: "No passwords found in that file.")
+            return
+        }
+        result = Self.message(store.importLogins(found))
+    }
+
+    static func message(_ result: LoginStore.ImportResult) -> String {
+        var parts: [String] = []
+        if result.added > 0 { parts.append(String(localized: "Added: \(result.added)")) }
+        if result.alreadyHere > 0 { parts.append(String(localized: "Already saved: \(result.alreadyHere)")) }
+        if result.skipped > 0 { parts.append(String(localized: "Skipped: \(result.skipped)")) }
+        if result.failed > 0 { parts.append(String(localized: "Not saved: \(result.failed)")) }
+        var message = parts.joined(separator: " \u{00B7} ")
+        if result.added > 0 {
+            message += "\n" + String(localized: "Now delete the CSV file: it holds your passwords unprotected.")
+        }
+        return message
+    }
+}
+
 private struct ExportLoginsButton: View {
     let store: LoginStore
     let logins: [SavedLogin]
@@ -771,31 +1099,6 @@ private struct ContactInfoPage: View {
 
     var body: some View {
         SettingsSubpage(title: "Contact info", scheme: scheme) {
-            VStack(spacing: 0) {
-                SettingsToggleRow(
-                    title: ZBrowserCode.shared.isSet ? "Lock with the Z-Browser code" : "Lock with Face ID",
-                    systemImage: ZBrowserCode.shared.isSet ? "lock.rectangle" : "faceid",
-                    scheme: scheme,
-                    subtitle: "Asked to open this page and before every fill",
-                    isOn: Binding(
-                        get: { settings.contactLocked },
-                        set: { on in
-                            if on {
-                                settings.contactLocked = true
-                            } else {
-                                // Only the owner takes the lock off.
-                                Task {
-                                    if await DeviceOwner.confirm(String(localized: "Remove the lock on your contact info")) {
-                                        settings.contactLocked = false
-                                    }
-                                }
-                            }
-                        }
-                    )
-                )
-            }
-            .liftCard(scheme)
-
             UnlockGate(
                 scheme: scheme,
                 reason: String(localized: "Show your contact info"),

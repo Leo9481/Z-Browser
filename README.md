@@ -98,7 +98,7 @@ This changed from Z-Sync. Z-Sync's share sheet saved a link into a Zen space. In
 - **Requested feature: userscripts.** Tampermonkey-style scripts that change how sites look and work. Tap **Install** on a script's page at [Greasy Fork](https://greasyfork.org) and confirm in the small notice, or add one from a link or a file in **Settings › Browser › Userscripts**. Scripts get the usual `GM_*` functions (saved values, `GM_xmlhttpRequest`, `GM_addStyle` and more); scripts that use them run apart from the page and from each other. They update from where they came from. Their saved values go in the locked part of a backup.
 - **Requested feature: Forget in history.** ☰ › **Forget in history** removes a site's pages from your history once its tabs close, subdomains included.
 - **Raindrop.io:** one-tap bookmark into a chosen collection, and your Raindrop bookmarks inside the browser. See [Linking Raindrop.io](#linking-raindropio).
-- **Requested feature: a smarter downloader.** Every download shows its percentage, MB of MB, speed in Mbps and time left, in the panel and in the small capsule. Files from https sites download over several connections at once, pause and resume (also after a relaunch), wait their turn in a queue, and retry by themselves after a dropped connection. ☰ › **Videos and links** lists the page's videos (HLS streams in your choice of quality, saved as one MP4) and its file links, to download several at once; live streams record until you tap Stop. The **+** in Downloads adds links you paste. How many at once, connections per file and the rest are in **Settings › Downloads**, with the default save folder you choose in Files. Videos protected with DRM can't be downloaded.
+- **Requested feature: a smarter downloader.** Every download shows its percentage, MB of MB, speed in Mbps and time left, in the panel and in the small capsule. Files from https sites download over several connections at once, pause and resume (also after a relaunch), wait their turn in a queue, and retry by themselves after a dropped connection. ☰ › **Videos and links** lists the page's videos (HLS streams in your choice of quality, saved as one MP4) and its file links, to download several at once; live streams record until you tap Stop. On iOS 26 and later, downloads keep going after you leave the app, with their progress on the Lock Screen and in the Dynamic Island (allow **Live Activities** when you sign the app, see [step 6](#step-6-sign-z-browser-with-the-required-settings)); on earlier versions they pause a short while after you leave and resume when you come back. The **+** in Downloads adds links you paste. How many at once, connections per file and the rest are in **Settings › Downloads**, with the default save folder you choose in Files. Videos protected with DRM can't be downloaded.
 - **Backups:** export, import, and automatic daily, weekly or monthly backups to a folder. With a password, a backup also includes sign-ins, VPN configs, cookies, history and private tabs, encrypted with AES-GCM.
 
 ## Installing
@@ -135,7 +135,7 @@ A certificate has two files, plus usually a password:
 - **A web signer** ([flarestore.app/signer](https://flarestore.app/signer/)), which signs an `.ipa` in the browser.
 - **The FlareStore app**, an on-device app store and signer. Once it's installed, you import, sign and install apps directly on your iPhone or iPad, with no computer.
 
-Other signers (SideStore, AltStore, Sideloadly, ESign and similar) also work, with the same two settings under similar names (see [step 6](#step-6-sign-z-browser-with-the-two-required-settings)).
+Other signers (SideStore, AltStore, Sideloadly, ESign and similar) also work, with the same settings under similar names (see [step 6](#step-6-sign-z-browser-with-the-required-settings)).
 
 ### Step 1: Get your device's UDID
 
@@ -199,20 +199,23 @@ If you installed FlareStore with the web signer in step 3, it usually imports th
 2. In FlareStore, go to the home page, tap **+ Import**, and choose the `.ipa`. You can also open the `.ipa` in Files and share it to FlareStore.
 3. Z-Browser appears in FlareStore's **Library** tab.
 
-### Step 6: Sign Z-Browser with the two required settings
+### Step 6: Sign Z-Browser with the required settings
 
 1. In **Library**, tap Z-Browser.
 2. Tap **Edit** before signing, so you can change the signing settings.
 3. In the **Capabilities** section, tick **Document Browser**.
-4. In the **Signing options** section, turn on **Fix Files import (App ID)**.
-5. Leave the Bundle ID, name and the rest as they are. Keeping the same Bundle ID is what lets future updates install over the old version and keep your data.
-6. Make sure your certificate is selected, then tap **Sign**.
+4. Also in **Capabilities**, allow **Live Activities** (iOS 26 and later).
+5. In the **Signing options** section, turn on **Fix Files import (App ID)**.
+6. Leave the Bundle ID, name and the rest as they are. Keeping the same Bundle ID is what lets future updates install over the old version and keep your data.
+7. Make sure your certificate is selected, then tap **Sign**.
 
 **Why these two settings matter.** Z-Browser opens files and folders you pick in the Files app: a custom download folder, VPN configs added from Files, and backups you import. iOS only hands a picked file or folder back to an app that is signed for it.
 - **Document Browser** gives Z-Browser the capability to browse and open documents from Files.
 - **Fix Files import (App ID)** corrects the app ID Z-Browser is signed with, which iOS checks before it hands the picked file or folder back. Without it, the file picker opens, but tapping **Open** does nothing.
 
 Without them, Z-Browser still works, but those features don't. Saving downloads to Z-Browser's own folder works either way.
+
+**Why Live Activities.** On iOS 26 and later, downloads keep going after you leave Z-Browser, and iOS shows their progress as a Live Activity on the Lock Screen and in the Dynamic Island, where you can also stop them. Allow Live Activities when you sign so iOS can show it. Without it, downloads still work; they pause a short while after you leave the app and resume when you come back.
 
 ### Step 7: Install
 
@@ -224,7 +227,7 @@ Without them, Z-Browser still works, but those features don't. Saving downloads 
 ### Updating to a new version
 
 1. **Back up first.** In Z-Browser, open **Settings → Backup** and export a backup. Set a password if you want sign-ins, VPN configs, cookies and private tabs included.
-2. Download the new `.ipa` from [Releases](../../releases), then import it into FlareStore and sign it exactly as in steps 5 and 6, with **Document Browser** and **Fix Files import (App ID)** on again.
+2. Download the new `.ipa` from [Releases](../../releases), then import it into FlareStore and sign it exactly as in steps 5 and 6, with **Document Browser**, **Live Activities** and **Fix Files import (App ID)** on again.
 3. Install it. With the same certificate and Bundle ID, it replaces the old version and keeps all your data.
 
 Don't delete Z-Browser before updating: deleting the app deletes its data.
@@ -241,6 +244,7 @@ Z-Browser then shows up in the app's list of sources, and each new release appea
 
 ### Troubleshooting
 
+- **Downloads stop soon after leaving the app (iOS 26 and later):** re-sign with **Live Activities** allowed (step 6), then install again. Your data stays.
 - **The Files picker opens but "Open" does nothing:** re-sign with **Document Browser** and **Fix Files import (App ID)** on (step 6), then install again. Your data stays.
 - **Z-Browser or FlareStore suddenly won't open:** the certificate may have expired (after one year) or been revoked by Apple. Check it with FlareStore's certificate checker. With a new certificate, re-sign and reinstall; your data stays as long as you don't delete the app.
 - **The install prompt doesn't appear:** allow `*.flarestore.vip` and `localhost.flarestore.vip` in any system-wide ad blocker, VPN or DNS filter (step 3).

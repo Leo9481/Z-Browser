@@ -11,9 +11,14 @@ struct DetectedMedia: Identifiable, Equatable {
     var id: URL { url }
     let url: URL
     let kind: Kind
-    /// The page that played it.
+    /// The page that played it: the frame's own address when a frame did,
+    /// so its requests carry what the frame's player sends.
     let pageURL: URL?
     let pageTitle: String
+    /// A stream known only by an address that looks like a playlist (no
+    /// `.m3u8` in the name, as some players serve them): listed once its
+    /// playlist reads, dropped if it isn't one.
+    var isGuess = false
 }
 
 /// Watches pages for media without changing them: it reads the requests the
@@ -33,7 +38,9 @@ enum PageMedia {
             source: script,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: false,
-            in: .page
+            // Apart from the page's own scripts: a page can neither see the
+            // finder nor post to it, so it can't list addresses of its own.
+            in: .defaultClient
         ))
     }
 
@@ -67,22 +74,39 @@ enum PageMedia {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
             let isMain = message.frameInfo.isMainFrame
+            let frameURL = message.frameInfo.request.url
             MainActor.assumeIsolated {
-                if let agent = body["ua"] as? String, !agent.isEmpty, DownloadManager.shared.userAgent != agent {
-                    DownloadManager.shared.userAgent = agent
-                }
-                guard let model, let text = body["url"] as? String, let url = URL(string: text),
-                      let kind = PageMedia.kind(of: url) else { return }
+                guard let model, let text = body["url"] as? String, let url = URL(string: text) else { return }
+                let known = PageMedia.kind(of: url)
+                let guess = known == nil && body["guess"] as? Bool == true && PageMedia.looksLikePlaylist(url)
+                guard let kind = known ?? (guess ? .hls : nil) else { return }
                 guard !model.pageMedia.contains(where: { $0.url == url }), model.pageMedia.count < PageMedia.limit else { return }
                 let title = isMain ? (body["title"] as? String ?? "") : ""
+                let frame = frameURL.flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
                 model.pageMedia.append(DetectedMedia(
                     url: url,
                     kind: kind,
-                    pageURL: model.pageURL,
-                    pageTitle: title.isEmpty ? model.pageTitle : title
+                    pageURL: isMain ? model.pageURL : (frame ?? model.pageURL),
+                    pageTitle: title.isEmpty ? model.pageTitle : title,
+                    isGuess: guess
                 ))
             }
         }
+    }
+
+    /// An address a player may load a playlist from without naming it
+    /// `.m3u8`: "m3u8" somewhere in it, or a path part called playlist,
+    /// manifest or master (`https://host/playlist/803138?token=…`).
+    static func looksLikePlaylist(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https" else { return false }
+        if url.absoluteString.lowercased().contains("m3u8") { return true }
+        let parts = url.path.lowercased().split(separator: "/")
+        return parts.contains { ["playlist", "manifest", "master"].contains(String($0)) }
+    }
+
+    /// Printable ASCII and not too long, as real ones are.
+    static func isPlausibleUserAgent(_ text: String) -> Bool {
+        !text.isEmpty && text.utf8.count <= 512 && text.unicodeScalars.allSatisfy { (0x20...0x7E).contains($0.value) }
     }
 
     static let script = """
@@ -92,35 +116,44 @@ enum PageMedia {
       if (!handler) return;
       var seen = new Set();
       var pattern = /\\.(m3u8|mpd|mp4|m4v|mov|webm|mkv|mp3|m4a|ogg|oga|opus|flac|wav)(?:[?#]|$)/i;
-      var sentAgent = false;
-      function report(address) {
+      // Asked for by the page's own requests, or given to a video element,
+      // with an address that may be a playlist without the name: checked in
+      // the app before it's listed.
+      var maybe = /m3u8|(^|\\/)(playlist|manifest|master)(\\/|$)/i;
+      function report(address, requested) {
         if (!address || typeof address !== 'string') return;
         if (address.indexOf('blob:') === 0 || address.indexOf('data:') === 0) return;
         var absolute;
         try { absolute = new URL(address, location.href).href; } catch (e) { return; }
         var path = absolute.split('#')[0];
         try { path = new URL(absolute).pathname; } catch (e) {}
-        if (!pattern.test(path)) return;
+        var named = pattern.test(path);
+        var guess = !named && requested && absolute.indexOf('https:') === 0 && maybe.test(absolute.split('#')[0]);
+        if (!named && !guess) return;
         if (seen.has(absolute)) return;
         seen.add(absolute);
         var message = { url: absolute, title: document.title || '' };
-        if (!sentAgent) { message.ua = navigator.userAgent; sentAgent = true; }
+        if (guess) message.guess = true;
         try { handler.postMessage(message); } catch (e) {}
       }
       function element(target) {
         if (!target || !target.tagName) return;
         var tag = target.tagName.toLowerCase();
         if (tag !== 'video' && tag !== 'audio') return;
-        report(target.currentSrc || target.src);
+        // What a player hands to the element is what it plays: an address
+        // without .m3u8 may still be its playlist (iOS's own player loads it).
+        report(target.currentSrc || target.src, true);
         var sources = target.querySelectorAll ? target.querySelectorAll('source[src]') : [];
-        for (var i = 0; i < sources.length; i++) report(sources[i].src);
+        for (var i = 0; i < sources.length; i++) report(sources[i].src, true);
       }
       ['loadstart', 'loadedmetadata', 'play'].forEach(function (type) {
         document.addEventListener(type, function (event) { element(event.target); }, true);
       });
       try {
         var observer = new PerformanceObserver(function (list) {
-          list.getEntries().forEach(function (entry) { report(entry.name); });
+          list.getEntries().forEach(function (entry) {
+            report(entry.name, entry.initiatorType === 'xmlhttprequest' || entry.initiatorType === 'fetch');
+          });
         });
         observer.observe({ type: 'resource', buffered: true });
       } catch (e) {}
@@ -172,7 +205,9 @@ enum PageMedia {
           return out;
         })();
         """
-        let raw = (try? await webView.evaluateJavaScript(script)) as? [[Any]] ?? []
+        // Read apart from the page's scripts, which can't change what
+        // links say there.
+        let raw = (try? await webView.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient)) as? [[Any]] ?? []
         var seen = Set<URL>()
         var result: [Link] = []
         for entry in raw {
@@ -216,15 +251,13 @@ struct StreamInfo: Equatable {
     var isProtected = false
 
     /// Reads the playlist (and the first quality's, for live and length).
-    static func load(_ url: URL, headers: [String: String]) async throws -> StreamInfo {
-        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration() }
+    static func load(_ url: URL, headers: RequestHeaders) async throws -> StreamInfo {
+        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration(for: [url]) }
         guard let configuration = made else { throw URLError(.notConnectedToInternet) }
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: RedirectGuard(headers: headers), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         func text(_ address: URL) async throws -> String {
-            var request = URLRequest(url: address)
-            for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await session.data(for: headers.request(address))
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw HTTPError(status: http.statusCode)
             }

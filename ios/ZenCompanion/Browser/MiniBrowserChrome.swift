@@ -589,7 +589,9 @@ struct MiniBrowserChrome<NavBar: View>: View {
 
             // The camera: ring light and back flash. Then the site's own
             // keeping: a private page's sign-in, or a page's history.
-            VStack(spacing: 0) {
+            // The big cards are AnyView: nested whole, the menu's view type
+            // got so deep that resolving it ran out of stack and crashed.
+            AnyView(VStack(spacing: 0) {
                 RingLightMenuRows(ink: ink) {
                     withAnimation(motion) { model.collapseMenu() }
                     RingLight.shared.showsPill = true
@@ -614,12 +616,12 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 }
             }
             .padding(.horizontal, 14)
-            .liftCard(scheme)
+            .liftCard(scheme))
 
             // The page tools, grouped into one card. The rows keep their
             // dividers inside it, so the card reads as a list rather than
             // four chips.
-            VStack(spacing: 0) {
+            AnyView(VStack(spacing: 0) {
                 if pages.keepsOnlyChosenPages {
                     keepRow
                     rowDivider
@@ -645,15 +647,23 @@ struct MiniBrowserChrome<NavBar: View>: View {
                 homeScreenRow
             }
             .padding(.horizontal, 14)
-            .liftCard(scheme)
+            .liftCard(scheme))
 
             // Its own card: one destination, not a group.
             siteSettingsRow
                 .liftCard(scheme)
 
             if !BrowserVPN.shared.usableProfiles.isEmpty {
-                vpnRow
-                    .liftCard(scheme)
+                AnyView(VStack(spacing: 0) {
+                    vpnRow
+                    if BrowserVPN.shared.isEnabled, let host = model.blockingHost {
+                        rowDivider
+                            .padding(.horizontal, 14)
+                        vpnSkipRow(host)
+                            .padding(.horizontal, 14)
+                    }
+                }
+                .liftCard(scheme))
             }
 
             actionRow
@@ -1311,6 +1321,40 @@ struct MiniBrowserChrome<NavBar: View>: View {
         }
         .menuOrder(.fixed)
         .buttonStyle(CardPressStyle())
+    }
+
+    /// "Skip the VPN on this site", under the VPN while it's on: the site
+    /// goes out directly (`BrowserVPN.skippedSites`; listed and explained on
+    /// the VPN page).
+    private func vpnSkipRow(_ host: String) -> some View {
+        let site = BrowserVPN.siteKey(of: host)
+        return HStack(spacing: 12) {
+            Image(systemName: "arrow.triangle.branch")
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Skip the VPN on this site")
+                    .zenFont(16, weight: .medium, design: .rounded)
+                    .lineLimit(2)
+                Text(verbatim: site)
+                    .zenFont(13, design: .rounded)
+                    .foregroundStyle(Color.primary.opacity(0.6))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: Binding(
+                get: { BrowserVPN.shared.skips(host: host) },
+                set: {
+                    BrowserVPN.shared.setSkips($0, host: host)
+                    model.vpnSkipChanged()
+                }
+            ))
+            .labelsHidden()
+            .tint(ink)
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .onChange(of: BrowserVPN.shared.skips(host: host)) { _, _ in AppServices.haptics.selectionChanged() }
     }
 
     private func vpnStatusText(_ vpn: BrowserVPN, current: String?) -> String {
