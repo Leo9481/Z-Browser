@@ -133,10 +133,10 @@ final class WhatsNewTests: XCTestCase {
     func testReleaseHasCompleteHeaderContent() {
         let release = WhatsNewRelease.latest
 
-        XCTAssertEqual(release.title, "Z-Browser 2.4.0")
+        XCTAssertEqual(release.title, "Z-Browser 2.5.0")
         XCTAssertEqual(
             release.subtitle,
-            "Run userscripts, and lock Z-Browser with its own code."
+            "Faster downloads, saved videos and stronger privacy."
         )
         XCTAssertEqual(release.featuresHeading, "NEW IN THIS VERSION")
         XCTAssertFalse(release.heroAccessibilityLabel.isEmpty)
@@ -164,7 +164,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(
             WhatsNewRelease.latest.items.map(\.title),
             [
-                "Userscripts", "Install from Greasy Fork", "Z-Browser code", "Face ID with the code",
+                "Download manager", "Save videos and streams", "Fingerprint protection", "Skip the VPN on a site",
             ]
         )
     }

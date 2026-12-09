@@ -32366,48 +32366,48 @@
         }
       }
     },
-    "Save videos and live streams": {
+    "Save videos and streams": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Videos und Livestreams speichern"
+            "value": "Videos und Streams speichern"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Guarda vídeos y directos"
+            "value": "Guarda vídeos y streams"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enregistrez vidéos et directs"
+            "value": "Enregistrez vidéos et flux"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salva video e dirette"
+            "value": "Salva video e stream"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Salve vídeos e transmissões ao vivo"
+            "value": "Salve vídeos e streams"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранение видео и трансляций"
+            "value": "Сохранение видео и стримов"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存视频和直播"
+            "value": "保存视频和串流"
           }
         }
       }

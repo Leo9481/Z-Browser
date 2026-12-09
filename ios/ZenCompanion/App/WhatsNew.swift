@@ -33,7 +33,7 @@ struct WhatsNewRelease: Equatable {
         featuresHeading: String(localized: "NEW IN THIS VERSION"),
         items: [
             WhatsNewItem(id: "download-manager", title: String(localized: "Download manager")),
-            WhatsNewItem(id: "save-videos", title: String(localized: "Save videos and live streams")),
+            WhatsNewItem(id: "save-videos", title: String(localized: "Save videos and streams")),
             WhatsNewItem(id: "fingerprint-protection", title: String(localized: "Fingerprint protection")),
             WhatsNewItem(id: "skip-vpn-site", title: String(localized: "Skip the VPN on a site"))
         ]
