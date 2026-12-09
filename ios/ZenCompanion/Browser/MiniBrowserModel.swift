@@ -1462,23 +1462,30 @@ final class MiniBrowserModel {
         reloadForBlocking()
     }
 
-    /// Sites a skipped site's player loads from, gathered on this page for
-    /// one question.
-    @ObservationIgnored private var vpnCompanions = (page: URL?.none, owners: [String]())
+    /// Sites a skipped site's player loads from, gathered on this site for
+    /// one question. Kept by site, not address: a page's address may change
+    /// while its player starts (animeunity's does), which dropped the
+    /// question before it was asked.
+    @ObservationIgnored private var vpnCompanions = (site: String?.none, owners: [String]())
     @ObservationIgnored private var vpnCompanionTask: Task<Void, Never>?
 
     /// The player of a site that skips the VPN loads from sites that don't
     /// yet: once they're all in, the reader is asked whether they skip it
     /// too, and the page reloads on a yes so the video comes through them.
     func vpnCompanionsFound(_ owners: [String]) {
-        let page = currentURL.map(Self.withoutFragment)
-        if vpnCompanions.page != page { vpnCompanions = (page, []) }
+        guard let site = currentURL?.host.map(BrowserVPN.siteKey) else { return }
+        if vpnCompanions.site != site { vpnCompanions = (site, []) }
         for owner in owners where !vpnCompanions.owners.contains(owner) { vpnCompanions.owners.append(owner) }
-        vpnCompanionTask?.cancel()
+        // One question for what comes in over a moment and a half: the wait
+        // isn't started again by each new report, so a player that keeps
+        // finding servers can't put the question off for ever.
+        guard vpnCompanionTask == nil else { return }
         vpnCompanionTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled, let self, self.currentURL.map(Self.withoutFragment) == page,
-                  let host = self.currentURL?.host else { return }
+            guard let self else { return }
+            self.vpnCompanionTask = nil
+            guard self.currentURL?.host.map(BrowserVPN.siteKey) == site else { return }
+            let host = site
             let owners = self.vpnCompanions.owners
             self.vpnCompanions.owners = []
             guard !owners.isEmpty else { return }
