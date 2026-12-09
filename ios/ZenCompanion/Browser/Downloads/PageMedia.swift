@@ -252,7 +252,7 @@ struct StreamInfo: Equatable {
 
     /// Reads the playlist (and the first quality's, for live and length).
     static func load(_ url: URL, headers: RequestHeaders) async throws -> StreamInfo {
-        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration(for: [url, headers.page]) }
+        let made = await MainActor.run { BrowserVPN.shared.userScriptConfiguration(for: [url]) }
         guard let configuration = made else { throw URLError(.notConnectedToInternet) }
         let session = URLSession(configuration: configuration, delegate: RedirectGuard(headers: headers), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }

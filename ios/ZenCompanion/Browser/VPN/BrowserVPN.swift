@@ -589,9 +589,9 @@ final class BrowserVPN {
     /// while it is on but not connected. No cookies and no cache, so
     /// nothing is shared with pages, site icons or other scripts.
     ///
-    /// Requests for [addresses] (a download and the page it came from) go
-    /// out directly when one belongs to a site that skips the VPN, or to a
-    /// site its player loads from: those servers refuse the VPN.
+    /// Requests for [addresses] (a download's own address) go out directly
+    /// when one belongs to a site that skips the VPN, or to a site its
+    /// player loads from: those servers refuse the VPN.
     func userScriptConfiguration(for addresses: [URL?] = []) -> URLSessionConfiguration? {
         let direct = addresses.contains { goesDirect(host: $0?.host) }
         if isEnabled, port == nil, !direct { return nil }

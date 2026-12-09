@@ -268,9 +268,15 @@ final class DownloadManagerTests: XCTestCase {
         }
         let jar = [try cookie("strict", .sameSiteStrict), try cookie("lax", .sameSiteLax), try cookie("none", nil)]
         let url = URL(string: "https://www.victim.com/action.m3u8")!
-        let fromOther = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar).fields(for: url)["Cookie"] ?? ""
-        XCTAssertFalse(fromOther.contains("strict="))
-        XCTAssertTrue(fromOther.contains("lax="))
+        // What a page's player asks for: no other site's cookies at all.
+        let fromOther = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar).fields(for: url)["Cookie"]
+        XCTAssertNil(fromOther)
+        // A file link opened: Lax and unmarked ones, never Strict.
+        let linked = RequestHeaders(page: URL(string: "https://evil.example/")!, cookies: jar, isNavigation: true)
+            .fields(for: url)["Cookie"] ?? ""
+        XCTAssertFalse(linked.contains("strict="))
+        XCTAssertTrue(linked.contains("lax="))
+        XCTAssertTrue(linked.contains("none="))
         let fromOwn = RequestHeaders(page: URL(string: "https://victim.com/")!, cookies: jar).fields(for: url)["Cookie"] ?? ""
         XCTAssertTrue(fromOwn.contains("strict="))
     }

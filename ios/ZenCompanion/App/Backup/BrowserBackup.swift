@@ -276,6 +276,8 @@ final class BrowserBackup {
             // a restored backup (its open part can be edited by anyone who
             // has the file) must not take a lock off.
             "zbrowsercode.", "privatetabs.lock", "contactinfo.locked", "logins.hybridauth",
+            // About this iPhone's Keychain and tasks, not settings.
+            "logins.tomovecount", "downloads.backgroundtaskpending",
         ]
         if prefixes.contains(where: lower.hasPrefix) { return false }
         if let data = value as? Data, data.count > 256 * 1024 { return false }

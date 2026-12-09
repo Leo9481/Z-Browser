@@ -199,7 +199,9 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         let cookies = webView?.configuration.websiteDataStore.httpCookieStore
         Task { @MainActor in
             if let agent = await Self.browserAgent(of: webView) { self.userAgent = agent }
-            self.headers[id] = await Self.requestHeaders(page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
+            var headers = await Self.requestHeaders(page: item.pageURL, cookies: cookies, userAgent: self.userAgent)
+            headers.isNavigation = item.kind == .file
+            self.headers[id] = headers
             self.schedule()
         }
         return id
@@ -395,9 +397,10 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
 
     /// Nil while the browser VPN is on but not connected: nothing may leave
     /// outside it, so downloads wait.
-    /// Direct for a site that skips the VPN (`BrowserVPN.goesDirect`).
+    /// Direct when the download's own address belongs to a site that skips
+    /// the VPN (`BrowserVPN.goesDirect`), not merely the page it came from.
     private func configuration(for item: DownloadItem) -> URLSessionConfiguration? {
-        guard let configuration = BrowserVPN.shared.userScriptConfiguration(for: [item.url, item.pageURL]) else { return nil }
+        guard let configuration = BrowserVPN.shared.userScriptConfiguration(for: [item.url]) else { return nil }
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 7 * 24 * 3600
         return configuration
@@ -410,7 +413,7 @@ final class DownloadManager: NSObject, UIDocumentPickerDelegate {
         let id = item.id
         let folder = workFolder(id)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let requestHeaders = headers[id] ?? RequestHeaders(userAgent: userAgent, page: item.pageURL)
+        let requestHeaders = headers[id] ?? RequestHeaders(userAgent: userAgent, page: item.pageURL, isNavigation: item.kind == .file)
         items[index].state = finishNow ? .finishing : .running
         items[index].failure = nil
         meters[id] = DownloadSpeed()

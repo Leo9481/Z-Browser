@@ -17,6 +17,13 @@ struct RequestHeaders: @unchecked Sendable {
     /// The page's cookie jar when the download was added. Each request picks
     /// out the ones that apply to its own address.
     var cookies: [HTTPCookie] = []
+    /// A file link the reader chose, as when a link is opened: another
+    /// site's address may get its cookies (not SameSite=Strict ones). Off
+    /// for what a page's player asks for (a stream's playlist, pieces,
+    /// keys): WebKit sends another site's cookies with none of those, so
+    /// neither does a download (nor a check of a guessed playlist, which a
+    /// page could point anywhere).
+    var isNavigation = false
 
     /// The headers for one request to `url`.
     func fields(for url: URL) -> [String: String] {
@@ -29,13 +36,13 @@ struct RequestHeaders: @unchecked Sendable {
             // address to the same site, only the site to others.
             result["Referer"] = Self.origin(of: url) == origin ? Self.referrer(page) : origin + "/"
         }
-        // As for the page's own requests: a SameSite=Strict cookie never
-        // goes to another site's address. (Lax ones would go with a plain
-        // link the page opens, so they're kept.)
+        // As the browser would: another site's address gets its cookies only
+        // for a link opened (`isNavigation`), and never SameSite=Strict ones.
         let crossSite = page.map { BrowsingData.site(of: $0.host) != BrowsingData.site(of: url.host) } ?? false
         let applying = cookies.filter { cookie in
             guard DownloadManager.cookie(cookie, appliesTo: url) else { return false }
-            return !(crossSite && cookie.sameSitePolicy == .sameSiteStrict)
+            guard crossSite else { return true }
+            return isNavigation && cookie.sameSitePolicy != .sameSiteStrict
         }
         if let value = HTTPCookie.requestHeaderFields(with: applying)["Cookie"], !value.isEmpty {
             result["Cookie"] = value
