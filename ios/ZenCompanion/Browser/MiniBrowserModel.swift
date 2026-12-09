@@ -1452,14 +1452,14 @@ final class MiniBrowserModel {
         guard webView != nil, let appliedShield,
               appliedShield != FingerprintShield.Settings.current(host: currentURL?.host)
                 || appliedVPNSkip != BrowserVPN.shared.skipsNow(host: currentURL?.host) else { return }
-        reloadForBlocking()
+        reloadForBlocking(newRoute: true)
     }
 
     /// "Skip the VPN on this site" changed in the menu: the page reloads
     /// on its new route (the others of the site with the notification).
     func vpnSkipChanged() {
         guard webView != nil else { return }
-        reloadForBlocking()
+        reloadForBlocking(newRoute: true)
     }
 
     /// Sites a skipped site's player loads from, gathered on this site for
@@ -1497,7 +1497,7 @@ final class MiniBrowserModel {
                 actionTitle: String(localized: "Skip VPN"),
                 action: { [weak self] in
                     guard BrowserVPN.shared.addCompanions(owners, toSiteOf: host) else { return }
-                    self?.reloadForBlocking()
+                    self?.reloadForBlocking(newRoute: true)
                 },
                 secondTitle: String(localized: "Not now"),
                 secondAction: { BrowserVPN.shared.declineCompanions(owners, toSiteOf: host) }
@@ -1505,10 +1505,15 @@ final class MiniBrowserModel {
         }
     }
 
-    private func reloadForBlocking() {
+    /// Reloads with the page's current scripts. On a new route (through the
+    /// VPN or around it), everything is fetched again rather than taken
+    /// from the cache: what came the old way can be tied to its address
+    /// (a video player's token), and fails on the new one until the app
+    /// restarts.
+    private func reloadForBlocking(newRoute: Bool = false) {
         userScriptPageURL = currentURL
         applyBlocking(host: currentURL?.host)
-        webView?.reload()
+        if newRoute { webView?.reloadFromOrigin() } else { webView?.reload() }
     }
 
     private func applyBlocking(host: String?) {
