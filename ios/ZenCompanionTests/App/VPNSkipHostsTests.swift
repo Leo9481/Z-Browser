@@ -38,17 +38,29 @@ final class VPNSkipHostsTests: XCTestCase {
       var m = /^https?:\\/\\/([^\\/?#:]+)/i.exec(address);
       if (!m) throw new TypeError('bad');
       this.hostname = m[1].toLowerCase();
+      this.href = address;
     }
     var listeners = {};
     var hasMedia = false;
+    var playerFrames = [];
     var document = {
       readyState: 'complete',
+      documentElement: { nodeType: 1, tagName: 'HTML', querySelectorAll: function () { return playerFrames; } },
       addEventListener: function (type, fn) { listeners[type] = fn; },
       querySelector: function () { return hasMedia ? {} : null; }
     };
     var observerCallback = null;
     function PerformanceObserver(fn) { observerCallback = fn; }
     PerformanceObserver.prototype.observe = function () {};
+    var playlists = {};
+    function fetch(address) {
+      var found = playlists[address];
+      return Promise.resolve({
+        ok: true,
+        headers: { get: function () { return found ? 'application/vnd.apple.mpegurl' : 'video/mp4'; } },
+        text: function () { return Promise.resolve(found || ''); }
+      });
+    }
     function load(name, kind) {
       observerCallback({ getEntries: function () { return [{ name: name, initiatorType: kind }]; } });
     }
@@ -93,6 +105,47 @@ final class VPNSkipHostsTests: XCTestCase {
         listeners.loadstart({ target: { tagName: 'VIDEO' } });
         """)
         XCTAssertEqual(posted(context), ["player.example", "playlist.example"])
+    }
+
+    /// A player that can't start through the VPN never reports itself: the
+    /// page around it names its frame.
+    func testThePageNamesItsPlayerFrame() {
+        let context = JSContext()!
+        context.exceptionHandler = { _, error in XCTFail("JS: \(error?.toString() ?? "?")") }
+        context.evaluateScript(Self.stubs)
+        context.evaluateScript("""
+        location.href = 'https://www.site.example/watch/1';
+        playerFrames = [{ nodeType: 1, tagName: 'IFRAME', src: 'https://player.example/embed/1' }];
+        """)
+        context.evaluateScript(VPNSkipHosts.script)
+        XCTAssertEqual(posted(context), ["player.example"])
+    }
+
+    /// A stream iOS plays itself: its playlist names the servers its pieces
+    /// come from, the variant's included.
+    func testAStreamsPlaylistNamesItsServers() {
+        let context = context(hasMedia: false)
+        context.evaluateScript("""
+        playlists['https://player.example/playlist/1'] =
+          '#EXTM3U\\n#EXT-X-STREAM-INF:BANDWIDTH=1\\nhttps://player.example/playlist/1?rendition=720p\\n';
+        playlists['https://player.example/playlist/1?rendition=720p'] =
+          '#EXTM3U\\n#EXT-X-KEY:METHOD=AES-128,URI="https://keys.example/k"\\n#EXTINF:4,\\nhttps://cdn1.stream.example/a.ts\\n';
+        listeners.loadstart({ target: { tagName: 'VIDEO', currentSrc: 'https://player.example/playlist/1' } });
+        """)
+        // The playlists are read in later turns: let them come in.
+        context.evaluateScript("0;")
+        context.evaluateScript("0;")
+        XCTAssertEqual(posted(context), ["player.example", "keys.example", "cdn1.stream.example"])
+    }
+
+    /// A plain video file is only named, never read.
+    func testAVideoFileIsNotRead() {
+        let context = context(hasMedia: false)
+        context.evaluateScript("""
+        listeners.loadstart({ target: { tagName: 'VIDEO', currentSrc: 'https://files.example/movie.mp4' } });
+        """)
+        context.evaluateScript("0;")
+        XCTAssertEqual(posted(context), ["player.example", "files.example"])
     }
 
     @MainActor
