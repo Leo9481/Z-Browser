@@ -1611,7 +1611,7 @@ private struct BrowserVPNSettingsPage: View {
                 .liftCard(scheme)
             }
 
-            Text("Some sites refuse visitors coming from a VPN, or their videos won\u{2019}t play through one. The sites here go out directly, without the VPN, and see your real address. So do the servers their video players load from, found while a video plays and listed under each site.")
+            Text("Some sites refuse visitors coming from a VPN, or their videos won\u{2019}t play through one. The sites here go out directly, without the VPN, and see your real address. While a video plays, Z-Browser finds the servers its player loads from and asks before they skip the VPN too; the ones you allow are listed under each site.")
                 .zenFont(13, design: .rounded)
                 .foregroundStyle(Palette.ink(scheme).opacity(0.55))
                 .frame(maxWidth: .infinity, alignment: .leading)

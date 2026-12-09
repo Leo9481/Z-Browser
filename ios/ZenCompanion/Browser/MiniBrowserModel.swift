@@ -1462,24 +1462,39 @@ final class MiniBrowserModel {
         reloadForBlocking()
     }
 
-    /// Automatic reloads for a skipped site's player, on this page.
-    @ObservationIgnored private var vpnSkipReloads = (page: URL?.none, count: 0)
-    @ObservationIgnored private var vpnSkipReloadTask: Task<Void, Never>?
+    /// Sites a skipped site's player loads from, gathered on this page for
+    /// one question.
+    @ObservationIgnored private var vpnCompanions = (page: URL?.none, owners: [String]())
+    @ObservationIgnored private var vpnCompanionTask: Task<Void, Never>?
 
-    /// The player of a site that skips the VPN loaded from sites it didn't
-    /// know yet, now skipping it too: the page reloads once they're all in,
-    /// so the video comes through them. A few times per page at most.
-    func vpnSkipGrew() {
+    /// The player of a site that skips the VPN loads from sites that don't
+    /// yet: once they're all in, the reader is asked whether they skip it
+    /// too, and the page reloads on a yes so the video comes through them.
+    func vpnCompanionsFound(_ owners: [String]) {
         let page = currentURL.map(Self.withoutFragment)
-        if vpnSkipReloads.page != page { vpnSkipReloads = (page, 0) }
-        guard vpnSkipReloads.count < 3 else { return }
-        vpnSkipReloadTask?.cancel()
-        vpnSkipReloadTask = Task { @MainActor [weak self] in
+        if vpnCompanions.page != page { vpnCompanions = (page, []) }
+        for owner in owners where !vpnCompanions.owners.contains(owner) { vpnCompanions.owners.append(owner) }
+        vpnCompanionTask?.cancel()
+        vpnCompanionTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled, let self, self.currentURL.map(Self.withoutFragment) == page else { return }
-            self.vpnSkipReloads.count += 1
-            self.showNotice(String(localized: "This site\u{2019}s video servers skip the VPN too. Reloading\u{2026}"), symbol: "arrow.triangle.branch")
-            self.reloadForBlocking()
+            guard !Task.isCancelled, let self, self.currentURL.map(Self.withoutFragment) == page,
+                  let host = self.currentURL?.host else { return }
+            let owners = self.vpnCompanions.owners
+            self.vpnCompanions.owners = []
+            guard !owners.isEmpty else { return }
+            // The first two by name: usually all there are.
+            let names = owners.prefix(2).joined(separator: ", ") + (owners.count > 2 ? "\u{2026}" : "")
+            self.showNotice(
+                String(localized: "Video here also comes from \(names). Let it skip the VPN too?"),
+                symbol: "arrow.triangle.branch",
+                actionTitle: String(localized: "Skip VPN"),
+                action: { [weak self] in
+                    guard BrowserVPN.shared.addCompanions(owners, toSiteOf: host) else { return }
+                    self?.reloadForBlocking()
+                },
+                secondTitle: String(localized: "Not now"),
+                secondAction: { BrowserVPN.shared.declineCompanions(owners, toSiteOf: host) }
+            )
         }
     }
 

@@ -94,4 +94,23 @@ final class VPNSkipHostsTests: XCTestCase {
         """)
         XCTAssertEqual(posted(context), ["player.example", "playlist.example"])
     }
+
+    @MainActor
+    func testOtherSitesAreOnlyOfferedNeverAdded() {
+        let vpn = BrowserVPN.shared
+        let site = "zbtest-skipped.com"
+        vpn.setSkips(true, host: "www." + site)
+        defer { vpn.removeSkippedSite(site) }
+        let found = vpn.newCompanions(
+            ["cdn.player-zbtest.net", "a.player-zbtest.net", "img." + site, "github.io"],
+            toSiteOf: "www." + site
+        )
+        // One owner each, not the site itself, never a whole shared host.
+        XCTAssertEqual(found, ["player-zbtest.net"])
+        XCTAssertEqual(vpn.skippedSites[site], [], "asked, not added")
+        vpn.declineCompanions(found, toSiteOf: site)
+        XCTAssertEqual(vpn.newCompanions(["cdn.player-zbtest.net"], toSiteOf: site), [], "not asked again")
+        XCTAssertTrue(vpn.addCompanions(found, toSiteOf: site))
+        XCTAssertEqual(vpn.skippedSites[site], ["player-zbtest.net"])
+    }
 }

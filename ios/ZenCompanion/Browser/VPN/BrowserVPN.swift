@@ -131,23 +131,46 @@ final class BrowserVPN {
         skippedSites[site] = nil
     }
 
-    /// Adds the sites a skipped site's player loads from; whether any was new.
-    @discardableResult
-    func addCompanions(_ hosts: [String], toSiteOf host: String) -> Bool {
+    /// The sites among [hosts] a skipped site's player loads from that
+    /// aren't taken along yet, nor turned down this session: the ones to
+    /// ask about. A page reports them, so nothing is added without asking.
+    func newCompanions(_ hosts: [String], toSiteOf host: String) -> [String] {
         let site = Self.siteKey(of: host)
-        guard var list = skippedSites[site] else { return false }
-        var changed = false
+        guard let list = skippedSites[site] else { return [] }
+        var found: [String] = []
         for other in hosts {
             let key = blockingSiteKey(other)
             // A whole shared host (github.io) never; only one owner's part.
             guard let owner = WebAuthn.registrableDomain(of: key), owner != site,
-                  !list.contains(owner), skippedSites[owner] == nil,
-                  list.count < Self.companionLimit else { continue }
+                  !list.contains(owner), !found.contains(owner), skippedSites[owner] == nil,
+                  !declinedCompanions.contains(site + " " + owner) else { continue }
+            found.append(owner)
+        }
+        return Array(found.prefix(max(0, Self.companionLimit - list.count)))
+    }
+
+    /// Takes [owners] along with [host]'s skipped site, after the reader
+    /// said yes; whether any was new.
+    @discardableResult
+    func addCompanions(_ owners: [String], toSiteOf host: String) -> Bool {
+        let site = Self.siteKey(of: host)
+        guard var list = skippedSites[site] else { return false }
+        var changed = false
+        for owner in owners where !list.contains(owner) && owner != site && list.count < Self.companionLimit {
             list.append(owner)
             changed = true
         }
         if changed { skippedSites[site] = list.sorted() }
         return changed
+    }
+
+    /// Sites the reader kept on the VPN when asked, by "site owner": not
+    /// asked about again until the app restarts.
+    private var declinedCompanions: Set<String> = []
+
+    func declineCompanions(_ owners: [String], toSiteOf host: String) {
+        let site = Self.siteKey(of: host)
+        for owner in owners { declinedCompanions.insert(site + " " + owner) }
     }
 
     /// Whether requests to [host] skip the VPN now: a skipped site, or one

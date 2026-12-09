@@ -25410,6 +25410,52 @@
         }
       }
     },
+    "Not now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht jetzt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas maintenant"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non ora"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не сейчас"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不"
+          }
+        }
+      }
+    },
     "Not on": {
       "localizations": {
         "de": {
@@ -39045,6 +39091,52 @@
         }
       }
     },
+    "Skip VPN": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN umgehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir VPN"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sans VPN"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salta VPN"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorar VPN"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Без VPN"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过 VPN"
+          }
+        }
+      }
+    },
     "Skipped: %lld": {
       "localizations": {
         "de": {
@@ -39091,48 +39183,48 @@
         }
       }
     },
-    "Some sites refuse visitors coming from a VPN, or their videos won’t play through one. The sites here go out directly, without the VPN, and see your real address. So do the servers their video players load from, found while a video plays and listed under each site.": {
+    "Some sites refuse visitors coming from a VPN, or their videos won’t play through one. The sites here go out directly, without the VPN, and see your real address. While a video plays, Z-Browser finds the servers its player loads from and asks before they skip the VPN too; the ones you allow are listed under each site.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manche Websites weisen Besucher über ein VPN ab, oder ihre Videos spielen darüber nicht. Die Websites hier werden direkt, ohne VPN, aufgerufen und sehen deine echte Adresse. Ebenso die Server, von denen ihre Videoplayer laden: Sie werden beim Abspielen eines Videos gefunden und unter der jeweiligen Website aufgeführt."
+            "value": "Manche Websites lassen keine Besucher über ein VPN zu, oder ihre Videos laufen nicht darüber. Die Websites hier werden direkt aufgerufen, ohne VPN, und sehen deine echte Adresse. Während ein Video läuft, findet Z-Browser die Server, von denen sein Player lädt, und fragt, bevor auch diese das VPN umgehen; die erlaubten stehen unter der jeweiligen Website."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Algunos sitios rechazan a quien llega desde una VPN, o sus vídeos no se reproducen a través de una. Los sitios de esta lista se conectan directamente, sin la VPN, y ven tu dirección real. Lo mismo ocurre con los servidores de los que cargan sus reproductores de vídeo, que se detectan mientras se reproduce un vídeo y aparecen bajo cada sitio."
+            "value": "Algunos sitios rechazan a quienes llegan desde una VPN, o sus vídeos no se reproducen a través de una. Los sitios de aquí se abren directamente, sin la VPN, y ven tu dirección real. Mientras se reproduce un vídeo, Z-Browser encuentra los servidores de los que carga su reproductor y pregunta antes de que también omitan la VPN; los que permitas aparecen bajo cada sitio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Certains sites refusent les visiteurs passant par un VPN, ou leurs vidéos ne se lisent pas à travers un VPN. Les sites listés ici sont contactés directement, sans le VPN, et voient votre adresse réelle. Il en va de même pour les serveurs d’où leurs lecteurs vidéo chargent, repérés pendant la lecture d’une vidéo et listés sous chaque site."
+            "value": "Certains sites refusent les visiteurs venant d’un VPN, ou leurs vidéos ne passent pas par un VPN. Les sites listés ici sont ouverts directement, sans le VPN, et voient votre véritable adresse. Pendant la lecture d’une vidéo, Z-Browser trouve les serveurs d’où son lecteur charge et demande avant qu’eux aussi se passent du VPN ; ceux que vous autorisez sont listés sous chaque site."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alcuni siti rifiutano chi arriva da una VPN, oppure i loro video non si riproducono attraverso una VPN. I siti qui elencati vengono raggiunti direttamente, senza VPN, e vedono il tuo indirizzo reale. Lo stesso vale per i server da cui caricano i loro lettori video, individuati mentre un video è in riproduzione ed elencati sotto ogni sito."
+            "value": "Alcuni siti rifiutano chi arriva da una VPN, oppure i loro video non si riproducono attraverso una VPN. I siti qui vengono aperti direttamente, senza la VPN, e vedono il tuo indirizzo reale. Mentre un video è in riproduzione, Z-Browser trova i server da cui carica il suo player e chiede prima che saltino anche loro la VPN; quelli che consenti sono elencati sotto ogni sito."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alguns sites recusam visitantes vindos de uma VPN, ou seus vídeos não tocam por ela. Os sites desta lista são acessados diretamente, sem a VPN, e veem seu endereço real. O mesmo vale para os servidores de onde os players de vídeo deles carregam, encontrados enquanto um vídeo toca e listados abaixo de cada site."
+            "value": "Alguns sites recusam visitantes vindos de uma VPN, ou os vídeos deles não reproduzem por uma. Os sites aqui são abertos diretamente, sem a VPN, e veem seu endereço real. Enquanto um vídeo é reproduzido, o Z-Browser encontra os servidores de onde o player carrega e pergunta antes de eles também ignorarem a VPN; os que você permitir aparecem sob cada site."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Некоторые сайты не пускают посетителей через VPN, или их видео через VPN не воспроизводятся. Сайты из этого списка открываются напрямую, без VPN, и видят ваш настоящий адрес. Так же и серверы, с которых загружают видео их плееры: они находятся во время воспроизведения и показываются под каждым сайтом."
+            "value": "Некоторые сайты не пускают посетителей через VPN, или их видео не воспроизводится через него. Сайты из этого списка открываются напрямую, без VPN, и видят ваш настоящий адрес. Во время воспроизведения видео Z-Browser находит серверы, с которых загружает его плеер, и спрашивает, прежде чем они тоже будут работать без VPN; разрешённые перечислены под каждым сайтом."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有些网站会拒绝通过 VPN 访问的用户，或者其视频无法通过 VPN 播放。此处的网站会直接连接，不经过 VPN，因此能看到你的真实地址。它们的视频播放器加载内容所用的服务器也是如此：这些服务器会在播放视频时被发现，并列在各网站下方。"
+            "value": "有些网站拒绝通过 VPN 访问的用户，或者其视频无法通过 VPN 播放。此处的网站直接连接，不经过 VPN，会看到你的真实地址。播放视频时，Z-Browser 会找到其播放器加载内容的服务器，并在它们也绕过 VPN 之前询问你；你允许的服务器会列在各网站下方。"
           }
         }
       }
@@ -43477,52 +43569,6 @@
         }
       }
     },
-    "This site’s video servers skip the VPN too. Reloading…": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Videoserver dieser Website umgehen das VPN jetzt auch. Wird neu geladen…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los servidores de vídeo de este sitio también omiten ahora la VPN. Recargando…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Les serveurs vidéo de ce site n’utilisent plus le VPN non plus. Rechargement…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anche i server video di questo sito ora saltano la VPN. Ricaricamento…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os servidores de vídeo deste site também ignoram a VPN agora. Recarregando…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Видеосерверы этого сайта теперь тоже работают без VPN. Перезагрузка…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此网站的视频服务器现在也绕过 VPN。正在重新加载…"
-          }
-        }
-      }
-    },
     "This stream’s format isn’t supported yet.": {
       "localizations": {
         "de": {
@@ -45835,6 +45881,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "视频文件"
+          }
+        }
+      }
+    },
+    "Video here also comes from %@. Let it skip the VPN too?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Video kommt hier auch von %@. Soll das auch das VPN umgehen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El vídeo de aquí también viene de %@. ¿Omitir también la VPN para ello?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vidéo vient aussi de %@. Ne pas utiliser le VPN pour ce site non plus ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il video qui arriva anche da %@. Saltare la VPN anche per questo?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O vídeo aqui também vem de %@. Ignorar a VPN para ele também?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видео здесь также загружается с %@. Не использовать VPN и для него?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处的视频还来自 %@。也让它绕过 VPN 吗？"
           }
         }
       }

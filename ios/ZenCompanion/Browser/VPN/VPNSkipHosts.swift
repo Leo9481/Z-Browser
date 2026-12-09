@@ -2,9 +2,10 @@ import Foundation
 import WebKit
 
 /// On a site that skips the VPN, finds where its video player loads from, so
-/// those sites skip it too: a player usually sits in a frame of another site
-/// and streams from a third, and the video still fails if they go through
-/// the VPN.
+/// the reader can let those sites skip it too: a player usually sits in a
+/// frame of another site and streams from a third, and the video still
+/// fails if they go through the VPN. Asked first, never added by itself:
+/// any frame of the page reports, an ad's included.
 ///
 /// Only frames with a video or sound element report, and only the sites of
 /// their frame, their requests by script and their media: not every
@@ -40,9 +41,11 @@ enum VPNSkipHosts {
             guard !hosts.isEmpty else { return }
             MainActor.assumeIsolated {
                 guard let model, let page = model.currentURL?.host,
-                      BrowserVPN.shared.skipsNow(host: page),
-                      BrowserVPN.shared.addCompanions(hosts, toSiteOf: page) else { return }
-                model.vpnSkipGrew()
+                      BrowserVPN.shared.skipsNow(host: page) else { return }
+                let owners = BrowserVPN.shared.newCompanions(hosts, toSiteOf: page)
+                guard !owners.isEmpty else { return }
+                // Any frame can report (an ad's too): the reader decides.
+                model.vpnCompanionsFound(owners)
             }
         }
     }
