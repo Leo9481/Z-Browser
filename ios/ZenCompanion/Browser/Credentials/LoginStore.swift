@@ -625,10 +625,14 @@ final class LoginStore {
                 continue
             }
             if here { SecItemDelete(match(host: item.host, username: item.username) as CFDictionary) }
-            if SecItemAdd(entry as CFDictionary, nil) == errSecSuccess {
+            switch SecItemAdd(entry as CFDictionary, nil) {
+            case errSecSuccess:
                 result.added += 1
                 if let note = item.note { setNote(note, for: SavedLogin(host: item.host, username: item.username, createdAt: nil)) }
-            } else {
+            case errSecDuplicateItem:
+                // In the Keychain though not in the list read: already here.
+                result.alreadyHere += 1
+            default:
                 result.failed += 1
             }
         }
