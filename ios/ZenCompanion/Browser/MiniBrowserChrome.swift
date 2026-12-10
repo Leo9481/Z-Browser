@@ -2185,6 +2185,8 @@ private struct WebExtensionMenuRows: View {
                                 }
                             }
                             .frame(width: 24, height: 24)
+                            // The row's text names it; the icon adds nothing to read.
+                            .accessibilityHidden(true)
                             Text(verbatim: item.title)
                                 .zenFont(16, weight: .medium, design: .rounded)
                                 .foregroundStyle(Color.primary)

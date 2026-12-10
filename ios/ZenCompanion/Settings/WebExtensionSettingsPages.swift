@@ -402,6 +402,7 @@ struct WebExtensionReviewView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 48, height: 48)
+                            .accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: draft.name)
