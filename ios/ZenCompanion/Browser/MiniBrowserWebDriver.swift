@@ -130,6 +130,9 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             let store = PrivateBrowsing.dataStore(id)
             if configuration.websiteDataStore !== store { configuration.websiteDataStore = store }
         }
+        // Browser extensions (iOS 18.4 and later): normal pages, and private
+        // ones only for extensions the reader allowed there.
+        WebExtensions.configure(configuration, isPrivate: model.isPrivate)
         configuration.userContentController.addScriptMessageHandler(
             BrowserGeolocation.Handler(model: model),
             contentWorld: .page,

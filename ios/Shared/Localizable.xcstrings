@@ -47,6 +47,52 @@
         }
       }
     },
+    "%@ asks to: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ möchte: %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pide: %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ demande à : %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ chiede di: %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ pede para: %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ запрашивает: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@请求：%2$@"
+          }
+        }
+      }
+    },
     "%@ isn’t a secure (https) address, so it wasn’t downloaded.": {
       "localizations": {
         "de": {
@@ -2854,6 +2900,52 @@
         }
       }
     },
+    "Add items to menus": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einträge zu Menüs hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir elementos a los menús"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter des éléments aux menus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungere voci ai menu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar itens aos menus"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавлять пункты в меню"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向菜单添加项目"
+          }
+        }
+      }
+    },
     "Add its servers next: tap the profile.": {
       "localizations": {
         "de": {
@@ -4096,6 +4188,98 @@
         }
       }
     },
+    "An extension": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Erweiterung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un’estensione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某个扩展"
+          }
+        }
+      }
+    },
+    "An extension can read and change everything on the sites it may reach. Only install extensions you trust.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Erweiterung kann alles auf den Websites lesen und ändern, auf die sie zugreifen darf. Installiere nur Erweiterungen, denen du vertraust."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una extensión puede leer y cambiar todo en los sitios a los que puede acceder. Instala solo extensiones de confianza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une extension peut lire et modifier tout ce qui se trouve sur les sites auxquels elle a accès. N’installez que des extensions en qui vous avez confiance."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un’estensione può leggere e modificare tutto sui siti a cui può accedere. Installa solo estensioni di cui ti fidi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma extensão pode ler e alterar tudo nos sites que ela pode acessar. Instale apenas extensões em que você confia."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение может читать и изменять всё на доступных ему сайтах. Устанавливайте только те расширения, которым доверяете."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扩展可以读取和更改其可访问网站上的所有内容。请只安装你信任的扩展。"
+          }
+        }
+      }
+    },
     "Any public website": {
       "localizations": {
         "de": {
@@ -5160,6 +5344,52 @@
         }
       }
     },
+    "Block or change what websites load": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blockieren oder ändern, was Websites laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear o cambiar lo que cargan los sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquer ou modifier ce que chargent les sites web"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloccare o modificare ciò che caricano i siti web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear ou alterar o que os sites carregam"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировать или изменять то, что загружают сайты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拦截或更改网站加载的内容"
+          }
+        }
+      }
+    },
     "Block WebRTC": {
       "localizations": {
         "de": {
@@ -6126,6 +6356,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "浏览器"
+          }
+        }
+      }
+    },
+    "Browser extensions need iOS 18.4 or later.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browsererweiterungen benötigen iOS 18.4 oder neuer."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las extensiones de navegador requieren iOS 18.4 o posterior."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les extensions de navigateur nécessitent iOS 18.4 ou ultérieur."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le estensioni del browser richiedono iOS 18.4 o versioni successive."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As extensões de navegador exigem o iOS 18.4 ou posterior."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для расширений браузера нужна iOS 18.4 или новее."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器扩展需要 iOS 18.4 或更高版本。"
           }
         }
       }
@@ -12021,6 +12297,52 @@
         }
       }
     },
+    "Chrome Web Store": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome Web Store"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome Web Store"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome Web Store"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome Web Store"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome Web Store"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Интернет-магазин Chrome"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chrome 应用商店"
+          }
+        }
+      }
+    },
     "Clear": {
       "localizations": {
         "de": {
@@ -13372,6 +13694,52 @@
         }
       }
     },
+    "Copy text to the clipboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text in die Zwischenablage kopieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar texto al portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copier du texte dans le presse-papiers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiare testo negli appunti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar texto para a área de transferência"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копировать текст в буфер обмена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将文本复制到剪贴板"
+          }
+        }
+      }
+    },
     "Copy the site’s name": {
       "localizations": {
         "de": {
@@ -13598,6 +13966,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法下载 %@。"
+          }
+        }
+      }
+    },
+    "Couldn’t find that add-on’s file on Firefox Add-ons.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei dieses Add-ons wurde bei Firefox Add-ons nicht gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró el archivo de ese complemento en Complementos de Firefox."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de trouver le fichier de ce module sur Modules Firefox."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile trovare il file di quel componente aggiuntivo su Componenti aggiuntivi di Firefox."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível encontrar o arquivo desse complemento nos Complementos do Firefox."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось найти файл этого дополнения в Дополнениях Firefox."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Firefox 附加组件中找不到该附加组件的文件。"
           }
         }
       }
@@ -17366,6 +17780,190 @@
         }
       }
     },
+    "Extension": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweiterung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estensione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扩展"
+          }
+        }
+      }
+    },
+    "Extensions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweiterungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensiones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estensioni"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensões"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширения"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扩展"
+          }
+        }
+      }
+    },
+    "Extensions in the Chrome and Firefox format work here: a .zip, .xpi or .crx file, or a folder with a manifest.json. Extensions bought for Safari on the App Store can’t run in other browsers. An extension can read and change everything on the sites it may reach, so only install ones you trust.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier funktionieren Erweiterungen im Chrome- und Firefox-Format: eine .zip-, .xpi- oder .crx-Datei oder ein Ordner mit einer manifest.json. Im App Store für Safari gekaufte Erweiterungen laufen nicht in anderen Browsern. Eine Erweiterung kann alles auf den Websites lesen und ändern, auf die sie zugreifen darf. Installiere also nur solche, denen du vertraust."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí funcionan las extensiones en formato de Chrome y Firefox: un archivo .zip, .xpi o .crx, o una carpeta con un manifest.json. Las extensiones compradas para Safari en el App Store no funcionan en otros navegadores. Una extensión puede leer y cambiar todo en los sitios a los que puede acceder, así que instala solo las que sean de confianza."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les extensions au format Chrome et Firefox fonctionnent ici : un fichier .zip, .xpi ou .crx, ou un dossier contenant un manifest.json. Les extensions achetées pour Safari sur l’App Store ne fonctionnent pas dans d’autres navigateurs. Une extension peut lire et modifier tout ce qui se trouve sur les sites auxquels elle a accès : n’installez que celles en qui vous avez confiance."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui funzionano le estensioni nel formato di Chrome e Firefox: un file .zip, .xpi o .crx, oppure una cartella con un manifest.json. Le estensioni acquistate per Safari sull’App Store non funzionano in altri browser. Un’estensione può leggere e modificare tutto sui siti a cui può accedere, quindi installa solo quelle di cui ti fidi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aqui funcionam extensões no formato do Chrome e do Firefox: um arquivo .zip, .xpi ou .crx, ou uma pasta com um manifest.json. Extensões compradas para o Safari na App Store não funcionam em outros navegadores. Uma extensão pode ler e alterar tudo nos sites que ela pode acessar, então instale apenas as que você confia."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Здесь работают расширения в формате Chrome и Firefox: файл .zip, .xpi или .crx либо папка с файлом manifest.json. Расширения, купленные для Safari в App Store, не работают в других браузерах. Расширение может читать и изменять всё на доступных ему сайтах, поэтому устанавливайте только те, которым доверяете."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此处支持 Chrome 和 Firefox 格式的扩展：.zip、.xpi 或 .crx 文件，或包含 manifest.json 的文件夹。在 App Store 中为 Safari 购买的扩展无法在其他浏览器中运行。扩展可以读取和更改其可访问网站上的所有内容，因此请只安装你信任的扩展。"
+          }
+        }
+      }
+    },
+    "Extensions: %@. They come back turned off: look at each one in Settings › Browser › Extensions before you turn it on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweiterungen: %@. Sie kommen ausgeschaltet zurück: Sieh dir jede unter Einstellungen › Browser › Erweiterungen an, bevor du sie einschaltest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensiones: %@. Vuelven desactivadas: revisa cada una en Ajustes › Navegador › Extensiones antes de activarla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensions : %@. Elles reviennent désactivées : examinez chacune dans Réglages › Navigateur › Extensions avant de l’activer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estensioni: %@. Tornano disattivate: controllale una per una in Impostazioni › Browser › Estensioni prima di attivarle."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extensões: %@. Elas voltam desativadas: revise cada uma em Ajustes › Navegador › Extensões antes de ativá-la."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширения: %@. Они восстанавливаются выключенными: проверьте каждое в Настройки › Браузер › Расширения, прежде чем включать."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扩展：%@。它们恢复后处于关闭状态：请先在“设置 › 浏览器 › 扩展”中查看每一个，再将其打开。"
+          }
+        }
+      }
+    },
     "Extra fingerprint noise": {
       "localizations": {
         "de": {
@@ -18378,6 +18976,52 @@
         }
       }
     },
+    "Firefox Add-ons": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firefox Add-ons"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complementos de Firefox"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modules Firefox"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Componenti aggiuntivi di Firefox"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complementos do Firefox"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дополнения Firefox"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firefox 附加组件"
+          }
+        }
+      }
+    },
     "folder.live.github": {
       "extractionState": "manual",
       "localizations": {
@@ -19269,6 +19913,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "来自 Chrome、Safari、Firefox、Bitwarden、1Password 等"
+          }
+        }
+      }
+    },
+    "From the next private tab you open": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab dem nächsten privaten Tab, den du öffnest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde la próxima pestaña privada que abras"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "À partir du prochain onglet privé que vous ouvrez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dalla prossima scheda privata che apri"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir da próxima aba privada que você abrir"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Со следующей открытой частной вкладки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从你打开的下一个隐私标签页开始"
           }
         }
       }
@@ -23538,6 +24228,52 @@
         }
       }
     },
+    "May ask later for": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kann später fragen nach"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede pedir más tarde"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pourra demander plus tard"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Potrà chiedere in seguito"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pode pedir depois"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Может позже запросить"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可能请求"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "de": {
@@ -24720,6 +25456,52 @@
         }
       }
     },
+    "No extensions yet. Add one from a Chrome Web Store or Firefox Add-ons link, or from a file below.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Erweiterungen. Füge unten eine über einen Link aus dem Chrome Web Store oder von Firefox Add-ons oder aus einer Datei hinzu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay extensiones. Añade una desde un enlace de Chrome Web Store o de Complementos de Firefox, o desde un archivo aquí abajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune extension pour l’instant. Ajoutez-en une ci-dessous depuis un lien du Chrome Web Store ou des Modules Firefox, ou depuis un fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuna estensione. Aggiungine una qui sotto da un link del Chrome Web Store o dei Componenti aggiuntivi di Firefox, oppure da un file."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma extensão ainda. Adicione uma abaixo a partir de um link da Chrome Web Store ou dos Complementos do Firefox, ou de um arquivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширений пока нет. Добавьте расширение ниже по ссылке из Интернет-магазина Chrome или Дополнений Firefox либо из файла."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有扩展。可在下方通过 Chrome 应用商店或 Firefox 附加组件的链接，或从文件添加。"
+          }
+        }
+      }
+    },
     "No file links on this page": {
       "localizations": {
         "de": {
@@ -25364,6 +26146,52 @@
         }
       }
     },
+    "None": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguno"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucune"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuno"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无"
+          }
+        }
+      }
+    },
     "None of the VPN servers answered, so the browser VPN was turned off. Pages load without it now.": {
       "localizations": {
         "de": {
@@ -25768,6 +26596,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Заметка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "备注"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinweise"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remarques"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Observações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Примечания"
           }
         },
         "zh-Hans": {
@@ -26510,6 +27384,52 @@
         }
       }
     },
+    "Only the tab you’re on, when you use it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur der aktuelle Tab, wenn du sie verwendest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo la pestaña en la que estás, cuando la usas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seulement l’onglet ouvert, quand vous l’utilisez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo la scheda in cui ti trovi, quando la usi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só a aba em que você está, quando a usa"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только текущая вкладка, когда вы его используете"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在你使用时作用于当前标签页"
+          }
+        }
+      }
+    },
     "Only Z-Browser, smoother than iOS's recorder": {
       "localizations": {
         "de": {
@@ -26966,6 +27886,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "下次打开 Z-Browser 时打开"
+          }
+        }
+      }
+    },
+    "Options": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optionen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opzioni"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opções"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Параметры"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选项"
           }
         }
       }
@@ -29652,6 +30618,98 @@
         }
       }
     },
+    "Read and change websites’ cookies": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cookies von Websites lesen und ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer y cambiar las cookies de los sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire et modifier les cookies des sites web"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leggere e modificare i cookie dei siti web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ler e alterar os cookies dos sites"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читать и изменять файлы cookie сайтов"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取和更改网站的 Cookie"
+          }
+        }
+      }
+    },
+    "Read the clipboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Zwischenablage lesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer el portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire le presse-papiers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leggere gli appunti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ler a área de transferência"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Читать буфер обмена"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取剪贴板"
+          }
+        }
+      }
+    },
     "Reader": {
       "localizations": {
         "de": {
@@ -30522,6 +31580,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除令牌"
+          }
+        }
+      }
+    },
+    "Remove “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ entfernen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar “%@”?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer « %@ » ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovere “%@”?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover “%@”?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить «%@»?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除“%@”？"
           }
         }
       }
@@ -31400,6 +32504,52 @@
         }
       }
     },
+    "Review extension": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erweiterung prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier l’extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla estensione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка расширения"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查扩展"
+          }
+        }
+      }
+    },
     "Review userscript": {
       "localizations": {
         "de": {
@@ -31672,6 +32822,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "在隐私标签页中运行"
+          }
+        }
+      }
+    },
+    "Run its code on the websites it can reach": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihren Code auf den Websites ausführen, auf die sie zugreifen kann"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar su código en los sitios web a los que puede acceder"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter son code sur les sites web auxquels elle a accès"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eseguire il proprio codice sui siti web a cui può accedere"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar o código dela nos sites que ela pode acessar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запускать свой код на доступных ему сайтах"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其可访问的网站上运行代码"
+          }
+        }
+      }
+    },
+    "Run tasks on a schedule": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgaben nach Zeitplan ausführen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar tareas programadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter des tâches planifiées"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eseguire attività pianificate"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar tarefas programadas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнять задачи по расписанию"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按计划运行任务"
           }
         }
       }
@@ -33604,6 +34846,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "安全性"
+          }
+        }
+      }
+    },
+    "See the addresses and titles of your tabs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Adressen und Titel deiner Tabs sehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver las direcciones y los títulos de tus pestañas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les adresses et les titres de vos onglets"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vedere gli indirizzi e i titoli delle tue schede"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver os endereços e os títulos das suas abas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видеть адреса и названия ваших вкладок"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看标签页的地址和标题"
+          }
+        }
+      }
+    },
+    "See the requests websites make": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfragen von Websites sehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver las solicitudes que hacen los sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les requêtes des sites web"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vedere le richieste dei siti web"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver as solicitações que os sites fazem"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видеть запросы, которые делают сайты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看网站发出的请求"
+          }
+        }
+      }
+    },
+    "See which pages you open": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sehen, welche Seiten du öffnest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver qué páginas abres"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voir les pages que vous ouvrez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vedere quali pagine apri"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver quais páginas você abre"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Видеть, какие страницы вы открываете"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看你打开了哪些页面"
           }
         }
       }
@@ -36898,6 +38278,52 @@
         }
       }
     },
+    "Show notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar notificaciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afficher des notifications"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrare notifiche"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar notificações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывать уведомления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示通知"
+          }
+        }
+      }
+    },
     "Show password": {
       "localizations": {
         "de": {
@@ -39091,6 +40517,52 @@
         }
       }
     },
+    "Sites": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Websites"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitios web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siti"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sites"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сайты"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站"
+          }
+        }
+      }
+    },
     "Sites can save and use passkeys here": {
       "localizations": {
         "de": {
@@ -39847,6 +41319,98 @@
         }
       }
     },
+    "Store any amount of data on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beliebig viele Daten auf diesem Gerät speichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar datos sin límite en este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stocker autant de données qu’elle veut sur cet appareil"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare dati senza limiti su questo dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar dados sem limite neste dispositivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранить данные без ограничений на этом устройстве"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上存储任意数量的数据"
+          }
+        }
+      }
+    },
+    "Store its data on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre Daten auf diesem Gerät speichern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar sus datos en este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stocker ses données sur cet appareil"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare i propri dati su questo dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar os dados dela neste dispositivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранить свои данные на этом устройстве"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上存储其数据"
+          }
+        }
+      }
+    },
     "Store new passkeys in": {
       "localizations": {
         "de": {
@@ -39889,6 +41453,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "新通行密钥存储于"
+          }
+        }
+      }
+    },
+    "Store page or file link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store-Seite oder Link zur Datei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página de la tienda o enlace al archivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Page de la boutique ou lien vers le fichier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina dello store o link al file"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página da loja ou link do arquivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Страница магазина или ссылка на файл"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商店页面或文件链接"
           }
         }
       }
@@ -41453,6 +43063,52 @@
         }
       }
     },
+    "Talk to apps on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Apps auf diesem Gerät kommunizieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comunicarse con apps de este dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Communiquer avec les apps de cet appareil"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comunicare con le app su questo dispositivo"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comunicar-se com apps deste dispositivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмениваться данными с приложениями на этом устройстве"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与此设备上的 App 通信"
+          }
+        }
+      }
+    },
     "Test token": {
       "localizations": {
         "de": {
@@ -41495,6 +43151,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "测试令牌"
+          }
+        }
+      }
+    },
+    "That .crx file is damaged or incomplete.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese .crx-Datei ist beschädigt oder unvollständig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese archivo .crx está dañado o incompleto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fichier .crx est endommagé ou incomplet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo file .crx è danneggiato o incompleto."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse arquivo .crx está danificado ou incompleto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл .crx повреждён или неполон."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该 .crx 文件已损坏或不完整。"
           }
         }
       }
@@ -41591,6 +43293,52 @@
         }
       }
     },
+    "That extension is too large (more than 100 MB).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Erweiterung ist zu groß (mehr als 100 MB)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa extensión es demasiado grande (más de 100 MB)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette extension est trop volumineuse (plus de 100 Mo)."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa estensione è troppo grande (più di 100 MB)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essa extensão é grande demais (mais de 100 MB)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это расширение слишком большое (более 100 МБ)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该扩展过大（超过 100 MB）。"
+          }
+        }
+      }
+    },
     "That file isn’t a Z-Browser backup.": {
       "localizations": {
         "de": {
@@ -41683,6 +43431,52 @@
         }
       }
     },
+    "That isn’t a browser extension: pick a .zip, .xpi or .crx file, or a folder with a manifest.json.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist keine Browsererweiterung: Wähle eine .zip-, .xpi- oder .crx-Datei oder einen Ordner mit einer manifest.json."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no es una extensión de navegador: elige un archivo .zip, .xpi o .crx, o una carpeta con un manifest.json."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce n’est pas une extension de navigateur : choisissez un fichier .zip, .xpi ou .crx, ou un dossier contenant un manifest.json."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è un’estensione del browser: scegli un file .zip, .xpi o .crx, oppure una cartella con un manifest.json."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isso não é uma extensão de navegador: escolha um arquivo .zip, .xpi ou .crx, ou uma pasta com um manifest.json."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это не расширение браузера: выберите файл .zip, .xpi или .crx либо папку с файлом manifest.json."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是浏览器扩展：请选择 .zip、.xpi 或 .crx 文件，或包含 manifest.json 的文件夹。"
+          }
+        }
+      }
+    },
     "That isn’t a userscript: it has no ==UserScript== header with a name.": {
       "localizations": {
         "de": {
@@ -41725,6 +43519,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "这不是用户脚本：它没有带名称的 ==UserScript== 头部。"
+          }
+        }
+      }
+    },
+    "That link isn’t an extension: use a Chrome Web Store or Firefox Add-ons page, or a secure (https) link to the file.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Link führt zu keiner Erweiterung: Nutze eine Seite im Chrome Web Store oder bei Firefox Add-ons oder einen sicheren (https-)Link zur Datei."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese enlace no es una extensión: usa una página de Chrome Web Store o de Complementos de Firefox, o un enlace seguro (https) al archivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce lien n’est pas une extension : utilisez une page du Chrome Web Store ou des Modules Firefox, ou un lien sécurisé (https) vers le fichier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quel link non è un’estensione: usa una pagina del Chrome Web Store o dei Componenti aggiuntivi di Firefox, oppure un link sicuro (https) al file."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse link não é uma extensão: use uma página da Chrome Web Store ou dos Complementos do Firefox, ou um link seguro (https) para o arquivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта ссылка не ведёт к расширению: используйте страницу Интернет-магазина Chrome или Дополнений Firefox либо защищённую (https) ссылку на файл."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该链接不是扩展：请使用 Chrome 应用商店或 Firefox 附加组件页面，或指向文件的安全（https）链接。"
           }
         }
       }
@@ -42093,6 +43933,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "两次输入的密码不一致。请重新设置。"
+          }
+        }
+      }
+    },
+    "The extension and its files are removed from Z-Browser.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Erweiterung und ihre Dateien werden aus Z-Browser entfernt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La extensión y sus archivos se eliminan de Z-Browser."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’extension et ses fichiers sont supprimés de Z-Browser."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’estensione e i suoi file vengono rimossi da Z-Browser."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A extensão e os arquivos dela são removidos do Z-Browser."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расширение и его файлы будут удалены из Z-Browser."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该扩展及其文件将从 Z-Browser 中移除。"
           }
         }
       }
@@ -43845,6 +45731,52 @@
         }
       }
     },
+    "This updates “%@”. It keeps its switches and its data.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit wird „%@“ aktualisiert. Schalter und Daten bleiben erhalten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto actualiza “%@”. Conserva sus interruptores y sus datos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ceci met à jour « %@ ». Ses réglages et ses données sont conservés."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo aggiorna “%@”. Mantiene i suoi interruttori e i suoi dati."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto atualiza “%@”. Ela mantém os seus botões e os seus dados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это обновит «%@». Его переключатели и данные сохранятся."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将更新“%@”。它的开关和数据会保留。"
+          }
+        }
+      }
+    },
     "This video is protected with DRM, so it can’t be downloaded.": {
       "localizations": {
         "de": {
@@ -44393,6 +46325,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭 Z-Browser 密码"
+          }
+        }
+      }
+    },
+    "Turn on this extension": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Erweiterung einschalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar esta extensión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer cette extension"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva questa estensione"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar esta extensão"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить это расширение"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开此扩展"
           }
         }
       }
@@ -46957,6 +48935,52 @@
         }
       }
     },
+    "Work on the tab you’re on when you use it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im aktuellen Tab arbeiten, wenn du sie verwendest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actuar en la pestaña en la que estás cuando la usas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agir sur l’onglet ouvert quand vous l’utilisez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agire sulla scheda in cui ti trovi quando la usi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agir na aba em que você está quando a usa"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работать с текущей вкладкой, когда вы его используете"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你使用时作用于当前标签页"
+          }
+        }
+      }
+    },
     "Wrong code.": {
       "localizations": {
         "de": {
@@ -48211,6 +50235,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "已安装“%@”。它将在下次加载页面时运行。"
+          }
+        }
+      }
+    },
+    "“%@” installed. It works on pages opened or reloaded from now on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ installiert. Sie wirkt auf Seiten, die ab jetzt geöffnet oder neu geladen werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” instalada. Funciona en las páginas que se abran o recarguen a partir de ahora."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » installée. Elle s’applique aux pages ouvertes ou rechargées à partir de maintenant."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” installata. Funziona sulle pagine aperte o ricaricate da ora in poi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” instalada. Ela funciona nas páginas abertas ou recarregadas a partir de agora."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» установлено. Оно работает на страницах, открытых или перезагруженных с этого момента."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装“%@”。它将作用于从现在起打开或重新载入的页面。"
           }
         }
       }

@@ -1,0 +1,794 @@
+import Observation
+import SwiftUI
+import UIKit
+import WebKit
+
+/// The rest of the app's way in: each call does nothing before iOS 18.4,
+/// and nothing before an extension is installed.
+@MainActor
+enum WebExtensions {
+    static var isSupported: Bool {
+        if #available(iOS 18.4, *) { return true }
+        return false
+    }
+
+    /// Hooks the extensions into a new page's web view. Private pages get
+    /// them only when one is allowed there.
+    static func configure(_ configuration: WKWebViewConfiguration, isPrivate: Bool) {
+        if #available(iOS 18.4, *) {
+            WebExtensionHost.shared.configure(configuration, isPrivate: isPrivate)
+        }
+    }
+
+    static func pageOpened(_ page: OpenPage) {
+        if #available(iOS 18.4, *) { WebExtensionHost.running?.pageOpened(page) }
+    }
+
+    static func pageClosed(_ page: OpenPage) {
+        if #available(iOS 18.4, *) { WebExtensionHost.running?.pageClosed(page) }
+    }
+
+    static func pageActivated(_ page: OpenPage, previous: OpenPage?) {
+        if #available(iOS 18.4, *) { WebExtensionHost.running?.pageActivated(page, previous: previous) }
+    }
+
+    static func pageChanged(_ page: OpenPage) {
+        if #available(iOS 18.4, *) { WebExtensionHost.running?.pageChanged(page) }
+    }
+}
+
+/// What the extension screens and the ☰ menu redraw from.
+@MainActor
+@Observable
+final class WebExtensionState {
+    /// Goes up when an extension's button changes (badge, title, icon).
+    var actionRevision = 0
+    /// The extensions loaded into WebKit right now.
+    var loaded: Set<UUID> = []
+    /// Why an extension didn't load, by extension.
+    var loadErrors: [UUID: String] = [:]
+}
+
+/// An extension's button, for the ☰ menu.
+struct WebExtensionMenuItem: Identifiable {
+    let id: UUID
+    let title: String
+    let icon: UIImage?
+    let badge: String
+    let isEnabled: Bool
+}
+
+/// An extension read from a file or a link, waiting for the reader's review.
+/// Nothing is installed or granted until they agree.
+struct WebExtensionDraft: Identifiable {
+    let id = UUID()
+    /// The package, copied aside: a `.zip` file or a folder.
+    let package: URL
+    let isFolder: Bool
+    let name: String
+    let version: String?
+    let summary: String?
+    let icon: UIImage?
+    let review: ExtensionPermissionReview
+    let sourceURL: URL?
+    let sourceName: String
+    let identity: String
+    /// What WebKit noted while reading it (keys it doesn't support).
+    let notes: [String]
+}
+
+enum WebExtensionInstallError: LocalizedError {
+    case badLink
+    case notFound
+
+    var errorDescription: String? {
+        switch self {
+        case .badLink:
+            return String(localized: "That link isn\u{2019}t an extension: use a Chrome Web Store or Firefox Add-ons page, or a secure (https) link to the file.")
+        case .notFound:
+            return String(localized: "Couldn\u{2019}t find that add-on\u{2019}s file on Firefox Add-ons.")
+        }
+    }
+}
+
+/// Runs the installed extensions with WebKit's own extension support
+/// (`WKWebExtensionController`): loads them, tells them about Z-Browser's
+/// tabs, and answers what they ask the browser for.
+///
+/// Extension pages (background, popup, options) use the default website
+/// data store, the same one normal tabs use, so the Browser VPN's proxy
+/// (`BrowserVPN.configure`) covers their requests too.
+@available(iOS 18.4, *)
+@MainActor
+final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
+    static let shared = WebExtensionHost()
+    /// The host once something has used it, so tab events before then cost nothing.
+    private(set) static var running: WebExtensionHost?
+
+    /// Fixed, so extension storage stays the same from launch to launch.
+    private static let controllerID = UUID(uuidString: "6E1F3C52-0B7A-4D8E-9C41-2A5B7E9D0F13")!
+
+    let controller: WKWebExtensionController
+    let state = WebExtensionState()
+    private let store: WebExtensionStore
+
+    private var contexts: [UUID: WKWebExtensionContext] = [:]
+    /// The `updatedAt` of the package each context was loaded from.
+    private var loadedStamps: [UUID: Date] = [:]
+    private var loading: Set<UUID> = []
+    private var syncedRevision = -1
+    private var tabs: [String: WebExtensionTab] = [:]
+    private lazy var normalWindow = WebExtensionWindow(isPrivate: false, host: self)
+    private lazy var privateWindow = WebExtensionWindow(isPrivate: true, host: self)
+
+    init(store: WebExtensionStore = .shared) {
+        self.store = store
+        let configuration = WKWebExtensionController.Configuration(identifier: Self.controllerID)
+        // The store normal tabs use, which the Browser VPN points at its proxy.
+        configuration.defaultWebsiteDataStore = .default()
+        let pages = configuration.webViewConfiguration ?? WKWebViewConfiguration()
+        pages.websiteDataStore = .default()
+        configuration.webViewConfiguration = pages
+        controller = WKWebExtensionController(configuration: configuration)
+        super.init()
+        controller.delegate = self
+    }
+
+    /// Loads what the reader turned on and unloads what they turned off.
+    /// Runs when the list changes, and the first time a page needs it.
+    func sync() {
+        if Self.running == nil {
+            Self.running = self
+            watchStore()
+        }
+        guard syncedRevision != store.revision else { return }
+        syncedRevision = store.revision
+        let wanted = Dictionary(
+            store.extensions.filter(\.enabled).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let stale = contexts.filter { id, _ in
+            guard let item = wanted[id] else { return true }
+            return loadedStamps[id] != item.updatedAt
+        }
+        for (id, context) in stale {
+            try? controller.unload(context)
+            contexts[id] = nil
+            loadedStamps[id] = nil
+            state.loaded.remove(id)
+        }
+        for (id, item) in wanted {
+            if let context = contexts[id] {
+                apply(item, to: context)
+            } else if !loading.contains(id) {
+                load(item)
+            }
+        }
+        for id in state.loadErrors.keys where wanted[id] == nil {
+            state.loadErrors[id] = nil
+        }
+    }
+
+    /// Follows the list: a switch in Settings applies at once.
+    private func watchStore() {
+        withObservationTracking {
+            _ = store.revision
+        } onChange: {
+            Task { @MainActor in
+                let host = WebExtensionHost.shared
+                host.sync()
+                host.watchStore()
+            }
+        }
+    }
+
+    private func load(_ item: InstalledWebExtension) {
+        guard let url = store.packageURL(of: item) else { return }
+        let id = item.id
+        loading.insert(id)
+        Task {
+            defer { loading.remove(id) }
+            do {
+                let webExtension = try await WKWebExtension(resourceBaseURL: url)
+                guard let current = store.item(id), current.enabled, contexts[id] == nil else { return }
+                let context = WKWebExtensionContext(for: webExtension)
+                // Stable, so its storage and its pages' address stay its own.
+                context.uniqueIdentifier = id.uuidString
+                if let base = URL(string: "webkit-extension://\(id.uuidString.lowercased())") {
+                    context.baseURL = base
+                }
+                apply(current, to: context)
+                try controller.load(context)
+                contexts[id] = context
+                loadedStamps[id] = current.updatedAt
+                state.loaded.insert(id)
+                state.loadErrors[id] = nil
+                state.actionRevision += 1
+                // Changed while it loaded.
+                if store.item(id)?.enabled != true || store.item(id)?.updatedAt != current.updatedAt {
+                    syncedRevision = -1
+                    sync()
+                }
+            } catch {
+                state.loadErrors[id] = error.localizedDescription
+            }
+        }
+    }
+
+    /// The reader's switches and grants, onto a context.
+    private func apply(_ item: InstalledWebExtension, to context: WKWebExtensionContext) {
+        if context.hasAccessToPrivateData != item.runsInPrivateTabs {
+            context.hasAccessToPrivateData = item.runsInPrivateTabs
+        }
+        for name in item.grantedPermissions {
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission(rawValue: name))
+        }
+        for text in item.grantedMatchPatterns {
+            guard let pattern = try? WKWebExtension.MatchPattern(string: text) else { continue }
+            context.setPermissionStatus(.grantedExplicitly, for: pattern)
+        }
+    }
+
+    private func id(of context: WKWebExtensionContext) -> UUID? {
+        contexts.first { $0.value === context }?.key
+    }
+
+    private func name(of context: WKWebExtensionContext) -> String {
+        if let id = id(of: context), let item = store.item(id) { return item.name }
+        return context.webExtension.displayName ?? String(localized: "An extension")
+    }
+
+    // MARK: - Pages
+
+    func configure(_ configuration: WKWebViewConfiguration, isPrivate: Bool) {
+        // No extensions, no controller: pages stay exactly as before.
+        guard isPrivate ? store.hasEnabledInPrivateTabs : !store.extensions.isEmpty else { return }
+        sync()
+        configuration.webExtensionController = controller
+    }
+
+    func tab(for page: OpenPage) -> WebExtensionTab {
+        if let tab = tabs[page.id] { return tab }
+        let tab = WebExtensionTab(pageID: page.id, host: self)
+        tabs[page.id] = tab
+        return tab
+    }
+
+    func window(isPrivate: Bool) -> WebExtensionWindow {
+        isPrivate ? privateWindow : normalWindow
+    }
+
+    func tabs(isPrivate: Bool) -> [WebExtensionTab] {
+        OpenPagesStore.shared.allPages.filter { $0.model.isPrivate == isPrivate }.map(tab(for:))
+    }
+
+    func activeTab(isPrivate: Bool) -> WebExtensionTab? {
+        guard let page = OpenPagesStore.shared.active, page.model.isPrivate == isPrivate else { return nil }
+        return tab(for: page)
+    }
+
+    func pageOpened(_ page: OpenPage) {
+        guard !contexts.isEmpty else { return }
+        controller.didOpenTab(tab(for: page))
+    }
+
+    func pageClosed(_ page: OpenPage) {
+        guard let tab = tabs.removeValue(forKey: page.id), !contexts.isEmpty else { return }
+        controller.didCloseTab(tab, windowIsClosing: false)
+    }
+
+    func pageActivated(_ page: OpenPage, previous: OpenPage?) {
+        guard !contexts.isEmpty else { return }
+        controller.didActivateTab(tab(for: page), previousActiveTab: previous.map(tab(for:)))
+    }
+
+    func pageChanged(_ page: OpenPage) {
+        guard !contexts.isEmpty else { return }
+        controller.didChangeTabProperties([.url, .title, .loading], for: tab(for: page))
+    }
+
+    // MARK: - Buttons
+
+    /// The buttons of the extensions loaded for [model]'s page.
+    func menuItems(for model: MiniBrowserModel) -> [WebExtensionMenuItem] {
+        _ = state.actionRevision
+        _ = state.loaded
+        let page = OpenPagesStore.shared.allPages.first { $0.model === model }
+        let tab = page.map(tab(for:))
+        return store.extensions.compactMap { item in
+            guard let context = contexts[item.id], !model.isPrivate || context.hasAccessToPrivateData,
+                  let action = context.action(for: tab)
+            else { return nil }
+            let label = action.label.isEmpty ? item.name : action.label
+            return WebExtensionMenuItem(
+                id: item.id,
+                title: label,
+                icon: action.icon(for: CGSize(width: 24, height: 24)),
+                badge: action.badgeText,
+                isEnabled: action.isEnabled
+            )
+        }
+    }
+
+    /// Taps an extension's button on [model]'s page: its popup opens, or it
+    /// does its work. Counts as the reader using it on that page (`activeTab`).
+    func performAction(_ id: UUID, on model: MiniBrowserModel) {
+        guard let context = contexts[id] else { return }
+        let page = OpenPagesStore.shared.allPages.first { $0.model === model }
+        context.performAction(for: page.map(tab(for:)))
+    }
+
+    /// The extension's options page, in a web view of its own.
+    func optionsWebView(for id: UUID) -> WKWebView? {
+        guard let context = contexts[id], let url = context.optionsPageURL,
+              let configuration = context.webViewConfiguration
+        else { return nil }
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.load(URLRequest(url: url))
+        return webView
+    }
+
+    func hasOptionsPage(_ id: UUID) -> Bool {
+        contexts[id]?.optionsPageURL != nil
+    }
+
+    // MARK: - Installing
+
+    /// Reads a package picked in Files: a `.zip`, `.xpi` or `.crx` file, or
+    /// a folder holding a manifest.json.
+    func draft(fromFile url: URL) async throws -> WebExtensionDraft {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let staging = try Self.newStagingFolder()
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+        if values?.isDirectory == true {
+            guard let root = Self.manifestFolder(in: url) else { throw ExtensionPackage.Failure.notAnExtension }
+            let folder = staging.appendingPathComponent("package", isDirectory: true)
+            try FileManager.default.copyItem(at: root, to: folder)
+            return try await draft(package: folder, isFolder: true, sourceURL: nil, sourceName: url.lastPathComponent, storeID: nil)
+        }
+        if let size = values?.fileSize, size > ExtensionPackage.maxBytes { throw ExtensionPackage.Failure.tooLarge }
+        let data = try Data(contentsOf: url)
+        let archive = try ExtensionPackage.archive(from: data)
+        let file = staging.appendingPathComponent("package.zip")
+        try archive.write(to: file)
+        return try await draft(package: file, isFolder: false, sourceURL: nil, sourceName: url.lastPathComponent, storeID: nil)
+    }
+
+    /// Downloads a package from a store page or a direct link, through the
+    /// Browser VPN while it's on.
+    func draft(fromLink text: String) async throws -> WebExtensionDraft {
+        guard let link = ExtensionLink.parse(text) else { throw WebExtensionInstallError.badLink }
+        var downloadURL = link.downloadURL
+        if let lookup = link.firefoxLookupURL {
+            let answer = try await Self.download(lookup, maxBytes: 2 * 1024 * 1024)
+            guard let file = ExtensionLink.firefoxFileURL(inLookup: answer) else { throw WebExtensionInstallError.notFound }
+            downloadURL = file
+        }
+        guard let downloadURL else { throw WebExtensionInstallError.badLink }
+        let data = try await Self.download(downloadURL, maxBytes: ExtensionPackage.maxBytes)
+        let archive = try ExtensionPackage.archive(from: data)
+        let staging = try Self.newStagingFolder()
+        let file = staging.appendingPathComponent("package.zip")
+        try archive.write(to: file)
+        var storeID: String?
+        if case .chromeWebStore(let id) = link { storeID = id }
+        let pageURL = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        return try await draft(
+            package: file, isFolder: false, sourceURL: pageURL ?? downloadURL,
+            sourceName: link.sourceDescription, storeID: storeID
+        )
+    }
+
+    private func draft(
+        package: URL, isFolder: Bool, sourceURL: URL?, sourceName: String, storeID: String?
+    ) async throws -> WebExtensionDraft {
+        let webExtension: WKWebExtension
+        do {
+            webExtension = try await WKWebExtension(resourceBaseURL: package)
+        } catch {
+            Self.discard(package)
+            throw error
+        }
+        let review = ExtensionPermissionReview(
+            permissions: webExtension.requestedPermissions.map(\.rawValue),
+            matchPatterns: webExtension.allRequestedMatchPatterns.map(\.string),
+            optionalPermissions: webExtension.optionalPermissions.map(\.rawValue),
+            optionalMatchPatterns: webExtension.optionalPermissionMatchPatterns.map(\.string)
+        )
+        let name = webExtension.displayName ?? webExtension.displayShortName ?? sourceName
+        return WebExtensionDraft(
+            package: package,
+            isFolder: isFolder,
+            name: name,
+            version: webExtension.displayVersion ?? webExtension.version,
+            summary: webExtension.displayDescription,
+            icon: webExtension.icon(for: CGSize(width: 64, height: 64)),
+            review: review,
+            sourceURL: sourceURL,
+            sourceName: sourceName,
+            identity: WebExtensionIdentity.of(webExtension.manifest, storeID: storeID, name: name),
+            notes: webExtension.errors.map(\.localizedDescription)
+        )
+    }
+
+    /// Installs a reviewed draft and grants what it asked for up front. An
+    /// installed extension with the same identity is replaced and keeps its
+    /// switches and its data.
+    @discardableResult
+    func install(_ draft: WebExtensionDraft) throws -> InstalledWebExtension {
+        let old = store.item(identity: draft.identity)
+        let id = old?.id ?? UUID()
+        let now = Date()
+        let item = InstalledWebExtension(
+            id: id,
+            name: draft.name,
+            version: draft.version,
+            enabled: old?.enabled ?? true,
+            runsInPrivateTabs: old?.runsInPrivateTabs ?? false,
+            installedAt: old?.installedAt ?? now,
+            updatedAt: now,
+            sourceURL: draft.sourceURL,
+            sourceName: draft.sourceName,
+            packageName: id.uuidString + (draft.isFolder ? "" : ".zip"),
+            identity: draft.identity,
+            grantedPermissions: draft.review.grantedPermissions,
+            grantedMatchPatterns: draft.review.grantedMatchPatterns
+        )
+        defer { Self.discard(draft.package) }
+        try store.add(item, package: draft.package)
+        sync()
+        return item
+    }
+
+    /// The installed extension a draft would replace.
+    func replaced(by draft: WebExtensionDraft) -> InstalledWebExtension? {
+        store.item(identity: draft.identity)
+    }
+
+    /// Throws a draft away without installing it.
+    func cancel(_ draft: WebExtensionDraft) {
+        Self.discard(draft.package)
+    }
+
+    /// The folder holding manifest.json: [folder] itself, or its only subfolder.
+    private static func manifestFolder(in folder: URL) -> URL? {
+        let manager = FileManager.default
+        if manager.fileExists(atPath: folder.appendingPathComponent("manifest.json").path) { return folder }
+        let children = (try? manager.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+        )) ?? []
+        let folders = children.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
+        guard folders.count == 1,
+              manager.fileExists(atPath: folders[0].appendingPathComponent("manifest.json").path)
+        else { return nil }
+        return folders[0]
+    }
+
+    private static func newStagingFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("extension-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+
+    /// Removes a staged package and the folder it was staged in.
+    private static func discard(_ package: URL) {
+        let folder = package.deletingLastPathComponent()
+        if folder.lastPathComponent.hasPrefix("extension-") {
+            try? FileManager.default.removeItem(at: folder)
+        } else {
+            try? FileManager.default.removeItem(at: package)
+        }
+    }
+
+    /// `https` only, through the Browser VPN while it's on, at most [maxBytes].
+    private static func download(_ url: URL, maxBytes: Int) async throws -> Data {
+        guard url.scheme?.lowercased() == "https", url.host != nil else { throw UserScriptError.notSecure(url) }
+        guard let configuration = BrowserVPN.shared.userScriptConfiguration(for: [url]) else {
+            throw UserScriptError.offline
+        }
+        configuration.timeoutIntervalForRequest = 60
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 60
+        let transfer = UserScriptTransfer(maxBytes: maxBytes) { next in
+            next.scheme?.lowercased() == "https"
+        }
+        let (data, response) = try await transfer.run(request, configuration: configuration)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw UserScriptError.download(url)
+        }
+        return data
+    }
+
+    // MARK: - WKWebExtensionControllerDelegate
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController, openWindowsFor extensionContext: WKWebExtensionContext
+    ) -> [any WKWebExtensionWindow] {
+        var windows: [any WKWebExtensionWindow] = [normalWindow]
+        if extensionContext.hasAccessToPrivateData,
+           OpenPagesStore.shared.allPages.contains(where: \.model.isPrivate) {
+            windows.append(privateWindow)
+        }
+        return windows
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController, focusedWindowFor extensionContext: WKWebExtensionContext
+    ) -> (any WKWebExtensionWindow)? {
+        guard OpenPagesStore.shared.showsPrivate else { return normalWindow }
+        return extensionContext.hasAccessToPrivateData ? privateWindow : nil
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openNewTabUsing configuration: WKWebExtension.TabConfiguration,
+        for extensionContext: WKWebExtensionContext,
+        completionHandler: @escaping ((any WKWebExtensionTab)?, (any Error)?) -> Void
+    ) {
+        let page = OpenPagesStore.shared.open(url: configuration.url)
+        completionHandler(tab(for: page), nil)
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        openOptionsPageFor extensionContext: WKWebExtensionContext,
+        completionHandler: @escaping ((any Error)?) -> Void
+    ) {
+        guard let id = id(of: extensionContext), let webView = optionsWebView(for: id) else {
+            completionHandler(nil)
+            return
+        }
+        present(webView, title: name(of: extensionContext))
+        completionHandler(nil)
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissions permissions: Set<WKWebExtension.Permission>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext,
+        completionHandler: @escaping (Set<WKWebExtension.Permission>, Date?) -> Void
+    ) {
+        let names = permissions.map(\.rawValue).sorted()
+        ask(extensionContext, for: names.map(ExtensionPermissionReview.title(for:))) { [weak self] allowed in
+            if allowed, let id = self?.id(of: extensionContext) {
+                self?.store.grant(permissions: names, matchPatterns: [], to: id)
+            }
+            completionHandler(allowed ? permissions : [], nil)
+        }
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissionMatchPatterns matchPatterns: Set<WKWebExtension.MatchPattern>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext,
+        completionHandler: @escaping (Set<WKWebExtension.MatchPattern>, Date?) -> Void
+    ) {
+        let patterns = matchPatterns.map(\.string).sorted()
+        let sites = patterns.contains(where: ExtensionPermissionReview.matchesAllSites)
+            ? [String(localized: "Every website")]
+            : ExtensionPermissionReview.siteNames(patterns)
+        ask(extensionContext, for: sites) { [weak self] allowed in
+            if allowed, let id = self?.id(of: extensionContext) {
+                self?.store.grant(permissions: [], matchPatterns: patterns, to: id)
+            }
+            completionHandler(allowed ? matchPatterns : [], nil)
+        }
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        promptForPermissionToAccess urls: Set<URL>,
+        in tab: (any WKWebExtensionTab)?,
+        for extensionContext: WKWebExtensionContext,
+        completionHandler: @escaping (Set<URL>, Date?) -> Void
+    ) {
+        let hosts = Array(Set(urls.compactMap(\.host))).sorted()
+        ask(extensionContext, for: hosts) { allowed in
+            // For this time only: a lasting grant comes through match patterns.
+            completionHandler(allowed ? urls : [], nil)
+        }
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        presentActionPopup action: WKWebExtension.Action,
+        for context: WKWebExtensionContext,
+        completionHandler: @escaping ((any Error)?) -> Void
+    ) {
+        guard let popup = action.popupViewController, let top = Self.topViewController() else {
+            completionHandler(CocoaError(.featureUnsupported))
+            return
+        }
+        popup.modalPresentationStyle = .pageSheet
+        if let sheet = popup.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.prefersGrabberVisible = true
+        }
+        top.present(popup, animated: true)
+        completionHandler(nil)
+    }
+
+    func webExtensionController(
+        _ controller: WKWebExtensionController,
+        didUpdate action: WKWebExtension.Action,
+        forExtensionContext context: WKWebExtensionContext
+    ) {
+        state.actionRevision += 1
+    }
+
+    // MARK: - Asking and showing
+
+    /// Asks with the page's small notice, never an alert: Allow, or Don't
+    /// Allow; letting it fade is a no. No page on screen is a no too.
+    private func ask(_ context: WKWebExtensionContext, for lines: [String], answer: @escaping (Bool) -> Void) {
+        guard let model = OpenPagesStore.shared.active?.model, !lines.isEmpty else {
+            answer(false)
+            return
+        }
+        var answered = false
+        let reply: (Bool) -> Void = { allowed in
+            guard !answered else { return }
+            answered = true
+            answer(allowed)
+        }
+        let list = lines.formatted(.list(type: .and))
+        model.showNotice(
+            String(localized: "\(name(of: context)) asks to: \(list)"),
+            symbol: "puzzlepiece.extension",
+            actionTitle: String(localized: "browser.permission.allow"),
+            action: { reply(true) },
+            secondTitle: String(localized: "browser.permission.deny"),
+            secondAction: { reply(false) },
+            onIgnore: { reply(false) }
+        )
+    }
+
+    /// An extension page (its options) over everything, with Done.
+    private func present(_ webView: WKWebView, title: String) {
+        guard let top = Self.topViewController() else { return }
+        let page = WebExtensionPageController(webView: webView)
+        page.title = title
+        let navigation = UINavigationController(rootViewController: page)
+        navigation.modalPresentationStyle = .pageSheet
+        top.present(navigation, animated: true)
+    }
+
+    static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive }
+            ?? scenes.first { $0.activationState == .foregroundInactive }
+        let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+}
+
+/// An extension page in a sheet, with a Done button.
+@available(iOS 18.4, *)
+final class WebExtensionPageController: UIViewController {
+    private let webView: WKWebView
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func loadView() {
+        view = webView
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            systemItem: .done,
+            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
+        )
+    }
+}
+
+/// One of Z-Browser's pages, as extensions see a tab. Looked up by the
+/// page's id each time, so a page that sleeps and wakes stays the same tab.
+@available(iOS 18.4, *)
+@MainActor
+final class WebExtensionTab: NSObject, WKWebExtensionTab {
+    let pageID: String
+    private weak var host: WebExtensionHost?
+
+    init(pageID: String, host: WebExtensionHost) {
+        self.pageID = pageID
+        self.host = host
+    }
+
+    private var page: OpenPage? { OpenPagesStore.shared.page(pageID) }
+
+    func window(for context: WKWebExtensionContext) -> (any WKWebExtensionWindow)? {
+        guard let page else { return nil }
+        return host?.window(isPrivate: page.model.isPrivate)
+    }
+
+    func indexInWindow(for context: WKWebExtensionContext) -> Int {
+        guard let page else { return NSNotFound }
+        let siblings = OpenPagesStore.shared.allPages.filter { $0.model.isPrivate == page.model.isPrivate }
+        return siblings.firstIndex { $0.id == pageID } ?? NSNotFound
+    }
+
+    func webView(for context: WKWebExtensionContext) -> WKWebView? {
+        page?.model.webView
+    }
+
+    func title(for context: WKWebExtensionContext) -> String? {
+        page?.model.pageTitle
+    }
+
+    func url(for context: WKWebExtensionContext) -> URL? {
+        page?.model.pageURL
+    }
+
+    func isSelected(for context: WKWebExtensionContext) -> Bool {
+        OpenPagesStore.shared.activeID == pageID
+    }
+
+    func loadURL(_ url: URL, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        page?.model.load(url: url)
+        completionHandler(nil)
+    }
+
+    func reload(fromOrigin: Bool, for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        page?.model.reload()
+        completionHandler(nil)
+    }
+
+    func goBack(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        page?.model.goBack()
+        completionHandler(nil)
+    }
+
+    func goForward(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        page?.model.goForward()
+        completionHandler(nil)
+    }
+
+    func activate(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        OpenPagesStore.shared.activate(pageID)
+        completionHandler(nil)
+    }
+
+    func close(for context: WKWebExtensionContext, completionHandler: @escaping ((any Error)?) -> Void) {
+        OpenPagesStore.shared.close(pageID)
+        completionHandler(nil)
+    }
+}
+
+/// Z-Browser's normal tabs, or its private ones, as extensions see a window.
+@available(iOS 18.4, *)
+@MainActor
+final class WebExtensionWindow: NSObject, WKWebExtensionWindow {
+    let isPrivateWindow: Bool
+    private weak var host: WebExtensionHost?
+
+    init(isPrivate: Bool, host: WebExtensionHost) {
+        isPrivateWindow = isPrivate
+        self.host = host
+    }
+
+    func tabs(for context: WKWebExtensionContext) -> [any WKWebExtensionTab] {
+        host?.tabs(isPrivate: isPrivateWindow) ?? []
+    }
+
+    func activeTab(for context: WKWebExtensionContext) -> (any WKWebExtensionTab)? {
+        host?.activeTab(isPrivate: isPrivateWindow)
+    }
+
+    func isPrivate(for context: WKWebExtensionContext) -> Bool {
+        isPrivateWindow
+    }
+}
