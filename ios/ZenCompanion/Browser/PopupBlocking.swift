@@ -30,20 +30,28 @@ enum PopupBlocking {
 
     /// A page that, once loaded and with no touch, sends the tab to another
     /// site. Loading, the app's own loads, a recent touch and the same site
-    /// all go through, and so does a move to or from a sign-in page: a
-    /// sign-in popup is never touched before it goes to the sign-in, and the
-    /// way back can come long after the last tap (Face ID, a passkey, a code
-    /// from another device).
+    /// all go through. So do the moves of a sign-in, whoever runs it, which
+    /// can come long after the last tap (Face ID, a passkey, a code from
+    /// another device):
+    /// - `returning`: back to a site this tab already showed, as a sign-in
+    ///   returns to the site that sent you to it. Not an ad's way in: an
+    ///   ad's site isn't one you were on.
+    /// - `inWindow`: inside a window a page opened (a sign-in or payment
+    ///   window, never touched before it moves on). Ads that open windows
+    ///   are refused when the window opens, or as its first page loads.
+    /// - to or from a known sign-in page.
     static func blocksRedirect(
         from page: URL?,
         to target: URL,
+        returning: Bool = false,
+        inWindow: Bool = false,
         navigationInFlight: Bool,
         pageFinishedAt: CFTimeInterval,
         lastTouchAt: CFTimeInterval,
         appLoadAt: CFTimeInterval
     ) -> Bool {
         let now = CACurrentMediaTime()
-        guard !navigationInFlight,
+        guard !navigationInFlight, !returning, !inWindow,
               pageFinishedAt > 0, now - pageFinishedAt > settleTime,
               now - lastTouchAt > touchWindow,
               now - appLoadAt > touchWindow,

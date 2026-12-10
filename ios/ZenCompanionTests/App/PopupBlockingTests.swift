@@ -8,11 +8,13 @@ final class PopupBlockingTests: XCTestCase {
     private let site = URL(string: "https://www.shop.example/login")!
 
     /// A redirect long after the page loaded and the last tap.
-    private func blocksRedirect(from page: URL, to target: URL) -> Bool {
+    private func blocksRedirect(from page: URL, to target: URL, returning: Bool = false, inWindow: Bool = false) -> Bool {
         let now = CACurrentMediaTime()
         return PopupBlocking.blocksRedirect(
             from: page,
             to: target,
+            returning: returning,
+            inWindow: inWindow,
             navigationInFlight: false,
             pageFinishedAt: now - 60,
             lastTouchAt: now - 30,
@@ -67,6 +69,16 @@ final class PopupBlockingTests: XCTestCase {
         XCTAssertFalse(blocksRedirect(from: handler, to: google))
         XCTAssertFalse(blocksRedirect(from: google, to: handler))
         XCTAssertFalse(blocksRedirect(from: google, to: site))
+    }
+
+    /// Any sign-in service, known or not: the way back goes to the site the
+    /// tab came from, and a sign-in window moves between sites by itself.
+    func testAnySignInReturningOrInAWindowGoesThrough() {
+        let provider = URL(string: "https://id.small-provider.example/approve")!
+        XCTAssertTrue(blocksRedirect(from: provider, to: site))
+        XCTAssertFalse(blocksRedirect(from: provider, to: site, returning: true))
+        XCTAssertFalse(blocksRedirect(from: provider, to: site, inWindow: true))
+        XCTAssertFalse(blocksRedirect(from: site, to: provider, inWindow: true))
     }
 
     func testOtherRedirectsWithoutATapAreStillBlocked() {
