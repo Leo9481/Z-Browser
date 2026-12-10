@@ -189,6 +189,7 @@ final class WebExtensionTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(restored.packageURL(of: back))), zip)
     }
 
+    @MainActor
     func testFolderFilesStayInsideTheFolder() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ext-files-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent().appendingPathComponent("escaped.txt")) }
