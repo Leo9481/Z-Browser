@@ -37,14 +37,17 @@ struct ExtensionPermissionReview: Equatable {
         let requested = Self.unique(permissions)
         self.permissions = Self.items(requested)
         let patterns = Self.unique(matchPatterns)
-        allSites = patterns.contains(where: Self.matchesAllSites)
-        sites = allSites ? [] : Self.siteNames(patterns)
+        let everySite = patterns.contains(where: Self.matchesAllSites)
+        let siteList = everySite ? [] : Self.siteNames(patterns)
+        allSites = everySite
+        sites = siteList
 
         let optional = Self.unique(optionalPermissions).filter { !requested.contains($0) }
         self.optionalPermissions = Self.items(optional)
         let optionalPatterns = Self.unique(optionalMatchPatterns).filter { !patterns.contains($0) }
-        optionalAllSites = !allSites && optionalPatterns.contains(where: Self.matchesAllSites)
-        optionalSites = optionalAllSites ? [] : Self.siteNames(optionalPatterns).filter { !sites.contains($0) }
+        let optionalEverySite = !everySite && optionalPatterns.contains(where: Self.matchesAllSites)
+        optionalAllSites = optionalEverySite
+        optionalSites = optionalEverySite ? [] : Self.siteNames(optionalPatterns).filter { !siteList.contains($0) }
 
         grantedPermissions = requested
         grantedMatchPatterns = patterns

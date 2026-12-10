@@ -297,7 +297,7 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
 
     func pageChanged(_ page: OpenPage) {
         guard !contexts.isEmpty else { return }
-        controller.didChangeTabProperties([.url, .title, .loading], for: tab(for: page))
+        controller.didChangeTabProperties([.URL, .title, .loading], for: tab(for: page))
     }
 
     // MARK: - Buttons
