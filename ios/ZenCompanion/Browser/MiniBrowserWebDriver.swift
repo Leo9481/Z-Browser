@@ -266,14 +266,17 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             MainActor.assumeIsolated { model?.showBlockedNavigation(to: url, popup: true) }
             return nil
         }
-        if tappedForApp, let url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+        let sized = windowFeatures.width != nil || windowFeatures.height != nil
+        if tappedForApp, !sized, let url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
            !PopupBlocking.isSignInPage(url) {
             // A web address an app may claim (an ad by the lists is already
             // refused above): the app if there is one, otherwise the page
             // opens in a new tab. A blank window keeps the usual path, so
-            // its page can still be given an address afterwards, and so
-            // does a sign-in window: in a tab of its own it couldn't hand
-            // the sign-in back to the page that opened it.
+            // its page can still be given an address afterwards, and so do
+            // a sized window and a sign-in page: they're sign-in or payment
+            // windows, and the page gets nothing back from `window.open`
+            // here ("your browser blocked the sign-in window"), while a tab
+            // of its own can't hand the result back or close itself.
             UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { [weak self] opened in
                 guard !opened else { return }
                 MainActor.assumeIsolated {
@@ -287,7 +290,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             linkTapped: navigationAction.navigationType == .linkActivated,
             from: webView.url,
             to: url,
-            sized: windowFeatures.width != nil || windowFeatures.height != nil
+            sized: sized
         ) {
             MainActor.assumeIsolated { model?.showBlockedNavigation(to: url, popup: true) }
             return nil
