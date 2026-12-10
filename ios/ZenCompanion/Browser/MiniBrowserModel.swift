@@ -1591,6 +1591,8 @@ final class MiniBrowserModel {
         }
         // The reader's own scripts last, after the blockers have set up.
         UserScriptInjection.add(userScripts, store: userScriptStore, to: controller, model: self, bridges: &userScriptBridges)
+        // Browser extensions' content scripts, which WebKit put there, go back on.
+        blocker.finishApplying(to: controller)
     }
 
     /// Which userscripts a web view carries, from which store revision.

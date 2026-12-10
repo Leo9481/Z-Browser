@@ -207,6 +207,9 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: PageSound.handlerName
         )
 
+        // Everything on the controller so far is Z-Browser's own; what WebKit
+        // adds for browser extensions from here on is kept by later setups.
+        ContentBlocker.shared.markOwnScripts(in: configuration.userContentController)
         let webView = MiniBrowserWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = driver
         webView.uiDelegate = driver

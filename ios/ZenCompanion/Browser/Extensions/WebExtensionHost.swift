@@ -117,6 +117,8 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
     private var loadedStamps: [UUID: Date] = [:]
     private var loading: Set<UUID> = []
     private var syncedRevision = -1
+    /// True while a tab an extension asked for is being opened.
+    private var openingForExtension = false
     private var tabs: [String: WebExtensionTab] = [:]
     private lazy var normalWindow = WebExtensionWindow(isPrivate: false, host: self)
     private lazy var privateWindow = WebExtensionWindow(isPrivate: true, host: self)
@@ -187,31 +189,40 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
         let id = item.id
         loading.insert(id)
         Task {
-            defer { loading.remove(id) }
-            do {
-                let webExtension = try await WKWebExtension(resourceBaseURL: url)
-                guard let current = store.item(id), current.enabled, contexts[id] == nil else { return }
-                let context = WKWebExtensionContext(for: webExtension)
-                // Stable, so its storage and its pages' address stay its own.
-                context.uniqueIdentifier = id.uuidString
-                if let base = URL(string: "webkit-extension://\(id.uuidString.lowercased())") {
-                    context.baseURL = base
-                }
-                apply(current, to: context)
-                try controller.load(context)
-                contexts[id] = context
-                loadedStamps[id] = current.updatedAt
-                state.loaded.insert(id)
-                state.loadErrors[id] = nil
-                state.actionRevision += 1
-                // Changed while it loaded.
-                if store.item(id)?.enabled != true || store.item(id)?.updatedAt != current.updatedAt {
-                    syncedRevision = -1
-                    sync()
-                }
-            } catch {
-                state.loadErrors[id] = error.localizedDescription
+            await finishLoading(id, from: url)
+            loading.remove(id)
+            // Changed while it loaded (turned off, updated): catch up now
+            // that it's no longer loading.
+            // Not after a failure, which would only fail again.
+            let item = store.item(id)
+            let stale = (item?.enabled ?? false) != (contexts[id] != nil)
+                || (contexts[id] != nil && loadedStamps[id] != item?.updatedAt)
+            if stale, state.loadErrors[id] == nil {
+                syncedRevision = -1
+                sync()
             }
+        }
+    }
+
+    private func finishLoading(_ id: UUID, from url: URL) async {
+        do {
+            let webExtension = try await WKWebExtension(resourceBaseURL: url)
+            guard let current = store.item(id), current.enabled, contexts[id] == nil else { return }
+            let context = WKWebExtensionContext(for: webExtension)
+            // Stable, so its storage and its pages' address stay its own.
+            context.uniqueIdentifier = id.uuidString
+            if let base = URL(string: "webkit-extension://\(id.uuidString.lowercased())") {
+                context.baseURL = base
+            }
+            apply(current, to: context)
+            try controller.load(context)
+            contexts[id] = context
+            loadedStamps[id] = current.updatedAt
+            state.loaded.insert(id)
+            state.loadErrors[id] = nil
+            state.actionRevision += 1
+        } catch {
+            state.loadErrors[id] = error.localizedDescription
         }
     }
 
@@ -241,8 +252,9 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
     // MARK: - Pages
 
     func configure(_ configuration: WKWebViewConfiguration, isPrivate: Bool) {
-        // No extensions, no controller: pages stay exactly as before.
-        guard isPrivate ? store.hasEnabledInPrivateTabs : !store.extensions.isEmpty else { return }
+        // Every normal page, so an extension installed later reaches tabs
+        // already open. Private pages only when one is allowed there.
+        guard !isPrivate || store.hasEnabledInPrivateTabs else { return }
         sync()
         configuration.webExtensionController = controller
     }
@@ -268,7 +280,8 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
     }
 
     func pageOpened(_ page: OpenPage) {
-        guard !contexts.isEmpty else { return }
+        // A tab an extension asked for is handed to WebKit by the delegate.
+        guard !contexts.isEmpty, !openingForExtension else { return }
         controller.didOpenTab(tab(for: page))
     }
 
@@ -339,19 +352,22 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
     func draft(fromFile url: URL) async throws -> WebExtensionDraft {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let staging = try Self.newStagingFolder()
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
         if values?.isDirectory == true {
             guard let root = Self.manifestFolder(in: url) else { throw ExtensionPackage.Failure.notAnExtension }
+            let staging = try Self.newStagingFolder()
             let folder = staging.appendingPathComponent("package", isDirectory: true)
-            try FileManager.default.copyItem(at: root, to: folder)
+            do {
+                try FileManager.default.copyItem(at: root, to: folder)
+            } catch {
+                Self.discard(folder)
+                throw error
+            }
             return try await draft(package: folder, isFolder: true, sourceURL: nil, sourceName: url.lastPathComponent, storeID: nil)
         }
         if let size = values?.fileSize, size > ExtensionPackage.maxBytes { throw ExtensionPackage.Failure.tooLarge }
-        let data = try Data(contentsOf: url)
-        let archive = try ExtensionPackage.archive(from: data)
-        let file = staging.appendingPathComponent("package.zip")
-        try archive.write(to: file)
+        let archive = try ExtensionPackage.archive(from: Data(contentsOf: url))
+        let file = try Self.stage(archive)
         return try await draft(package: file, isFolder: false, sourceURL: nil, sourceName: url.lastPathComponent, storeID: nil)
     }
 
@@ -367,13 +383,11 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
         }
         guard let downloadURL else { throw WebExtensionInstallError.badLink }
         let data = try await Self.download(downloadURL, maxBytes: ExtensionPackage.maxBytes)
-        let archive = try ExtensionPackage.archive(from: data)
-        let staging = try Self.newStagingFolder()
-        let file = staging.appendingPathComponent("package.zip")
-        try archive.write(to: file)
+        let file = try Self.stage(ExtensionPackage.archive(from: data))
         var storeID: String?
         if case .chromeWebStore(let id) = link { storeID = id }
-        let pageURL = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pageURL = URL(string: trimmed).flatMap { $0.scheme == nil ? URL(string: "https://" + trimmed) : $0 }
         return try await draft(
             package: file, isFolder: false, sourceURL: pageURL ?? downloadURL,
             sourceName: link.sourceDescription, storeID: storeID
@@ -465,6 +479,18 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
         return folders[0]
     }
 
+    /// Writes an archive to a staging folder of its own.
+    private static func stage(_ archive: Data) throws -> URL {
+        let file = try newStagingFolder().appendingPathComponent("package.zip")
+        do {
+            try archive.write(to: file)
+        } catch {
+            discard(file)
+            throw error
+        }
+        return file
+    }
+
     private static func newStagingFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("extension-\(UUID().uuidString)", isDirectory: true)
@@ -527,7 +553,16 @@ final class WebExtensionHost: NSObject, WKWebExtensionControllerDelegate {
         for extensionContext: WKWebExtensionContext,
         completionHandler: @escaping ((any WKWebExtensionTab)?, (any Error)?) -> Void
     ) {
-        let page = OpenPagesStore.shared.open(url: configuration.url)
+        let pages = OpenPagesStore.shared
+        // A new tab opens in the section on screen: not in the private one
+        // for an extension that isn't allowed there.
+        if pages.showsPrivate, !extensionContext.hasAccessToPrivateData {
+            completionHandler(nil, CocoaError(.userCancelled))
+            return
+        }
+        openingForExtension = true
+        let page = pages.open(url: configuration.url)
+        openingForExtension = false
         completionHandler(tab(for: page), nil)
     }
 
