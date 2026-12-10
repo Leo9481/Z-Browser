@@ -266,11 +266,14 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             MainActor.assumeIsolated { model?.showBlockedNavigation(to: url, popup: true) }
             return nil
         }
-        if tappedForApp, let url, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+        if tappedForApp, let url, ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
+           !PopupBlocking.isSignInPage(url) {
             // A web address an app may claim (an ad by the lists is already
             // refused above): the app if there is one, otherwise the page
             // opens in a new tab. A blank window keeps the usual path, so
-            // its page can still be given an address afterwards.
+            // its page can still be given an address afterwards, and so
+            // does a sign-in window: in a tab of its own it couldn't hand
+            // the sign-in back to the page that opened it.
             UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { [weak self] opened in
                 guard !opened else { return }
                 MainActor.assumeIsolated {
