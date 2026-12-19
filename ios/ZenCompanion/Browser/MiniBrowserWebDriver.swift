@@ -130,6 +130,9 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             let store = PrivateBrowsing.dataStore(id)
             if configuration.websiteDataStore !== store { configuration.websiteDataStore = store }
         }
+        // Browser extensions (iOS 18.4 and later): normal pages, and private
+        // ones only for extensions the reader allowed there.
+        WebExtensions.configure(configuration, isPrivate: model.isPrivate)
         configuration.userContentController.addScriptMessageHandler(
             BrowserGeolocation.Handler(model: model),
             contentWorld: .page,
@@ -218,6 +221,9 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             name: PageSound.handlerName
         )
 
+        // Everything on the controller so far is Z-Browser's own; what WebKit
+        // adds for browser extensions from here on is kept by later setups.
+        ContentBlocker.shared.markOwnScripts(in: configuration.userContentController)
         let webView = MiniBrowserWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = driver
         webView.uiDelegate = driver
@@ -1127,6 +1133,7 @@ final class MiniBrowserWebDriver: NSObject, WKNavigationDelegate, WKUIDelegate {
             self.finishRefresh()
             self.model?.updateCurrentURL(webView.url)
             if let model = self.model { model.host?.pageDidFinishLoading(model) }
+            WebExtensions.pageLoaded(webView)
             self.model?.checkRaindrop()
             self.model?.adoptPageTitle(webView.title ?? "")
             self.model?.recordVisit()
